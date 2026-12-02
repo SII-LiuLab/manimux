@@ -26,6 +26,7 @@ from manimux.runtime.scheduling import RequestScheduler
 from manimux.runtime.timeline import ActionTimeline, CommitResult
 from manimux.types import (
     ActionChunk, ActionContext, InferenceResponse, ObservationSnapshot, RobotCommand, RobotState,
+    SimulationSubmission,
     copy_group_vector,
 )
 
@@ -465,8 +466,13 @@ class AsyncSimRuntime:
                     submission.request.instruction = self._instruction
                 prepared = self.adapter.prepare_request(submission.request)
                 if self._simulation_timeline:
-                    prepared.deadline_ns = self.clock.now_ns() + round(
+                    wall_now_ns = self.clock.now_ns()
+                    prepared.deadline_ns = wall_now_ns + round(
                         self.config["policy"]["timeout_s"] * 1_000_000_000
+                    )
+                    prepared.simulation_submission = SimulationSubmission(
+                        sim_time_ns=round(self._last_wire_snapshot["sim_ts"] * 1_000_000_000),
+                        wall_time_ns=wall_now_ns,
                     )
                 worker.submit_latest(prepared)
                 self.scheduler.on_submitted(now_ns)

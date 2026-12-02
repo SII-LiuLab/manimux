@@ -87,6 +87,14 @@ class ObservationSnapshot:
     stream_packets: dict[str, dict[str, object]] = field(default_factory=dict)
 
 
+@dataclass(frozen=True, slots=True)
+class SimulationSubmission:
+    """Times of a policy dispatch on the simulator and worker clocks."""
+
+    sim_time_ns: int
+    wall_time_ns: int
+
+
 @dataclass(slots=True)
 class InferenceRequest:
     session_id: str
@@ -95,6 +103,7 @@ class InferenceRequest:
     deadline_ns: int
     observation: ObservationSnapshot
     instruction: str = ""
+    simulation_submission: SimulationSubmission | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
