@@ -71,6 +71,8 @@ class FakeAsyncSim:
                            "capture_ts": self.sim_ts, "payload": {0: self.instruction}}
             },
         }
+        for entry in packets.values():
+            entry["age_s"] = self.sim_ts - entry["packet"]["capture_ts"]
         return {"episode_id": self.episode_id, "sim_ts": self.sim_ts,
                 "clock_anchor": {"sim_ts": self.sim_ts, "monotonic_ns": self.clock_ns()},
                 "packets": {name: packets[name] for name in streams}}
@@ -578,6 +580,7 @@ class AsyncSimRuntimeTests(unittest.TestCase):
         self.assertGreaterEqual(backend.reads, 4)
         self.assertGreaterEqual(result["accepted_plans"], 1)
         self.assertEqual(len(worker.submitted[0].observation.frames), 1)
+        self.assertTrue(all(request.simulation_submission is None for request in worker.submitted))
 
     def test_slow_simulation_retains_chunk_with_wall_clock_deadlines(self):
         class SlowClock(FixedClock):
@@ -608,6 +611,14 @@ class AsyncSimRuntimeTests(unittest.TestCase):
         self.assertGreater(run["accepted_plans"], 1)
         self.assertTrue(all(request.deadline_ns > request.observation_time_ns for request in worker.submitted))
         events = run["audit"]["manimux_events"]
+        dispatches = [event for event in events if event["kind"] == "inference_submitted"]
+        timeout_ns = round(configured["policy"]["timeout_s"] * 1_000_000_000)
+        for request, event in zip(worker.submitted, dispatches, strict=True):
+            self.assertEqual(request.request_seq, event["request_seq"])
+            stamp = request.simulation_submission
+            self.assertIsNotNone(stamp)
+            self.assertEqual(stamp.sim_time_ns, round(event["input_snapshot_ts"] * 1_000_000_000))
+            self.assertEqual(stamp.wall_time_ns + timeout_ns, request.deadline_ns)
         overlap = False
         for index, event in enumerate(events):
             if event["kind"] != "inference_submitted" or event["request_seq"] <= 1:

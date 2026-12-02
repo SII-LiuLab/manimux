@@ -220,6 +220,36 @@ timestamps, overlap, delayed/rejected responses and reset as relevant. For execu
 changes check actual arm/tool limits and output groups. Preserve capability checks;
 an algorithm setting alone does not implement the model's sampling hooks.
 
+### Simulation submission timestamps
+
+Starting at commit `13e90b0`, `AsyncSimRuntime.run_policy` attaches a
+`SimulationSubmission` to the prepared `InferenceRequest` immediately before
+worker submission when `run.simulation_time_timeline` is enabled. The optional
+keyword-only field `simulation_submission` defaults to `None`.
+
+| Value | Meaning |
+| --- | --- |
+| `sim_time_ns` | Episode time of the latest simulator snapshot at dispatch, in nanoseconds. |
+| `wall_time_ns` | Runtime clock reading at dispatch, in monotonic nanoseconds with the default clock. The runtime uses this same reading as the origin of the worker deadline. |
+
+Use packet capture timestamps to build observation history and anchor model
+targets. For a worker sharing the runtime's monotonic clock, subtract
+`wall_time_ns` from the current monotonic reading to measure elapsed time since
+dispatch, including queueing. Native YAM uses `sim_time_ns` plus this elapsed
+time and its IK budget to select future targets from the 200-point, 90 Hz
+response. The controller checks the targets against simulation time again at
+handoff. This estimate assumes the evaluation's 1× latency mapping.
+
+The Native YAM policy bridge in the model repository owns its IK budget and the
+conversion between the training tool frame and ManiMux's `grasp_site`. The two
+timestamps are available to other simulation-time workers through the same request.
+
+Run the simulation-time and default-clock regressions from the repository root.
+
+```bash
+python -m pytest tests/unit/test_asyncsim_runtime.py -k 'slow_simulation_retains_chunk or delayed_initial_camera'
+```
+
 ### RTC waypoint handoff skip
 
 `handoff_skip_steps: S` is an execution-only prefix crop in `ActionTimeline.commit`,

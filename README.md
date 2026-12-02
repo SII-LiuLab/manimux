@@ -125,6 +125,13 @@ XPolicyLab and StarVLA have independent serving environments and ManiMux clients
 A new framework can implement the same client interface. A new robot implements component
 and assembly protocols. [Extension map →](.agents/skills/manimux-development/references/README.md)
 
+### AsyncSim dispatch timestamps for Native YAM
+
+With `run.simulation_time_timeline: true`, a policy worker can read the simulator
+time and the runtime's monotonic clock from `request.simulation_submission`.
+The Native YAM bridge uses this pair to prioritize 90 Hz waypoints that will
+still be executable after inference and IK. [Worker timing contract](.agents/skills/manimux-development/references/runtime-config.md#simulation-submission-timestamps)
+
 ## Quick start
 
 ### Explore without hardware
