@@ -674,6 +674,10 @@ a subset of request-to-decode time, not a separate additive term or GPU-only tim
 RoboGUI labels E2E explicitly and displays model-call and decode/IK durations.
 
 `PolicyWarmup` uses `PreviewPlanner` and the same `PlanningContext` as rollout.
+`PlanningContext._commit_chunk` supplies their common Timeline admission arguments,
+including capture/admission clocks and command velocity. Each caller retains its
+selection and anchor-conversion ordering; selection time and playback time differ
+for BID and ChunkTrust and must not be collapsed into one timestamp.
 The resolved config supplies the scheduler, strategy requests, decode seed/time,
 source cap, trimming/blending, candidate selection, adaptive prefix, IK and executor.
 Each preview owns its timeline, strategy/adapter, executor and command-safety history;
@@ -1000,8 +1004,10 @@ those orchestration/lifecycle duties and records returned execution diagnostics.
 The pipeline returns `ExecutionResult(reference, command, ik_status)` so scheduled
 joint recording and failure events remain visible without reproducing execution
 logic in the control loop. The same executor instance remains available for
-existing pause, gap hold, reset and forecast behavior. No waypoint scheduling or
-waypoint-time stretching is introduced by this component split.
+existing pause, reset and forecast behavior. `ExecutionPipeline.hold` owns the
+shared runtime/preview gap behavior: Smooth decelerates with retained velocity;
+Direct and MPC reset to the last command. Pause and Home remain runtime-owned.
+No waypoint scheduling or waypoint-time stretching is introduced by this component split.
 
 ### Model identity changes require a HELLO check
 

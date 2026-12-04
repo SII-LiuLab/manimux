@@ -120,7 +120,9 @@ def _exception_detail(exc: BaseException, *, depth: int = 3) -> str:
     text = f"{type(exc).__name__}: {exc}"
     origin = getattr(exc, "manimux_failure", None)
     if origin:
-        location = " / ".join(str(origin[key]) for key in ("source", "stage", "target") if origin.get(key))
+        location = " / ".join(
+            str(origin[key]) for key in ("source", "stage", "target") if origin.get(key)
+        )
         text = f"[{location}] {text}"
     if depth <= 0:
         return text
@@ -557,6 +559,27 @@ class EdgeRuntime(PlanningContext):
             pending_visuals.pop(response.request_seq, None)
             pending_observation_states.pop(response.request_seq, None)
 
+        def reject_plan(response, reason, *, detail=None, gui_reason=None, plan_id=None, **fields):
+            nonlocal rejected_plans
+            rejected = rejected_response(response, reason if detail is None else detail)
+            self._strategy.on_response_rejected(rejected)
+            rejected_plans += 1
+            payload = {"reason": rejected.error if detail is None else reason, **fields}
+            if detail is not None:
+                payload["detail"] = rejected.error
+            logger.warning("plan_rejected seq=%d reason=%s", response.request_seq, rejected.error)
+            recorder.event(
+                "plan_rejected", request_seq=response.request_seq,
+                **({"plan_id": plan_id} if plan_id is not None else {}), **payload,
+            )
+            if gui_reason is not None:
+                payload["reason"] = gui_reason
+            with stage("robogui_publish_event"):
+                self._robogui.publish_event(
+                    "plan_rejected", step=steps, chunk_id=response.request_seq, metadata=payload,
+                )
+            pending_visuals.pop(response.request_seq, None)
+
         worker_failure_reported = False
         last_dispatch_log_ns = 0
         last_dispatch_plan_id: object = object()
@@ -633,7 +656,9 @@ class EdgeRuntime(PlanningContext):
             for closer in closers:
                 try:
                     shutdown_status.update("closing")
-                    with observe_release(shutdown_status.update, recover=shutdown_status.wait_for_release):
+                    with observe_release(
+                        shutdown_status.update, recover=shutdown_status.wait_for_release,
+                    ):
                         closer()
                 except BaseException as exc:
                     errors.append(exc)
@@ -660,7 +685,10 @@ class EdgeRuntime(PlanningContext):
                 sensor_reader.start()
             if self._worker is not None:
                 preparation.update("Connecting policy backend")
-                with failure_context("model", "model connection", str(self._config["policy"].get("options", {}).get("server", ""))):
+                with failure_context(
+                    "model", "model connection",
+                    str(self._config["policy"].get("options", {}).get("server", "")),
+                ):
                     self._worker.start()
             logger.info("runtime_input_ready session=%s", self._session_id)
             if self._decoder is not None:
@@ -692,7 +720,10 @@ class EdgeRuntime(PlanningContext):
             preparation.update("Connecting robot and moving to the selected initial pose")
             with observe_release(shutdown_status.update, recover=shutdown_status.wait_for_release):
                 channels = self._config["robot"].get("options", {}).get("component_hardware", {})
-                target = ", ".join(f"{name}: {binding['channel']}" for name, binding in channels.items() if "channel" in binding)
+                target = ", ".join(
+                    f"{name}: {binding['channel']}"
+                    for name, binding in channels.items() if "channel" in binding
+                )
                 with failure_context("robot", "robot connection", target):
                     self._robot.connect()
             robot_connected = True
@@ -794,7 +825,10 @@ class EdgeRuntime(PlanningContext):
                     state = self._robot.get_state()
                 with stage("safety_state"):
                     self._safety.validate_state(state)
-                with stage("camera_read", mode=sensor_reader.mode), failure_context("camera", "frame acquisition"):
+                with (
+                    stage("camera_read", mode=sensor_reader.mode),
+                    failure_context("camera", "frame acquisition"),
+                ):
                     frames = sensor_reader.read()
                 with stage("robogui_control"):
                     robogui_control = self._robogui.poll_control()
@@ -1222,29 +1256,7 @@ class EdgeRuntime(PlanningContext):
                                     time.perf_counter_ns() - decode_start
                                 ) / 1e6
                         except (TypeError, ValueError) as exc:
-                            rejected_plans += 1
-                            reason = f"invalid_action:{type(exc).__name__}:{exc}"
-                            if evidence is not None:
-                                reason += f"; response_artifacts={evidence}"
-                            self._strategy.on_response_rejected(replace(response, error=reason))
-                            logger.warning(
-                                "action_decode_rejected seq=%d reason=%s",
-                                response.request_seq,
-                                reason,
-                            )
-                            recorder.event(
-                                "plan_rejected",
-                                request_seq=response.request_seq,
-                                reason=reason,
-                            )
-                            with stage("robogui_publish_event"):
-                                self._robogui.publish_event(
-                                    "plan_rejected",
-                                    step=steps,
-                                    chunk_id=response.request_seq,
-                                    metadata={"reason": reason},
-                                )
-                            pending_visuals.pop(response.request_seq, None)
+                            reject_plan(response, f"invalid_action:{type(exc).__name__}:{exc}")
                             chunk = None
                         now_ns = self._clock.now_ns()
                         if chunk is not None and chunk.action_space != self._timeline.action_space:
@@ -1252,26 +1264,9 @@ class EdgeRuntime(PlanningContext):
                                 "invalid_action:canonical action_space must be "
                                 f"{self._timeline.action_space!r}, got {chunk.action_space!r}"
                             )
-                            rejected = rejected_response(response, reason)
-                            self._strategy.on_response_rejected(rejected)
-                            rejected_plans += 1
-                            recorder.event(
-                                "plan_rejected",
-                                request_seq=response.request_seq,
-                                reason=reason,
-                                detail=rejected.error,
+                            reject_plan(
+                                response, reason, detail=reason, gui_reason="invalid_action_space",
                             )
-                            with stage("robogui_publish_event"):
-                                self._robogui.publish_event(
-                                    "plan_rejected",
-                                    step=steps,
-                                    chunk_id=response.request_seq,
-                                    metadata={
-                                        "reason": "invalid_action_space",
-                                        "detail": rejected.error,
-                                    },
-                                )
-                            pending_visuals.pop(response.request_seq, None)
                             chunk = None
                         canonical_raw = None if chunk is None else copy_action_chunk(chunk)
                         if chunk is not None and evidence is not None:
@@ -1290,24 +1285,9 @@ class EdgeRuntime(PlanningContext):
                                         now_ns=now_ns,
                                     )
                             except (TypeError, ValueError) as exc:
-                                rejected_plans += 1
-                                reason = f"invalid_strategy_chunk:{type(exc).__name__}:{exc}"
-                                if evidence is not None:
-                                    reason += f"; response_artifacts={evidence}"
-                                self._strategy.on_response_rejected(replace(response, error=reason))
-                                recorder.event(
-                                    "plan_rejected",
-                                    request_seq=response.request_seq,
-                                    reason=reason,
+                                reject_plan(
+                                    response, f"invalid_strategy_chunk:{type(exc).__name__}:{exc}",
                                 )
-                                with stage("robogui_publish_event"):
-                                    self._robogui.publish_event(
-                                        "plan_rejected",
-                                        step=steps,
-                                        chunk_id=response.request_seq,
-                                        metadata={"reason": reason},
-                                    )
-                                pending_visuals.pop(response.request_seq, None)
                                 chunk = None
                         if chunk is not None:
                             logger.info(
@@ -1363,25 +1343,11 @@ class EdgeRuntime(PlanningContext):
                                         )
                                         admission_ns = self._clock.now_ns()
                                         now_ns = self._plan_action_time(now_ns, admission_ns)
-                                        result = self._timeline.commit(
-                                            chunk,
-                                            now_ns=now_ns,
-                                            observation_capture_time_ns=response.observation_time_ns,
-                                            admission_time_ns=admission_ns,
-                                            max_plan_age_ns=int(
-                                                self._config["inference"]["max_plan_age_s"]
-                                                * 1_000_000_000
-                                            ),
-                                            current_command=commit_anchor,
-                                            blend_steps=commit.blend_steps,
-                                            command_velocity={
-                                                name: (last_command[name]-previous_command[name])
-                                                / (self._control_dt_ns/1e9)
-                                                for name in last_command
-                                            },
-                                            handoff_skip_steps=self._config["inference"][
-                                                "handoff_skip_steps"
-                                            ],
+                                        result = self._commit_chunk(
+                                            chunk, response, now_ns=now_ns,
+                                            admission_ns=admission_ns, commit=commit,
+                                            anchor=commit_anchor, last_command=last_command,
+                                            previous_command=previous_command,
                                         )
                             if result.accepted:
                                 accepted_plans += 1
@@ -1397,10 +1363,6 @@ class EdgeRuntime(PlanningContext):
                                     result.handoff_skipped_steps
                                 )
                                 committed = self._timeline.active_horizon()
-                                if committed is None:
-                                    raise RuntimeError("accepted plan missing committed horizon")
-                                if canonical_raw is None:
-                                    raise RuntimeError("accepted plan missing canonical raw chunk")
                                 canonical_raw.metadata["observation_to_commit_ms"] = latency_ms
                                 logger.info(
                                     "plan_accepted seq=%d plan=%s trimmed=%d committed_steps=%d",
@@ -1481,12 +1443,6 @@ class EdgeRuntime(PlanningContext):
                                     )
                                 pending_visuals.pop(response.request_seq, None)
                             else:
-                                logger.warning(
-                                    "plan_rejected seq=%d plan=%s reason=%s",
-                                    chunk.request_seq,
-                                    chunk.plan_id,
-                                    result.reason,
-                                )
                                 detail = result.reason
                                 diagnostics = {}
                                 if result.reason == "plan_too_old":
@@ -1505,29 +1461,10 @@ class EdgeRuntime(PlanningContext):
                                         f"max_plan_age_ms={diagnostics['max_plan_age_ms']:.3f}; "
                                         f"inference_ms={response.inference_ms:.3f}"
                                     )
-                                rejected = rejected_response(response, detail)
-                                self._strategy.on_response_rejected(rejected)
-                                rejected_plans += 1
-                                recorder.event(
-                                    "plan_rejected",
-                                    plan_id=chunk.plan_id,
-                                    request_seq=chunk.request_seq,
-                                    reason=result.reason,
-                                    detail=rejected.error,
-                                    **diagnostics,
+                                reject_plan(
+                                    response, result.reason, detail=detail,
+                                    plan_id=chunk.plan_id, **diagnostics,
                                 )
-                                with stage("robogui_publish_event"):
-                                    self._robogui.publish_event(
-                                        "plan_rejected",
-                                        step=steps,
-                                        chunk_id=response.request_seq,
-                                        metadata={
-                                            "reason": result.reason,
-                                            "detail": rejected.error,
-                                            **diagnostics,
-                                        },
-                                    )
-                                pending_visuals.pop(response.request_seq, None)
 
                 if (
                     self._worker is not None
@@ -1709,21 +1646,10 @@ class EdgeRuntime(PlanningContext):
                             groups=self._executor.gripper_diagnostics,
                         )
                 elif self._state == RuntimeState.RUNNING:
-                    # During a timeline gap, target the last sent command. Bounded
-                    # Smooth decelerates while retaining the emitted velocity;
-                    # other executors retain their existing hold/reset behavior.
-                    held_state = RobotState(
-                        groups=copy_group_vector(last_command),
-                        monotonic_ns=now_ns,
-                        sequence=state.sequence,
+                    command = self._execution.hold(
+                        now_ns, state, last_command=last_command,
+                        plan_id=self._timeline.active_plan_id,
                     )
-                    if isinstance(self._executor, SmoothExecutor):
-                        with stage("executor_hold"):
-                            command = self._executor.hold(now_ns, held_state)
-                        command.plan_id = self._timeline.active_plan_id
-                    else:
-                        self._executor.reset(held_state)
-                        command = self._hold_command(now_ns, last_command)
                 else:
                     # Hold the entry pose until Resume/Home; external motion
                     # must not continuously redefine the position target.

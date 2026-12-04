@@ -2,7 +2,6 @@
 
 from manimux.runtime.decode_forecast import DecodeForecast
 from manimux.runtime.execution import ExecutionPipeline
-from manimux.runtime.executors import SmoothExecutor
 from manimux.runtime.feedback import notify_command_feedback
 from manimux.runtime.ik import step_ik_enabled
 from manimux.runtime.inference import RequestState, StrategyChunkSelector, prepare_strategy_chunk
@@ -10,7 +9,7 @@ from manimux.runtime.planning import PlanningContext
 from manimux.runtime.safety import RuntimeState
 from manimux.runtime.scheduling import RequestScheduler
 from manimux.runtime.timeline import CommitResult
-from manimux.types import RobotCommand, RobotState, copy_group_vector
+from manimux.types import copy_group_vector
 
 
 class PreviewPlanner(PlanningContext):
@@ -142,20 +141,10 @@ class PreviewPlanner(PlanningContext):
             and now_ns > source_end_ns
         ):
             return chunk, CommitResult(False, "no_future_horizon"), {}
-        result = self._timeline.commit(
-            chunk,
-            now_ns=now_ns,
-            observation_capture_time_ns=response.observation_time_ns,
-            admission_time_ns=admission_ns,
-            max_plan_age_ns=int(settings["max_plan_age_s"] * 1e9),
-            current_command=anchor,
-            blend_steps=commit.blend_steps,
-            command_velocity={
-                name: (self.last_command[name] - self.previous_command[name])
-                / (self._control_dt_ns / 1e9)
-                for name in self.last_command
-            },
-            handoff_skip_steps=settings["handoff_skip_steps"],
+        result = self._commit_chunk(
+            chunk, response, now_ns=now_ns, admission_ns=admission_ns,
+            commit=commit, anchor=anchor,
+            last_command=self.last_command, previous_command=self.previous_command,
         )
         fields = {}
         if result.accepted:
@@ -180,14 +169,10 @@ class PreviewPlanner(PlanningContext):
             result = self.execution.step(started, state, reference, last_command=self.last_command)
             command, ik_status = result.command, result.ik_status
         else:
-            held = RobotState(copy_group_vector(self.last_command), started, state.sequence)
-            executor = self.execution.executor
-            if isinstance(executor, SmoothExecutor):
-                command = executor.hold(started, held)
-                command.plan_id = self._timeline.active_plan_id
-            else:
-                executor.reset(held)
-                command = RobotCommand(held.groups, started, self._timeline.active_plan_id)
+            command = self.execution.hold(
+                started, state, last_command=self.last_command,
+                plan_id=self._timeline.active_plan_id,
+            )
         # Same validation as dispatch, with independent command-rate history.
         self.safety.validate_command(command)
         notify_command_feedback(

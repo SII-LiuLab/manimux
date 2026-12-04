@@ -31,6 +31,26 @@ def condition_overlap_fields(fields: dict, horizon_steps: int) -> dict[str, int]
 
 
 class PlanningContext:
+    def _commit_chunk(
+        self, chunk, response, *, now_ns, admission_ns, commit, anchor,
+        last_command, previous_command,
+    ):
+        settings = self._config["inference"]
+        return self._timeline.commit(
+            chunk,
+            now_ns=now_ns,
+            observation_capture_time_ns=response.observation_time_ns,
+            admission_time_ns=admission_ns,
+            max_plan_age_ns=int(settings["max_plan_age_s"] * 1e9),
+            current_command=anchor,
+            blend_steps=commit.blend_steps,
+            command_velocity={
+                name: (last_command[name] - previous_command[name]) / (self._control_dt_ns / 1e9)
+                for name in last_command
+            },
+            handoff_skip_steps=settings["handoff_skip_steps"],
+        )
+
     def _plan_action_time(self, aligned_time_ns: int, admission_time_ns: int) -> int:
         """Return the action-grid time for the selected chunk."""
         settings = self._config["inference"]
