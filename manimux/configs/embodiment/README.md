@@ -15,7 +15,7 @@ embodiment/
 | Robot | Assembly | Control profile (optional) | Cameras | Example |
 | --- | --- | --- | --- | --- |
 | Dual YAM | [`robot/yam_dual.yaml`](robot/yam_dual.yaml) | [`robot/yam_control.yaml`](robot/yam_control.yaml) | [`realsense_3_views`](sensor/cameras/realsense_3_views.yaml) | `example-yam-pi05` |
-| Tianji Marvin + TacCap | [`robot/tianji_taccap.yaml`](robot/tianji_taccap.yaml), [`…_pack_plate.yaml`](robot/tianji_taccap_pack_plate.yaml) | [`robot/tianji_control.yaml`](robot/tianji_control.yaml) | [`taccap_2_views`](sensor/cameras/taccap_2_views.yaml) | `example-tianji-pi05` |
+| Tianji Marvin + TacCap | [`robot/tianji_taccap_example.yaml`](robot/tianji_taccap_example.yaml), [`…_pack_plate.yaml`](robot/tianji_taccap_example.yaml) | [`robot/tianji_control.yaml`](robot/tianji_control.yaml) | [`taccap_2_views`](sensor/cameras/taccap_2_views.yaml) | `example-tianji-pi05` |
 | Franka FR3 (+ Robotiq) | [`robot/franka_fr3.yaml`](robot/franka_fr3.yaml), [`robot/franka_fr3_robotiq.yaml`](robot/franka_fr3_robotiq.yaml) | — | — | `example-franka` |
 | Dual PiPER | [`robot/piper_dual.yaml`](robot/piper_dual.yaml) | — | — | [CAN arms](../../../skills/manimux-station-setup/references/can-arms.md) |
 | Dual ARX X5 | [`robot/arx_x5_dual.yaml`](robot/arx_x5_dual.yaml) | — | — | [CAN arms](../../../skills/manimux-station-setup/references/can-arms.md) |
@@ -26,11 +26,13 @@ profile with top-level `control_profile`. IK tuning profiles live beside their a
 (`arm/yam_dls_ik.yaml`, `arm/yam_dls_gate_ik.yaml`, `arm/tianji_diff_ik.yaml`) and are
 selected by the policy adapter (`policy.adapter.dls_ik` / `diff_ik`).
 
-Starting poses: YAM keeps named poses in
-[`initial_poses/yam.yaml`](initial_poses/yam.yaml); a task or variant picks one with
+Starting poses: the public YAM zero-Home example is in
+[`initial_poses/yam_example.yaml`](initial_poses/yam_example.yaml); a task or variant picks one with
 `initial_pose: {config, id}`. Tianji keeps its Home in the assembly (`home.joints_deg`)
-because recovery and Finish & Home drive to it; a task with another Home uses a copy of
-the assembly, as `tianji_taccap_pack_plate.yaml` does.
+because recovery and Finish & Home drive to it. Measured task-start poses, Tianji
+Home targets and tool loads belong in a private assembly or pose library. The public
+`tianji_taccap_example.yaml` contains offline geometry only; select a complete private
+assembly before robot connection.
 
 Component code, SDK notes and calibration live with each implementation under
 [`manimux/embodiments/`](../../embodiments/); station bindings are described in the

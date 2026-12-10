@@ -31,7 +31,7 @@ variant that sets both to `true`, only after the read-only checks below.
    [`local/tianji_taccap_example.yaml`](../../local/tianji_taccap_example.yaml) with the
    controller IP, gripper and camera serials, and `paths.checkpoints`.
 2. Place the checkpoint below `paths.checkpoints`. The
-   [model recipe](../../policy/pi05/tianji/pack_plate/wrist-only-step59999.yaml) pins its
+   [model recipe](../../policy/pi05/tianji/pack_plate/wrist-only.yaml) pins its
    directory name, step and normalization hash; XPolicyLab refuses any other export.
 3. Validate without opening devices:
 
@@ -69,7 +69,7 @@ For counted, scored trials of all three methods, pass
 
 ## Make it yours
 
-- Another Home: copy `embodiment/robot/tianji_taccap_pack_plate.yaml`, change `home`, and
+- Another Home: copy `embodiment/robot/tianji_taccap_example.yaml`, change `home`, and
   point `robot.config` at the copy. Home is part of the assembly because Tianji's recovery
   and Finish & Home drive to it.
 - Another checkpoint: write a recipe next to the published ones in

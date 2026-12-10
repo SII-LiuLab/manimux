@@ -103,9 +103,3 @@ envs/isaac-0.5/.venv/bin/python scripts/validation/isaac05_forward_probe.py \
 Acceptance requires a finite `8 x 7` action chunk. The probe uses synthetic LIBERO-shaped inputs,
 so it proves only one forward pass through the official model and XPolicy wire protocol, not simulation success or
 YAM hardware capability.
-
-## Validation evidence
-
-- Official source revision, checkpoint manifest, deployment adapter, and native stats align in static checks.
-- XPolicy observation/action adapter tests for `2 camera + 8D state -> 8 x 7 action` passed.
-- Full weight download, GPU model loading, actual forward inference, simulation, and hardware validation remain incomplete.

@@ -1,6 +1,5 @@
 # StarVLA offline integration
 
-> 2026-10-09: The old screwdriver, red-object, pass-ball and offline experiment entries below were retired. These commands are historical; select a current entry from the [experiment index](../../../../manimux/configs/experiments/README.md). Diagnostic tools now require an explicit experiment argument.
 
 
 StarVLA is a separately versioned policy framework alongside XPolicyLab. Its native

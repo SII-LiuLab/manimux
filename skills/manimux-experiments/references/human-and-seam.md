@@ -94,7 +94,7 @@ From the repo root, using an environment with the offline FK dependencies:
 Resolve these variables from the selected run. Always pass the robot config:
 the default is Tianji. Current supported layouts are dual-arm YAM
 (`manimux/configs/embodiment/robot/yam_dual.yaml`) and Tianji-TacCap
-(`manimux/configs/embodiment/robot/tianji_taccap.yaml`); `left_arm/right_arm` are
+(`manimux/configs/embodiment/robot/tianji_taccap_example.yaml`); `left_arm/right_arm` are
 hardcoded, so do not claim arbitrary-embodiment support. `RobotModel.from_config`
 uses offline FK, not the hardware runtime. A known local analysis environment is
 `envs/yam/.venv/bin/python`; verify availability/dependencies before use.

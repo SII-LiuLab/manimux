@@ -1,0 +1,22 @@
+# Public zero-Home example. Measured task-start poses belong in a private library.
+poses:
+  home:
+    label: Home
+    duration_s: 2.0
+    joints:
+      left_arm:
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 1.0
+      right_arm:
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 1.0

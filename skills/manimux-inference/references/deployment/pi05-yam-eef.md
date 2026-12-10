@@ -66,24 +66,3 @@ The model endpoint is `ws://127.0.0.1:8530`. RoboGUI flow is Prepare, Start roll
 Finish & Home. The experiment retains the existing initial/home pose behavior;
 Prepare can move the arms. JAX compiles on the first request, so that first plan
 may exceed the age budget and be rejected before subsequent warm requests.
-
-## Verified scope
-
-Seven focused tests passed, covering the training transform inverse, unchanged
-joint outputs, supported sampling modes, the 20-row decode prefix and failure
-diagnostics. A real-checkpoint GPU/WebSocket test using recorded observations
-passed backend identity, reset, finite 50-row EEF outputs and all 24 IK solves
-for an earlier 12-row prefix on both arms. The current 20-row prefix has offline
-adapter coverage but has not repeated that real-checkpoint timing run. A warm
-request measured 122 ms including transport/inference, then 89 ms of IK; the
-cold request took 5.94 s to infer.
-These are individual measurements, not latency distributions. Receipts are
-private and not published.
-
-No robot was moved during validation. The auxiliary EEF predictions have not
-been evaluated for physical task success or for reachability from all start
-poses. A passed recorded sample does not guarantee successful IK in a live run.
-
-The runtime adapter uses grouped `RobotKinematics` for both injected and offline
-construction paths. Regression checks cover both paths and replay the saved
-real-model EEF targets through the same grouped FK/IK interface without hardware.

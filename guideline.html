@@ -428,7 +428,7 @@ root in four terminals, using the same config list in cameras, model and runtime
 </code></pre>
 <p>Open <code>http://127.0.0.1:8086</code>. <code>run</code> waits for GUI preparation; it does not launch the other
 three services. <strong>Prepare can connect hardware and move to the configured start pose.</strong>
-Use <strong>Prepare → adjust layout → Activate Warmup → Start rollout → Finish</strong>. After Finish, Prepare becomes available when the runtime is ready and evaluation is saved or skipped. A submitted Prepare stays pending until the runtime acknowledges it; repeated clicks do not create extra rollouts.</p><p>Recovery controls follow the connected runtime's declared capabilities and arm selections. The ordinary <strong>Finish &amp; Home</strong> button explicitly requests Home before the runtime closes hardware, even if a legacy configuration has <code>home_on_close: false</code>. A separate idle Home capability must not suppress this request. <strong>Return Home</strong> appears in <strong>Manual recovery</strong> when the runtime declares Home support. Pause an active rollout to enable it; it keeps that rollout open. Between rollouts, it uses the declared idle recovery Home operation. Explicit Drag and Release transitions finish without homing and remain subject to the embodiment's release checks; they are not the ordinary Finish action. If actuator release is blocked, keep the owning process alive: do not release control or kill it while the arms are unsupported. Tianji Release offers continuous or five-second cooperative hand-guiding when declared; loss of the recovery lease cancels it.</p><p>Pack-plate deployments select <code>tianji_taccap_pack_plate.yaml</code> for the saved <code>pack_plate_start</code> Home. Update older bound configurations and restart the runtime to load a changed assembly.</p><p>
+Use <strong>Prepare → adjust layout → Activate Warmup → Start rollout → Finish</strong>. After Finish, Prepare becomes available when the runtime is ready and evaluation is saved or skipped. A submitted Prepare stays pending until the runtime acknowledges it; repeated clicks do not create extra rollouts.</p><p>Recovery controls follow the connected runtime's declared capabilities and arm selections. The ordinary <strong>Finish &amp; Home</strong> button explicitly requests Home before the runtime closes hardware, even if a legacy configuration has <code>home_on_close: false</code>. A separate idle Home capability must not suppress this request. <strong>Return Home</strong> appears in <strong>Manual recovery</strong> when the runtime declares Home support. Pause an active rollout to enable it; it keeps that rollout open. Between rollouts, it uses the declared idle recovery Home operation. Explicit Drag and Release transitions finish without homing and remain subject to the embodiment's release checks; they are not the ordinary Finish action. If actuator release is blocked, keep the owning process alive: do not release control or kill it while the arms are unsupported. Tianji Release offers continuous or five-second cooperative hand-guiding when declared; loss of the recovery lease cancels it.</p><p>Pack-plate deployments select <code>tianji_taccap_example.yaml</code> for the saved <code>pack_plate_start</code> Home. Update older bound configurations and restart the runtime to load a changed assembly.</p><p>
 Warmup is explicit when <code>run.warmup_before_start: true</code>; otherwise go directly to Start. Follow the selected Finish/Home behavior before
 stopping runtime, then stop model, camera and GUI processes.</p>
 <p>For another compatible method, select it in RoboGUI. For another collection/model,
@@ -507,13 +507,7 @@ The adapter verifies that the configured TCP coincides with the flange.
 An IK failure holds the complete arm-and-gripper command under
 <code>execution.ik.failure_policy: hold_last_valid</code>; <code>reject</code>
 is also supported. Explicit aperture saturation records its maximum correction.</p>
-<p>Full chunks decode in separate per-arm processes, including warmup. Start waits
-for pending decoding and the backend reset fence. Raw provider responses are saved
-under <code>data/diagnostics/pi05-flexiv-ee-umi</code>. This initial profile supports
-Serial, ordinary Async and pose-conditioned RTC. Other specialized samplers are not enabled.
-The examples keep hardware execution disabled. Recorded-image, real-weight
-checks passed through WebSocket, FK/IK, asynchronous admission and Smooth into a
-disconnected command sink; physical task execution remains unvalidated.</p>
+
 <p>For the teleop Flexiv differential solver, select
 <code>ee_umi_diffik_serial.yaml</code> or <code>ee_umi_diffik_async.yaml</code>
 in the same example directory. These use <code>execution.ik.mode: step</code>,
@@ -609,17 +603,17 @@ includes the last SDK-submitted target. Recorded tick commands remain executor
 outputs. This is a command constraint, not a guarantee against physical overshoot.
 Collection stored RDK <code>q_d</code> with zero extra margin, so its targets near
 J5 = −170 degrees conflict with the old 2-degree deployment margin.</p>
-<p>The step-29999 deployment uses three Gemini RGB views, 16 absolute joint/opening
+<p>The public Flexiv example uses three Gemini RGB views, 16 absolute joint/opening
 coordinates, 50-step predictions at 30 Hz and Serial inference. It selects the
 <code>flexiv_joint</code> profile in XPolicyLab Pi_05, with seven joints and one
 normalized opening per arm. The runtime uses 50 Hz control and Smooth execution;
 continuous gripper shaping bounds aperture predictions to [0,1].</p>
 <p>The portable experiment is
-<code>manimux/configs/experiments/stack_cube/pi05/flexiv_pi05_serial_joint_step29999.yaml</code>.
+<code>manimux/configs/experiments/example-flexiv-pi05/stack_cube/joint_serial.yaml</code>.
 Bind camera components <code>left_wrist_camera</code>, <code>head_camera</code>,
 <code>right_wrist_camera</code>, arm/gripper devices, and <code>paths.checkpoints</code>
 in one private station. The checkpoint root contains the exported run directory;
-normalization is pinned by SHA256. Execution and automatic enable are disabled.</p>
+normalization must match the operator-supplied checkpoint. Execution and automatic enable are disabled.</p>
 <p>For RTC, select
 <code>manimux/configs/experiments/example-flexiv-pi05/stack_cube/rtc.yaml</code>.
 It inherits the Serial model, cameras, executor and limits, and uses the shared
@@ -676,30 +670,8 @@ outside the published <code>example-*</code> pattern.</p>
 After updating main, finish any active episode/recovery, restart runtime and
 RoboGUI, and refresh the browser to load the new interface. Existing processes
 retain old code; camera and model services can remain running for these changes.</p>
-<p>Real-weight synthetic-image inference and a temporary WebSocket round trip passed,
-including backend identity, RESET and (50,8) arrays for each arm. Local collection
-arrays match the training preparation hashes, and all normalization statistics
-match exactly. Image resizing, camera slots, masks, state/text tokenization and
-action transforms were checked against the submitted training source. Images
-use RGB, bilinear resize and centered black padding to 224×224, followed by
-pixel normalization to [-1,1]; inference does not apply training augmentation.
-A subsequent five-second live check passed all three RGB streams through the
-shared camera server at about 30 FPS with maximum frame age 38.2 ms. Concurrent
-read-only polling of both grippers passed 501 samples each at 100 Hz, with
-motor SN 0/1 and disabled status throughout. Physical execution and task success
-remain unvalidated; keep <code>execute: false</code> for the initial runtime session.
-See <code>skills/manimux-inference/references/deployment/pi05-flexiv.md</code>
-for the precise contract and validation boundary.</p>
-<p>The local Pi05 deployment also supports the same manual recovery as
-<code>omnigripper_control</code>: Clear error, Return Home, Drag, Release,
-Release 5s and A/B/AB arm selection. It selects <code>backend: flexivpy</code>
-with the installed flat SDK and <code>hardware.hand_guiding: true</code>.
-The grouped <code>flexivrdk</code> backend does not provide these hand-guiding
-operations. Home retains the stack-cube collection pose. Current local execution
-and automatic-enable flags are true; the portable example remains read-only.
-After changing these bindings, finish the active episode/recovery and restart
-only the runtime. RoboGUI receives the updated capability list automatically;
-model and camera services can continue running.</p>
+
+
 <h3 id="flexiv-omnigripper">Flexiv with OmniGripper</h3>
 <p>The Flexiv RoboGUI presets show mirrored mounts on the front face of the
 T-shaped stand, with base cable outlets facing inward. Both base Z axes face
@@ -766,12 +738,7 @@ ManiMux policy target margins do not apply to manual guiding. Exit uses RDK Stop
 to IDLE; it does not disable servo torque. A native floating extension is not required.
 Fault clearing remains a separate action.
 Physical acceptance of these operations is still pending.</p>
-<p>The probe connects only the grippers and never enables motors. The example has
-no sensors, uses a fake policy and disables execution; serving it still connects
-real arms and grippers. Isolated low-speed gripper opening/closing was checked
-on 2026-10-28, with approximately 0.04–0.05 rad settling error; combined robot
-motion remains unvalidated. See the OmniGripper component README for stop,
-feedback, travel and hardware-validation details.</p>
+
 </section>
 <section aria-labelledby="shared-parameters" class="guide-page" data-page-id="shared-parameters" data-title="Shared parameters" hidden=""><h2 id="shared-parameters">Shared parameters</h2>
 <p>Use this guide to configure Serial, asynchronous chunking, RTC, ACT temporal
@@ -1462,12 +1429,11 @@ deadline is shown as a rejected warmup plan and must be retried after warming.</
   aac:
     num_samples: 20
     motion_threshold: 0.2
-    ee_stats_path: manimux/policies/xpolicylab/norm_stats/yam_60ep_ee_increment.json
+    ee_stats_path: .local/aac-ee-increment-stats.json
     chunk_id_selector: &quot;0&quot;
     backward_beta: 0.99
 </code></pre>
-<p>This example uses YAM statistics and a YAM preset threshold. Replace them for a
-different embodiment or dataset. Relative <code>ee_stats_path</code> values resolve from the
+<p>Generate matching statistics from your dataset and select a motion threshold for its physical action representation. Relative <code>ee_stats_path</code> values resolve from the
 launch working directory, unlike <code>config</code>; run from the repository root for this
 example or use an absolute path.</p>
 <table>
@@ -1885,7 +1851,7 @@ Pi05 EEF are outside this matrix. <a href="skills/manimux-inference/references/i
   --base manimux/configs/experiments/example-yam-pi05/put_bottles/rtc.yaml \
   --output-dir data/configs/coin-pi05-comparison-v1 \
   --execution-steps 16 --paint-delay-steps 4 --async-trigger progress \
-  --aac-stats manimux/policies/xpolicylab/norm_stats/yam_60ep_ee_increment.json \
+  --aac-stats .local/aac-ee-increment-stats.json \
   --methods serial async act rtc paint aac autohorizon
 </code></pre>
 <p>The generator preserves the base checkpoint, adapter and executor, skips unsupported DP
@@ -1995,12 +1961,12 @@ to inspect resolved settings and output paths without starting services.
 Unresolved historical deployments live under ignored <code>configs/local/archived_experiments/</code>.
 The matrix generator preserves model cache/compile settings and leaves recording roots to config lists.</p>
 <h3 id="starting-pose-ownership">Initial pose and Home</h3>
-<p>Named YAM poses live in <code>embodiment/initial_poses/yam.yaml</code>: <code>home</code>,
+<p>Named YAM poses live in <code>embodiment/initial_poses/yam_example.yaml</code>: <code>home</code>,
 <code>raised_ready</code> and <code>table_ready</code>. A task or variant selects
 <code>initial_pose: {config: …, id: …}</code>. Pi05's shared base selects Home;
 the shared <code>tasks/pick_the_moving_cube.yaml</code> selects <code>raised_ready</code> and enables startup motion for all current YAM model variants of that task. The joint values and 5-second transition are defined once in the pose library. SAPolicy deployment variants explicitly
 select Table ready; the policy does not choose the robot start.</p>
-<p>The robot assembly declares its preset library with <code>initial_poses: ../initial_poses/yam.yaml</code>.
+<p>The robot assembly declares its preset library with <code>initial_poses: ../initial_poses/yam_example.yaml</code>.
 RoboGUI reads validated presets from this library for both <code>--config</code> trials and
 <code>--config-list</code> studies; the menu is independent of the listed methods. A task's explicit
 <code>initial_pose.config</code> can select a different library. Only configured, dimension-checked
@@ -2079,7 +2045,7 @@ belong to deliberate variants.</p>
 <p>Private config lists, such as cross-task evaluations of one checkpoint, work the same way; they stay on the station that wrote them and are not part of a fresh clone. Inclusion of a checkpoint in such a list is not evidence of training coverage or task performance.</p>
 <p>The generic XPolicyLab launcher is <code>python -m manimux.servers.policy --config-list …</code>, using that model's installed Python environment. <code>--check</code> prints the resolved service recipe without loading weights. Camera <code>--check</code> resolves devices without opening them. Pi05's dedicated launcher additionally validates its artifact paths.</p>
 <p><strong>YAM IK position acceptance:</strong> Set <code>options.pos_threshold</code> in <code>manimux/configs/embodiment/arm/yam.yaml</code>: <code>0.0001</code> means 0.1 mm (solver default), <code>0.001</code> means 1 mm, and <code>null</code> disables final position-error acceptance. This applies to chunk and step IK across model adapters using that arm definition. Disabling acceptance retains position optimization, orientation acceptance, finite-value checks and joint limits; it does not guarantee faster solving or bound the remaining position error. Step IK retains its computation budget. Restart the runtime after finishing the current trial to load a changed setting.</p>
-<p><strong>LingBot-VLA2 RTC withdrawn (2026-10-18).</strong> RTC is removed from the model capability list and all LingBot experiment entries. Measured conditioned sampling averaged 961.32 ms, exceeding the 0.60 s remaining-action budget at H=50, K=32 and 30 Hz. Historical RTC-labelled records include unconditioned fallbacks and must not be treated as a validated RTC baseline. Normal inference, PAINT and AutoHorizon retain their separate paths. Running processes must be restarted normally to load this removal; editing files does not update an already loaded model.</p>
+<p><strong>LingBot-VLA2 sampling.</strong> The current adapter does not advertise RTC. Ordinary inference, PAINT and AutoHorizon retain separate capability contracts. Check the loaded server before selecting an algorithm.</p>
 <p><strong>PAINT waiting behavior:</strong> PAINT can keep running when inference exceeds the old chunk's remaining duration. It conditions the next prediction on the available suffix followed by a repeated terminal target, including the gripper. The runtime holds the last command until a valid result arrives, then applies the usual latency trimming. It does not reduce the configured execution steps or switch algorithms. Recorded metadata includes forecast and elapsed terminal-hold policy steps. Real request failures retain the common recovery path; a delay consuming the entire new prediction horizon still fails explicitly. The terminal-hold extension is covered by offline tests, not a new hardware validation.</p>
 <p id="openwam-rtc-cache">OpenWAM cached Serial/Async uses the original compiled DiT cache recipe. The RTC-cache config list uses eager execution and the declared cache modes. Specialized sampling and compilation support remain model-specific; retain these flags and measured latency when comparing methods.</p>
 <h3 id="single-config-trial">Try one existing configuration</h3>
@@ -3227,7 +3193,7 @@ groups:
     expected:
       meta.task: put_the_coin_into_the_bin
       manifest.config.inference.algorithm: rtc
-      meta.policy_backend.model.checkpoint_variant: pi05_yam_coin_step50000
+      meta.policy_backend.model.checkpoint_variant: my_checkpoint_variant
     episodes: []  # Add actual episode_dir entries after collection.
 </code></pre>
 <p>Paths resolve relative to <code>task.yaml</code>. An empty list means pending, not zero success.

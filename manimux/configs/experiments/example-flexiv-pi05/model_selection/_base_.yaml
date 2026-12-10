@@ -97,12 +97,12 @@ executor:
 robogui:
   enabled: true
   robot: flexiv-omnigripper-dual
-  policy_label: Pi05 Flexiv stack cube 29999 - Serial (read-only)
+  policy_label: Pi05 Flexiv stack cube - Serial (read-only)
 recording:
   enabled: true
   video_fps: 30.0
 policy_server:
-  config: ../../../policy/pi05/flexiv/stack_cube/joint-step29999.yaml
+  config: ../../../policy/pi05/flexiv/stack_cube/joint.yaml
 camera_server:
   config: ../../../embodiment/sensor/cameras/gemini_3_views.yaml
 _base_: ../../../tasks/flexiv_stack_cube.yaml
