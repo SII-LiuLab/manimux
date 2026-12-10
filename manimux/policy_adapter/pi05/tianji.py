@@ -51,14 +51,6 @@ class Pi05TianjiTacCapAdapter(_Pi05TianjiEEAdapter):
 class Pi05PackPlateTacCapAdapter(_Pi05TianjiEEAdapter):
     """Pack-plate identity gate over the same Tianji absolute EE decoder."""
 
-    _CHECKPOINT_VARIANTS = {
-        "pi05_pack_plate_wrist_only_step59999": "zero_pose",
-        "pi05_pack_plate_full_zero_state_pack_instruction_step59999": "zero_pose",
-        "pi05_pack_plate_full_zero_state_pack_instruction_step20000": "zero_pose",
-        "pi05_pack_plate_inter_hand_relative_step20000": "inter_hand_relative",
-        "pi05_pack_plate_inter_hand_relative_step59999": "inter_hand_relative",
-    }
-
     def validate(self, robot: dict, policy: dict) -> None:
         super().validate(robot, policy)
         if self._horizon_steps != 32 or abs(self._action_dt_s - 1 / 30) > 1e-9:
@@ -68,15 +60,12 @@ class Pi05PackPlateTacCapAdapter(_Pi05TianjiEEAdapter):
             "policy_name": "Pi_05",
             "task_name": "plate",
             "observation_profile": "tianji_taccap_pi05_pack_plate",
-            "model_state_encoding": self._CHECKPOINT_VARIANTS.get(
-                identity.get("checkpoint_variant")
-            ),
             "output_format": "xpolicylab",
             "action_semantics": "absolute_per_arm_base_xyz_wxyz",
             "action_horizon": 32,
         }
         if (
             any(identity.get(key) != value for key, value in required.items())
-            or identity.get("checkpoint_variant") not in self._CHECKPOINT_VARIANTS
+            or identity.get("model_state_encoding") not in {"zero_pose", "inter_hand_relative"}
         ):
             raise ValueError("Pi05 pack-plate backend identity mismatch")

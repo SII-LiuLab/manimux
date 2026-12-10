@@ -1,7 +1,7 @@
 # Teleop-derived differential IK runs on each control tick with measured feedback.
 _base_: ee_umi_serial.yaml
 run:
-  output_dir: ./data/experiments/pi05-flexiv-stack-cube-ee-umi-step29999/diffik-serial
+  output_dir: ./data/experiments/example-flexiv-pi05-ee/diffik-serial
   control_timing: true
 robot:
   control_hz: 100.0
@@ -35,4 +35,4 @@ execution:
       rotation_weight_m: 0.2
       damping: 0.01
 robogui:
-  policy_label: Pi05 Flexiv EE UMI 29999 - Serial diffIK (read-only)
+  policy_label: Pi05 Flexiv EE UMI - Serial diffIK (read-only)

@@ -1,7 +1,7 @@
 # Same checkpoint, transforms and execution limits as Serial; only inference changes.
-_base_: ../../stack_cube/pi05/flexiv_pi05_serial_joint_step29999.yaml
+_base_: joint_serial.yaml
 run:
-  output_dir: ./data/experiments/pi05-flexiv-stack-cube-step29999/rtc
+  output_dir: ./data/experiments/example-flexiv-pi05-joint/rtc
 inference:
   algorithm: rtc
   inference_schedule: single_inflight
@@ -14,4 +14,4 @@ inference:
     delay_buffer_size: 10
     beta: 5.0
 robogui:
-  policy_label: Pi05 Flexiv stack cube 29999 - RTC (read-only)
+  policy_label: Pi05 Flexiv stack cube - RTC (read-only)

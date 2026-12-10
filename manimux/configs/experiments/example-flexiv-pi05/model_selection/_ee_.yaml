@@ -34,4 +34,4 @@ execution:
       rotation_weight_m: 0.2
       damping: 0.01
 policy_server:
-  config: ../../../policy/pi05/flexiv/stack_cube/ee-umi-step29999.yaml
+  config: ../../../policy/pi05/flexiv/stack_cube/ee-umi.yaml

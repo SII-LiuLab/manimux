@@ -99,10 +99,3 @@ The default `deploy.yml` reproduces NVIDIA's Edge serving recipe in full:
 
 For Nano, use `nvidia/Cosmos3-Nano-Policy-DROID` and follow the official Nano command by setting
 `format_prompt_as_json` and `guidance_interval` to `null`.
-
-## Recorded validation status
-
-- ✅ Official source revision, API, and DROID input/output contract checked.
-- ✅ XPolicy adapter static checks and tests verifying unchanged numerical behavior passed.
-- ⚠️ This integration has not yet installed the full Cosmos environment, downloaded the 4B weights, or run a GPU forward pass.
-- ⛔ No cameras, CAN, YAM, or other hardware were connected.

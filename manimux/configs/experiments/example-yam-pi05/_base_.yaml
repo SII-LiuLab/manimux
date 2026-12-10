@@ -19,7 +19,7 @@ robot:
     home_duration_s: 2.0
     home_on_close: true
 initial_pose:
-  config: ../../embodiment/initial_poses/yam.yaml
+  config: ../../embodiment/initial_poses/yam_example.yaml
   id: home
 sensors:
 - name: yam_cameras

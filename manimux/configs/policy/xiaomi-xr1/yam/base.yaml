@@ -16,7 +16,7 @@ checkpoint_variant: xiaomi_robotics_1_5b_base_with_yam_stats
 
 checkpoint_path: ${paths.checkpoints}/pretrained/xiaomi/model_states.pt
 checkpoint_source: XiaomiRobotics/Xiaomi-Robotics-1-5B
-norm_stats_path: ${repo}/manimux/configs/policy/xiaomi-xr1/yam/assets/base_projection_norm_stats.json
+norm_stats_path: ${paths.checkpoints}/pretrained/xiaomi/norm_stats.json
 norm_stats_role: yam_projection_only_not_checkpoint_matched
 vlm_processor_path: ${paths.checkpoints}/pretrained/qwen3_vl_4b_processor
 output_format: packed_ee_delta
