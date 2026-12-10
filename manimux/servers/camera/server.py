@@ -45,15 +45,11 @@ from typing import Any
 
 import zmq
 
-from manimux.cli import (
-    bind_station,
-    read_camera_recipe,
-    read_experiment,
-    read_yaml,
-    resolve_local_path,
-)
+from manimux.configuration import read_camera_recipe, read_yaml
 from manimux.embodiments.sensor import SensorBase, build_camera
 from manimux.embodiments.sensor.taccap.sensor import TacCapSensor
+from manimux.experiment import read_experiment
+from manimux.station import bind_station, resolve_local_path
 from manimux.types import SensorFrame
 
 logger = logging.getLogger("camera_server")

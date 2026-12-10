@@ -18,7 +18,12 @@ and camera `--check` entry points with `zarr` and `numcodecs` imports blocked.
 ## Collections, composition and idle selection
 
 `manimux/configuration.py` composes file-relative `_base_` experiment/task references
-and resolves named poses. `manimux/cli.py` loads component references and local bindings.
+and resolves named poses, YAML mappings and merges. `manimux/experiment.py` loads
+component references, combines shared control parameters and validates experiments.
+`manimux/station.py` binds device/service addresses and storage roots; provider-specific
+checkpoint fields belong to `manimux/policies/recipe.py`. Application modules import
+these owners directly. `manimux/cli.py` retains command dispatch and compatibility
+exports for existing configuration callers.
 `manimux/collections.py` validates `configs/lists/*.yaml`, assigns stable output identity,
 selects trial budgets, checks saved-condition fingerprints and imports matching history.
 `manimux/experiment_list.py` is the internal selection/metadata representation.
@@ -32,7 +37,7 @@ Full bindings remain in the original session manifests.
 
 Formal studies use `run --config-list ... [--experiment-id ...]`. Any concrete
 runtime variant can also use `run --config` for interactive unscored trials, or
-`run --config --once` for one rollout. `_trial_config` copies the resolved recipe,
+`run --config --once` for one rollout. `experiment.trial_config` copies the resolved recipe,
 clears study history/layout/repeat state and assigns a separate trial output root.
 The session and GUI both reject experiment preparation in this route. Camera and
 generic policy launchers accept the same two inputs. Config inspection must not
@@ -107,6 +112,25 @@ visible until a new trial begins, and recorded camera videos can be downloaded f
 Evaluation saves run asynchronously with a persistent receipt. Editing the last label
 atomically writes `revision` and embeds previous labels in `history`; Skip preserves an
 existing label. Run controls retain their position and diagnostic details start collapsed.
+
+`robogui/trajectory_overlay.py` owns the robot scene, current/history plan handles,
+measured trails, discarded warmup geometry and their display controls. It receives
+the offline robot view and Viser server, never the whole dashboard. The dashboard
+owns episode identity, preview admission and operator lifecycle transitions; named
+event handlers perform those transitions. Plan validation/metadata preparation stays
+separate from rendering so the existing control-lock and FK boundaries remain intact.
+
+`runtime/executors/gripper.py` owns smooth-executor latch, grasp/release event and
+diagnostic state. It receives command history and sample period explicitly, while
+`SmoothExecutor` owns arm filtering, issued-command history and final shared limits.
+`runtime/timeline_plan.py` computes source/runtime plans and samples them without
+changing a live timeline. `ActionTimeline.commit` retains admission ordering and
+updates all active/outgoing ownership only after construction succeeds.
+
+`runtime/dispatch_strategy.py` adapts inference and warmup to the dispatch action
+contract. `PolicyDispatch` alone owns its lock, active calls and reference snapshot.
+Its submission factory executes under that lock, preserving atomic admission against
+cancel/Pause/deadline transitions; strategy adapters use complete mailbox operations.
 
 `manimux/failures.py` attaches diagnostic source/stage/target at operation boundaries
 without changing exception types or recovery decisions. The session retains structured
@@ -274,8 +298,12 @@ prediction before prefix preparation. Warmup selects only a preview and never
 accepts a plan. Strategies without this hook retain their existing preparation path.
 
 BID uses these hooks with adapters declaring `supports_candidate_decoding`; it retains
-its full reference and timing only after plan acceptance. Its `hold_last_step`
-flag gives each executed prefix row a full policy interval. The timeline's shared
+its full reference and timing only after plan acceptance. Selected-prefix strategies
+(including AAC and AutoHorizon) declare `hold_last_step` so the terminal target receives
+a full policy interval. Dense runtime paths retain this source-policy end time rather
+than ending after one dense sample interval. Prefix preparation preserves the decoded
+runtime trajectory and applied handoff; the timeline caps dense rows to the selected
+source prefix. The timeline's shared
 `first_future_step` defines latency rounding for both selection and commit.
 Model sampling and wire conversion remain in the backend.
 
@@ -674,6 +702,10 @@ a subset of request-to-decode time, not a separate additive term or GPU-only tim
 RoboGUI labels E2E explicitly and displays model-call and decode/IK durations.
 
 `PolicyWarmup` uses `PreviewPlanner` and the same `PlanningContext` as rollout.
+`PlanningContext._commit_chunk` supplies their common Timeline admission arguments,
+including capture/admission clocks and command velocity. Each caller retains its
+selection and anchor-conversion ordering; selection time and playback time differ
+for BID and ChunkTrust and must not be collapsed into one timestamp.
 The resolved config supplies the scheduler, strategy requests, decode seed/time,
 source cap, trimming/blending, candidate selection, adaptive prefix, IK and executor.
 Each preview owns its timeline, strategy/adapter, executor and command-safety history;
@@ -732,8 +764,12 @@ strategy remain unchanged.
 AAC/AutoHorizon retain serial defaults but permit explicit single/multi-inflight
 schedules. Asynchronous adaptive preparation caps source rows before Timeline removes
 expired rows. AAC defers candidate selection/history until commit for asynchronous or
-ensemble paths; plain serial AAC retains its existing client behavior. PAINT streaming
-retains the accepted-plan identity with each condition and rejects replaced references.
+ensemble paths. Plain serial AAC retains client-side selection and process decoding,
+but the runtime supplies only accepted history through `AacInferenceRequest.aac_previous`.
+Clients return normalized `aac_features` without advancing history; rejection preserves
+the preceding accepted history and reset clears it. This applies to XPolicyLab and StarVLA.
+PAINT streaming retains the accepted-plan identity with each condition and rejects
+replaced references.
 The streaming wrapper accepts existing PAINT/AutoHorizon sampler modes without changing
 XPolicyLab. See [the composition timing contract](../../manimux-inference/references/inference.md#optional-algorithm-composition)
 for reference history, horizon validity and unsupported combinations.
@@ -980,6 +1016,26 @@ execution:
 
 ### Execution component responsibilities
 
+`runtime/edge.py:EdgeRuntime` composes the control loop and retains all robot/sensor
+startup, pause, Home, command submission and shutdown ownership. Its policy stage
+calls `PolicyPipeline.advance` with measured observations and command history;
+there is no device reference or hardware command sink in the policy pipeline.
+
+- `runtime/policy_pipeline.py:PolicyPipeline` owns request sequences/deadlines,
+  response buffering, decode forecast, pause invalidation and the formal timeline.
+  It decodes, selects and admits policy chunks, then schedules requests. Local
+  agent motion uses the same timeline and sequence counter through `admit_motion`.
+  Preserve selection, anchor-conversion and actual-admission clocks independently.
+- `runtime/planning.py:PlanningContext` initializes isolated planning state for
+  both this pipeline and `PreviewPlanner`. Preview keeps its own strategy,
+  timeline and executor; formal policy state is never borrowed for warmup.
+- `runtime/episode.py:EpisodeContext` owns rollout identity, Start selection and
+  presentation metadata. `runtime/reporting.py:RolloutReporter` formats recorder
+  and RoboGUI output without deciding scheduling or hardware actions. Keep raw,
+  transformed and committed plans, rejection evidence and event field precedence.
+- `runtime/diagnostics.py` renders command rejection and grouped/chained failure
+  details. Diagnostics must not replace the original command failure.
+
 `runtime/execution.py:ExecutionPipeline.step` is the active-tick execution entry.
 It does not receive model responses, accept chunks, change Timeline timestamps,
 perform safety validation, or send hardware commands. The control loop retains
@@ -1000,8 +1056,10 @@ those orchestration/lifecycle duties and records returned execution diagnostics.
 The pipeline returns `ExecutionResult(reference, command, ik_status)` so scheduled
 joint recording and failure events remain visible without reproducing execution
 logic in the control loop. The same executor instance remains available for
-existing pause, gap hold, reset and forecast behavior. No waypoint scheduling or
-waypoint-time stretching is introduced by this component split.
+existing pause, reset and forecast behavior. `ExecutionPipeline.hold` owns the
+shared runtime/preview gap behavior: Smooth decelerates with retained velocity;
+Direct and MPC reset to the last command. Pause and Home remain runtime-owned.
+No waypoint scheduling or waypoint-time stretching is introduced by this component split.
 
 ### Model identity changes require a HELLO check
 

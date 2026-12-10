@@ -4,10 +4,27 @@ import time
 from dataclasses import dataclass, replace
 
 from manimux.kinematics.failure import failed_ik_command
+from manimux.runtime.executors import DirectExecutor, MPCExecutor, SmoothExecutor
 from manimux.runtime.ik import StepIKResolver, ik_parameters
 from manimux.runtime.pose_limits import PoseSpeedLimiter
 from manimux.timing import stage
 from manimux.types import ActionHorizon, RobotCommand, RobotState, copy_group_vector
+
+
+def build_executor(config, control_dt_s, *, command_limits, gripper_indices):
+    """Construct the configured joint executor independently of policy scheduling."""
+    kind = config["type"]
+    if kind == "direct":
+        return DirectExecutor(
+            config["motion_limits"], control_dt_s, gripper_indices=gripper_indices,
+        )
+    if kind == "smooth":
+        return SmoothExecutor(config["smooth"], control_dt_s, command_limits=command_limits)
+    if kind == "mpc":
+        if config["motion_limits"] is not None:
+            raise ValueError("shared motion_limits currently support direct and smooth, not mpc")
+        return MPCExecutor(config["mpc"], control_dt_s)
+    raise ValueError(f"unknown executor type: {kind!r}")
 
 
 @dataclass(slots=True)
@@ -51,6 +68,17 @@ class ExecutionPipeline:
     def reference_from_joints(self, groups):
         """Convert the Timeline handoff anchor into its configured reference space."""
         return self.resolver.poses_from_joints(groups) if self.resolver is not None else groups
+
+    def hold(self, now_ns, state, *, last_command, plan_id):
+        """Retain the sent target through a gap, including Smooth's deceleration."""
+        held = RobotState(copy_group_vector(last_command), now_ns, state.sequence)
+        if isinstance(self.executor, SmoothExecutor):
+            with stage("executor_hold"):
+                command = self.executor.hold(now_ns, held)
+            command.plan_id = plan_id
+            return command
+        self.executor.reset(held)
+        return RobotCommand(copy_group_vector(held.groups), now_ns, plan_id)
 
     def step(self, now_ns, state, reference, *, last_command):
         ik_status = None

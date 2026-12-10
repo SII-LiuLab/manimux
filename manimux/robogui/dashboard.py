@@ -8,7 +8,6 @@ import signal
 import threading
 import time
 import uuid
-from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from html import escape
@@ -22,7 +21,6 @@ from manimux.agents.execution import execution_condition
 from manimux.evaluation import write_manual_evaluation
 from manimux.evaluation.identity import rollout_identity, start_identity
 from manimux.evaluation.rubric import count_result, evaluation_parameters, stage_option
-from manimux.types import FloatArray, UInt8Array
 
 from .agent_feed import AgentFeed
 from .camera_panel import CameraPanel
@@ -32,40 +30,20 @@ from .communication import ControlServer, PolicyPlan, RoboGUIReceiver, RobotSnap
 from .errors import OperatorErrors
 from .recordings_panel import RecordingsPanel
 from .reference_layouts import DEFAULT_LAYOUT_ROOT
-from .robot_view import RobotGroup, RobotView, load_robogui_config, load_robot_view
+from .robot_view import RobotView, load_robogui_config, load_robot_view
 from .score_choices import ScoreChoices
 from .shortcuts import install_shortcuts
-from .study_setup import completed_repeats, next_repeat, reference_task, remaining_trials, unscored_experiments
-from .top_overlay import TopViewOverlay
-
-MAX_PLAN_HISTORY = 16
-RoboGUIStage = Literal["waiting", "setup", "preparing", "control", "evaluation", "complete"]
-_TRAJECTORY_COLOR_STOPS = np.asarray(
-    [
-        (67, 20, 133),
-        (101, 31, 183),
-        (139, 52, 230),
-        (177, 92, 255),
-        (210, 150, 255),
-    ],
-    dtype=np.float64,
+from .study_setup import (
+    completed_repeats,
+    next_repeat,
+    reference_task,
+    remaining_trials,
+    unscored_experiments,
 )
+from .top_overlay import TopViewOverlay
+from .trajectory_overlay import TrajectoryOverlay
 
-
-def _trajectory_colors(point_count: int) -> UInt8Array:
-    """Return deep-to-light purple from the current pose into the future."""
-
-    if point_count <= 0:
-        return np.empty((0, 3), dtype=np.uint8)
-    progress = np.linspace(0.0, 1.0, point_count)
-    stop_positions = np.linspace(0.0, 1.0, len(_TRAJECTORY_COLOR_STOPS))
-    return np.stack(
-        [
-            np.interp(progress, stop_positions, _TRAJECTORY_COLOR_STOPS[:, channel])
-            for channel in range(3)
-        ],
-        axis=1,
-    ).astype(np.uint8)
+RoboGUIStage = Literal["waiting", "setup", "preparing", "control", "evaluation", "complete"]
 
 
 def _instruction_markdown(instruction: str) -> str:
@@ -131,8 +109,6 @@ class PolicyRoboGUI:
         self.paused = True
         self.rollout_started = False
         self._warmup: dict[str, Any] | None = None
-        self._warmup_preview_handles: list[Any] = []
-        self._warmup_preview_chunk_id: int | None = None
         self._warmup_preview_closed = False
         self._episode_id = ""
         self.finish_requested = False
@@ -176,24 +152,7 @@ class PolicyRoboGUI:
         self._shutdown_recovery_request: dict[str, Any] = {}
         self._shutdown_recovery_identity: dict[str, Any] = {}
         self._shutdown_can_home = False
-        self.tails: dict[str, deque[FloatArray]] = {
-            group.name: deque(maxlen=300) for group in self.robot.groups
-        }
-        self.robot_handles: dict[str, Any] = {}
-        self.plan_actions: dict[str, FloatArray] = {}
-        self._plan_points: dict[str, FloatArray] = {}
-        self._plan_cursor: int | None = None
-        self.last_joint_positions: dict[str, FloatArray] = {}
-        self.plan_chunk_id: int | None = None
-        self.plan_start_index = 0
-        self.plan_history_serial = 0
-        self.show_plan_history = False
-        self.current_plan_handles: dict[str, list[Any]] = {
-            group.name: [] for group in self.robot.groups
-        }
-        self.plan_history_handles: dict[str, deque[Any]] = {
-            group.name: deque() for group in self.robot.groups
-        }
+        self.trajectory = TrajectoryOverlay(self.server, self.robot)
         self.chunk_timeline = ChunkTimelineView(
             {
                 name: style.get("label", name)
@@ -205,7 +164,7 @@ class PolicyRoboGUI:
         self.observe_only = False
         self.current_episode_dir: Path | None = None
         self.episode_finalized = False
-        self._build_scene()
+        self.trajectory.build_scene()
         self._build_gui()
         install_shortcuts(
             self.server,
@@ -235,71 +194,7 @@ class PolicyRoboGUI:
             if not self.server.get_clients() and self.recovery_lease:
                 self._request_recovery("stop")
 
-    @staticmethod
-    def _root(group: RobotGroup) -> str:
-        return f"/robot/{group.name}"
 
-    def _build_scene(self) -> None:
-        self.server.scene.set_up_direction("+z")
-        # Adapters frame the view so the robot sits right of center, clear of the panels.
-        view = self.robot.scene_view
-        self.server.initial_camera.position = view.camera_position
-        self.server.initial_camera.look_at = view.camera_look_at
-        self.server.initial_camera.up = (0.0, 0.0, 1.0)
-        self.server.initial_camera.fov = np.deg2rad(55.0)
-        self.server.scene.add_grid(
-            "/floor",
-            width=view.grid_size[0],
-            height=view.grid_size[1],
-            cell_size=0.1,
-            section_size=0.5,
-            position=view.grid_position,
-        )
-        self.server.scene.add_frame("/world", axes_length=0.15, axes_radius=0.006)
-        for box in self.robot.scene_boxes:
-            self.server.scene.add_box(
-                f"/environment/{box.name}",
-                color=box.color,
-                dimensions=box.dimensions,
-                position=box.position,
-            )
-        for mesh in self.robot.static_meshes:
-            mesh_root = f"/environment/{mesh.name}"
-            self.server.scene.add_frame(
-                mesh_root, show_axes=False, position=mesh.position, wxyz=mesh.orientation
-            )
-            try:
-                from viser.extras import ViserUrdf
-
-                ViserUrdf(self.server, mesh.urdf_path, root_node_name=mesh_root)
-            # Scene context only; the arms and trajectories render without it.
-            except Exception as exc:  # noqa: BLE001
-                print(f"[robogui] {mesh.name} mesh unavailable ({exc})")
-        for group in self.robot.groups:
-            root = self._root(group)
-            # Every group child (URDF, EE frame, plans, tails) inherits this placement.
-            self.server.scene.add_frame(
-                root,
-                show_axes=False,
-                position=group.base_position,
-                wxyz=group.base_orientation,
-            )
-            self.server.scene.add_frame(f"{root}/current_ee", axes_length=0.08, axes_radius=0.004)
-            if group.urdf_path is None:
-                continue
-            try:
-                from viser.extras import ViserUrdf
-
-                current = ViserUrdf(self.server, group.urdf_path, root_node_name=root)
-                current.update_cfg(self.robot.initial_configuration(group.name))
-                self.robot_handles[group.name] = current
-            # A third-party visualizer may raise backend-specific exceptions;
-            # URDF rendering is optional, so preserve trajectory-only operation.
-            except Exception as exc:  # noqa: BLE001
-                print(
-                    f"[robogui] {group.label} URDF unavailable ({exc}); "
-                    "trajectory rendering remains enabled"
-                )
 
     def _build_gui(self) -> None:
         self.top_overlay: TopViewOverlay | None = None
@@ -475,21 +370,7 @@ class PolicyRoboGUI:
         self.skip_evaluation_btn.order = self.completion_score.order + 0.2
         # Keep the active task ahead of secondary diagnostics in every stage.
         self.evaluation_folder.order = self.run_folder.order - 0.5
-        self.overlay_folder = self.server.gui.add_folder(
-            "Overlay controls", expand_by_default=False
-        )
-        with self.overlay_folder:
-            self.show_plan = self.server.gui.add_checkbox("Predicted EE trajectory", True)
-            self.show_tail = self.server.gui.add_checkbox("Achieved EE trail", True)
-            self.show_frames = self.server.gui.add_checkbox("EE coordinate frames", True)
-            self.show_history_btn = self.server.gui.add_button(
-                "Show trajectory history", color="gray"
-            )
-            self.hide_history_btn = self.server.gui.add_button(
-                "Current trajectory only", color="blue", visible=False
-            )
-            self.clear_history_btn = self.server.gui.add_button("Clear trajectory history")
-            self.clear_btn = self.server.gui.add_button("Clear trails")
+        self.trajectory.build_controls()
         if any(
             camera.get("slot", camera.get("source")) == "top"
             for camera in self.robogui_config.get("cameras", [])
@@ -500,6 +381,9 @@ class PolicyRoboGUI:
                 display_container=self.camera_view.display_container,
             )
 
+        self._bind_controls()
+
+    def _bind_controls(self) -> None:
         @self.warmup_btn.on_click
         def _warmup(_event: Any) -> None:
             with self.lock:
@@ -629,28 +513,6 @@ class PolicyRoboGUI:
         def _clear_error(_event: Any) -> None:
             self._request_recovery("clear_error")
 
-        @self.clear_btn.on_click
-        def _clear(_event: Any) -> None:
-            self._clear_achieved_tails()
-
-        @self.show_history_btn.on_click
-        def _show_history(_event: Any) -> None:
-            self.show_plan_history = True
-            self.show_history_btn.visible = False
-            self.hide_history_btn.visible = True
-            self._refresh_plan_visibility()
-
-        @self.hide_history_btn.on_click
-        def _hide_history(_event: Any) -> None:
-            self.show_plan_history = False
-            self.show_history_btn.visible = True
-            self.hide_history_btn.visible = False
-            self._refresh_plan_visibility()
-
-        @self.clear_history_btn.on_click
-        def _clear_history(_event: Any) -> None:
-            self._clear_plan_history()
-
         @self.save_evaluation_btn.on_click
         def _save_evaluation(_event: Any) -> None:
             self._save_manual_evaluation()
@@ -681,10 +543,6 @@ class PolicyRoboGUI:
                     and not self.evaluation_complete
                 )
                 self._refresh_completion_score()
-
-        @self.show_plan.on_update
-        def _show_plan(_event: Any) -> None:
-            self._refresh_plan_visibility()
 
     def _report_error(self, operation: str, detail: object, *, failure: dict | None = None) -> None:
         self.errors.report(operation, str(detail), failure=failure)
@@ -975,17 +833,12 @@ class PolicyRoboGUI:
             and str(metadata.get("run_dir", "")) == self.service_id
         )
 
-    def _clear_warmup_plan(self) -> None:
-        for handle in self._warmup_preview_handles:
-            handle.remove()
-        self._warmup_preview_handles.clear()
-        self._warmup_preview_chunk_id = None
 
     def _clear_warmup_preview(self) -> None:
-        if self._warmup_preview_closed and not self._warmup_preview_handles:
+        if self._warmup_preview_closed and not self.trajectory.has_warmup_preview:
             return
         self._warmup_preview_closed = True
-        self._clear_warmup_plan()
+        self.trajectory.clear_warmup_plan()
         self.chunk_timeline.clear_warmup_preview()
         self._refresh_chunk_timeline(force=True)
 
@@ -1307,7 +1160,7 @@ class PolicyRoboGUI:
         )
         self.policy_control_folder.visible = True
         self.evaluation_folder.visible = stage == "evaluation"
-        self.overlay_folder.visible = stage == "control"
+        self.trajectory.set_controls_visible(stage == "control")
         self.run_folder.visible = stage not in {"waiting"}
         self._sync_recovery_presentation()
         self.home_btn.label = (
@@ -2225,49 +2078,14 @@ class PolicyRoboGUI:
         self._last_chunk_timeline_render = now
 
     def _update_plan(self, message: dict[str, Any]) -> None:
-        action_space = str(message.get("action_space", "joint_position"))
-        pose_plan = action_space == "absolute_tcp_pose"
-        if pose_plan:
-            from manimux.policy_adapter.pose_output import validate_pose_rows
-            grouped_actions = {name: validate_pose_rows(rows) for name, rows in message["groups"].items()}
-            if set(grouped_actions) != {g.name for g in self.robot.groups}:
-                raise ValueError("Pose plan groups do not match the robot")
-        elif action_space == "joint_position":
-            grouped_actions = self.robot.validate_groups(message.get("groups"), sequence=True)
-        else:
-            raise ValueError(f"Unsupported plan space: {action_space}")
-        horizon = len(next(iter(grouped_actions.values())))
-        metadata = dict(message.get("metadata") or {})
-        gripper_by_group = ({} if pose_plan else self.robot.gripper_closed_steps_by_group(
-            grouped_actions,
-            previous_positions=self.last_joint_positions,
-        ))
-        metadata["gripper_closed_steps_by_group"] = {
-            group_name: flags.tolist() for group_name, flags in gripper_by_group.items()
-        }
-        message["metadata"] = metadata
-        start_index = int(message.get("start_index", 0))
-        if start_index < 0 or start_index > horizon:
-            raise ValueError("plan start_index is outside the action horizon")
+        plan = self.trajectory.prepare_plan(message)
+        metadata = message["metadata"]
         if metadata.get("warmup_preview"):
-            self._update_warmup_plan(message, grouped_actions, start_index=start_index)
+            if self._warmup_preview_allowed(metadata):
+                self.trajectory.update_warmup_plan(message, plan.actions, start_index=plan.start_index)
             return
-        chunk_id = int(message.get("chunk_id", 0))
-        if self.plan_chunk_id is not None and chunk_id != self.plan_chunk_id:
-            self._archive_current_plan()
-        self.plan_actions = {
-            group_name: np.asarray(group_actions, dtype=np.float64)
-            for group_name, group_actions in grouped_actions.items()
-        }
-        self._plan_points = {
-            name: (actions[:, :3].copy() if pose_plan else
-                   message["_display_points"][name] if "_display_points" in message else
-                   self.robot.positions(name, actions))
-            for name, actions in self.plan_actions.items()
-        }
-        self._plan_cursor = start_index
-        self.plan_chunk_id = chunk_id
-        self.plan_start_index = start_index
+        self.trajectory.accept_plan(message, plan)
+        action_space, horizon = plan.action_space, plan.horizon
         self.policy_name.value = str(message.get("policy", "unknown"))
         self._set_instruction(str(message.get("instruction", "")))
         self.action_space.value = action_space
@@ -2285,165 +2103,14 @@ class PolicyRoboGUI:
             f"#{message.get('chunk_id', 0)} · {horizon} actions · "
             f"{float(message.get('action_dt', 0.0)):.3f}s"
         )
-        for group in self.robot.groups:
-            group_actions = grouped_actions.get(group.name)
-            if group_actions is None:
-                self._draw_plan(group, np.empty((0, 0)))
-            else:
-                self._draw_plan(group, group_actions[start_index:],
-                                points=self._plan_points[group.name][start_index:])
+        self.trajectory.draw_current_plan(plan)
 
-    def _update_warmup_plan(
-        self, message: dict[str, Any], grouped_actions: dict[str, FloatArray], *, start_index: int
-    ) -> None:
-        """Render one discarded inference without touching formal or measured motion."""
 
-        metadata = message["metadata"]
-        if not self._warmup_preview_allowed(metadata):
-            return
-        chunk_id = int(message["chunk_id"])
-        if chunk_id >= 0:
-            raise ValueError("Warmup preview requires a negative chunk_id")
-        if self._warmup_preview_chunk_id is not None and chunk_id >= self._warmup_preview_chunk_id:
-            return
-        trajectories = {
-            group.name: (grouped_actions[group.name][start_index:, :3].copy()
-                         if message.get("action_space") == "absolute_tcp_pose" else
-                         self.robot.positions(group.name, grouped_actions[group.name][start_index:]))
-            for group in self.robot.groups
-            if group.name in grouped_actions and len(grouped_actions[group.name][start_index:]) > 0
-        }
-        self._clear_warmup_plan()
-        self._warmup_preview_chunk_id = chunk_id
-        visible = bool(self.show_plan.value)
-        color = (14, 165, 233)
-        branch = str(metadata.get("warmup_branch", "ordinary"))
-        for group in self.robot.groups:
-            points = trajectories.get(group.name)
-            if points is None:
-                continue
-            # FK stays local to the group root, just like the formal plan overlay.
-            root = f"{self._root(group)}/warmup_preview"
-            if len(points) > 1:
-                segments = np.stack((points[:-1], points[1:]), axis=1)
-                self._warmup_preview_handles.append(self.server.scene.add_line_segments(
-                    f"{root}/path", segments,
-                    np.broadcast_to(np.asarray(color, dtype=np.uint8), segments.shape).copy(),
-                    line_width=7, visible=visible,
-                ))
-            self._warmup_preview_handles.append(self.server.scene.add_icosphere(
-                f"{root}/end", radius=0.012, color=color,
-                position=points[-1], visible=visible,
-            ))
-            self._warmup_preview_handles.append(self.server.scene.add_label(
-                f"{root}/label", f"Warmup preview · {branch} · no execution",
-                position=points[-1] + np.asarray((0.0, 0.0, 0.04)), visible=visible,
-            ))
 
-    def _draw_plan(
-        self, group: RobotGroup, actions: FloatArray, *, points: FloatArray | None = None,
-    ) -> None:
-        root = f"{self._root(group)}/predicted_ee"
-        if len(actions) < 2:
-            for handle in self.current_plan_handles[group.name]:
-                handle.visible = False
-            self.current_plan_handles[group.name] = []
-            return
-        # This line lives below the group root, which already carries the arm's
-        # base_position. Keep FK output in that local frame to avoid applying
-        # the left/right base offset twice.
-        if points is None:
-            points = self.robot.positions(group.name, actions)
-        segments = np.stack((points[:-1], points[1:]), axis=1)
-        point_colors = _trajectory_colors(len(points))
-        segment_colors = np.stack((point_colors[:-1], point_colors[1:]), axis=1)
-        visible = bool(self.show_plan.value)
-        path = self.server.scene.add_line_segments(
-            f"{root}/path",
-            segments,
-            segment_colors,
-            line_width=10,
-            visible=visible,
-        )
-        start = self.server.scene.add_icosphere(
-            f"{root}/start",
-            radius=0.012,
-            color=cast(tuple[int, int, int], tuple(int(value) for value in point_colors[0])),
-            position=points[0],
-            visible=visible,
-        )
-        end = self.server.scene.add_icosphere(
-            f"{root}/end",
-            radius=0.015,
-            color=cast(tuple[int, int, int], tuple(int(value) for value in point_colors[-1])),
-            position=points[-1],
-            visible=visible,
-        )
-        self.current_plan_handles[group.name] = [path, start, end]
 
-    def _archive_current_plan(self) -> None:
-        """Keep the previous activated chunk as a dim trajectory overlay."""
 
-        self.plan_history_serial += 1
-        for group in self.robot.groups:
-            actions = self.plan_actions.get(group.name)
-            if actions is None:
-                continue
-            actions = actions[self.plan_start_index :]
-            if len(actions) < 2:
-                continue
-            cached = self._plan_points.get(group.name)
-            points = (cached[self.plan_start_index:] if cached is not None
-                      else self.robot.positions(group.name, actions))
-            point_colors = _trajectory_colors(len(points)).astype(np.float64)
-            muted_colors = (0.55 * point_colors + 0.45 * 190.0).astype(np.uint8)
-            history_colors = np.stack((muted_colors[:-1], muted_colors[1:]), axis=1)
-            handle = self.server.scene.add_line_segments(
-                f"{self._root(group)}/predicted_history/{self.plan_history_serial}",
-                np.stack((points[:-1], points[1:]), axis=1),
-                history_colors,
-                line_width=3.5,
-                visible=bool(self.show_plan.value) and self.show_plan_history,
-            )
-            history = self.plan_history_handles[group.name]
-            history.append(handle)
-            while len(history) > MAX_PLAN_HISTORY:
-                history.popleft().remove()
 
-    def _clear_plan_history(self) -> None:
-        for history in self.plan_history_handles.values():
-            while history:
-                history.popleft().remove()
 
-    def _refresh_plan_visibility(self) -> None:
-        show_current = bool(self.show_plan.value)
-        for handles in self.current_plan_handles.values():
-            for handle in handles:
-                handle.visible = show_current
-        for handle in self._warmup_preview_handles:
-            handle.visible = show_current
-        show_history = show_current and self.show_plan_history
-        for history in self.plan_history_handles.values():
-            for handle in history:
-                handle.visible = show_history
-
-    def _reset_plan_overlay(self) -> None:
-        self._clear_warmup_plan()
-        for handles in self.current_plan_handles.values():
-            for handle in handles:
-                handle.visible = False
-        self.current_plan_handles = {group.name: [] for group in self.robot.groups}
-        self._clear_plan_history()
-        self.plan_actions = {}
-        self._plan_points = {}
-        self._plan_cursor = None
-        self.plan_chunk_id = None
-        self.plan_start_index = 0
-
-    def _clear_achieved_tails(self) -> None:
-        for group in self.robot.groups:
-            self.tails[group.name].clear()
-            self._draw_tail(group, np.empty((0, 3)))
 
     def _update_state(self, message: dict[str, Any]) -> None:
         with self.lock:
@@ -2472,34 +2139,13 @@ class PolicyRoboGUI:
             if "warmup" in metadata:
                 self._update_warmup(metadata["warmup"])
             grouped_positions = self.robot.validate_groups(message.get("groups"))
-            self.last_joint_positions = {
-                name: np.asarray(q, dtype=np.float64).copy()
-                for name, q in grouped_positions.items()
-            }
+            self.trajectory.observe(grouped_positions)
             self.last_state_time = time.time()
             self.progress.value = int(message.get("step", 0))
             self.status.content = (self._connected_status() if message.get("connected", True)
                                    else "🟠 **Executor disconnected**")
         # Scene transforms, JPEG decode/encode and blending never own the control lock.
-        active_chunk_id = message.get("active_chunk_id")
-        action_index = int(message.get("chunk_index", 0))
-        if (
-            active_chunk_id is not None
-            and self.plan_chunk_id is not None
-            and int(active_chunk_id) == self.plan_chunk_id
-            and action_index != self._plan_cursor
-        ):
-            for group in self.robot.groups:
-                actions = self.plan_actions.get(group.name)
-                self._draw_plan(
-                    group,
-                    actions[action_index:] if actions is not None else np.empty((0, 0)),
-                    points=(self._plan_points[group.name][action_index:]
-                            if group.name in self._plan_points else None),
-                )
-            self._plan_cursor = action_index
-        for group_name, configuration in grouped_positions.items():
-            self._update_group(self.robot.group(group_name), configuration)
+        self.trajectory.update_state(message, grouped_positions)
         self.camera_view.update_images(message.get("cameras_jpeg", {}),
                                        message.get("camera_metadata", {}))
 
@@ -2571,68 +2217,7 @@ class PolicyRoboGUI:
             )
             return
         if event == "runtime_shutdown":
-            if metadata.get("run_dir") != self.service_id:
-                return
-            if (not self.preparing_rollout and self._episode_id
-                    and metadata.get("episode_id") != self._episode_id):
-                return
-            if self.episode_finalized:
-                return
-            phase = str(metadata.get("phase", ""))
-            labels = {
-                "stopping": "Stopping rollout",
-                "homing": "Returning Home · verifying arrival",
-                "closing": "Closing runtime resources",
-                "finalizing": "Saving rollout",
-                "release_blocked": "Actuator release blocked · operator support required",
-            }
-            if phase not in labels:
-                return
-            self.shutdown_phase = phase
-            self.camera_view.freeze_images()
-            self.last_shutdown_time = time.time()
-            self.service_ready = self.episode_active = self.preparing_rollout = False
-            self.paused = True
-            self.rollout_started = False
-            self.new_rollout_requested = self.home_requested = self.finish_requested = False
-            self._set_stage("complete")
-            self._set_setup_controls_enabled(False)
-            self._set_policy_controls_enabled(False)
-            self._set_evaluation_enabled(False)
-            elapsed = float(metadata.get("elapsed_s", 0.0))
-            self.status.content = f"🟠 **{labels[phase]} · {elapsed:.0f}s**"
-            self.executor_info.value = labels[phase]
-            detail = str(metadata.get("detail", ""))
-            if phase == "release_blocked":
-                token = str(metadata.get("recovery_token", ""))
-                if token != self._shutdown_recovery_token:
-                    self._reset_shutdown_recovery(hide=False)
-                    self._shutdown_recovery_token = token
-                self._shutdown_can_home = metadata.get("can_home") is True
-                self._shutdown_recovery_identity = {
-                    key: metadata.get(key) for key in ("run_dir", "episode_id")
-                }
-                self.shutdown_recovery_folder.visible = True
-                if not self._shutdown_recovery_request:
-                    self.shutdown_recovery_text.content = (
-                        f"**Motor-control resources are still held; physical health is not guaranteed.**\n\n{detail}\n\n"
-                        "Clear the Home path before retrying Home, or physically support ALL arms "
-                        "and secure payloads before releasing control. Release does not Home."
-                    )
-                    if not token:
-                        self.shutdown_recovery_text.content += (
-                            "\n\nThis runtime has no GUI recovery channel. Do not assume release is available."
-                        )
-                self._sync_shutdown_recovery_buttons()
-            else:
-                self._reset_shutdown_recovery()
-            if phase == "release_blocked" and detail != self._shutdown_detail:
-                self._shutdown_detail = detail
-                self._report_error(
-                    "Hardware shutdown",
-                    f"{detail}\nUse the Hardware recovery panel below. "
-                    "Releasing motor control requires physical support for ALL arms and payloads.",
-                )
+            self._on_runtime_shutdown(metadata)
             return
         if event in {"episode_started", "episode_finished", "runtime_service_ready"}:
             self.shutdown_phase = ""
@@ -2645,297 +2230,342 @@ class PolicyRoboGUI:
                     and metadata.get("prepare_ack")):
                 self.new_rollout_requested = False
             return
-        if event == "episode_started":
-            self._set_execution_mode(str(metadata.get(
-                "execution_mode", "rpent" if metadata.get("launch_mode") == "rpent" else "vla"
-            )))
-            self.agent_action.visible = False
-            self.agent_action.value = "waiting"
-            self.agent_feed.reset()
-            incoming_episode_id = str(metadata.get("episode_id", ""))
-            incoming_service_id = str(metadata.get("run_dir", ""))
-            # The previous rollout's feedback cannot time out this new episode.
-            # Track the first-state grace separately; an event is not robot feedback.
-            self.last_state_time = 0.0
-            self._episode_started_time = time.time()
-            if incoming_service_id != self.service_id or self.launch_mode == "unknown":
-                self._configure_research({
-                    **metadata, "task": metadata.get("instruction", ""),
-                    "default_experiment_mode": metadata.get("experiment_mode", False),
-                    "research_defaults": {k: metadata.get(k, "") for k in ("experiment_name", "condition", "notes")},
-                })
-            if (incoming_service_id, incoming_episode_id) != (self.service_id, self._episode_id):
-                self._warmup_preview_closed = False
-            self.camera_view.set_policy_map(metadata.get("camera_map"), reset=True)
-            self._reset_plan_overlay()
-            self._clear_achieved_tails()
-            self.episode_active = True
-            self._episode_id = incoming_episode_id
-            self.launch_mode = str(metadata.get("launch_mode", "run"))
-            if incoming_service_id:
-                self.service_id = incoming_service_id
-            self.observe_only = metadata.get("control_mode", "observe") == "observe"
-            self.active_home_available = bool(metadata.get("home_available", True))
-            self.paused = True
-            self.home_requested = self.finish_requested = False
-            self.finish_home = None
-            self._home_request_id = self._finish_request_id = ""
-            self.rollout_started = bool(
-                metadata.get("identity_frozen", False) or metadata.get("operator_started", False)
-            )
-            self._start_identity = ({
-                "layout_id": metadata.get("layout_id", ""),
-                "repeat_id": metadata.get("repeat_id"),
-                "reference_layout": deepcopy(metadata.get("reference_layout")),
-            } if self.rollout_started else None)
-            self.warmup_requested = False
-            self._rollout_request = {
-                "execution_mode": self._execution_mode,
-                **{key: metadata.get(key, "") for key in
-                   ("experiment_name", "condition", "notes")},
-                **{key: metadata.get(key) for key in
-                   ("layout_id", "repeat_id", "reference_layout")},
-                "experiment_template": metadata.get("experiment_template"),
-                "experiment_mode": bool(metadata.get("experiment_mode", False)),
-            }
-            # A free rollout has no template snapshot; keep the configured study for next time.
-            if metadata.get("experiment_template") is not None:
-                self.experiment_template = metadata["experiment_template"]
-            if metadata.get("layout_id"):
-                slot = metadata["layout_id"]
-                if slot not in self.layout.options:
-                    self.layout.options = (*self.layout.options, slot)
-                self.layout.value = slot
-            reference = metadata.get("reference_layout")
-            if reference:
-                self._reference_task = reference["task"]
-            self._refresh_repeat_history()
-            self.service_ready = False
-            self.preparing_rollout = False
-            self.new_rollout_requested = False
-            self.last_rollout_error = ""
-            self._resolve_error("Rollout")
-            self._resolve_error("Prepare")
-            self.recovery_available = bool(metadata.get("recovery_available", False))
-            self._set_experiment_mode(bool(metadata.get("experiment_mode", False)))
-            self._refresh_layout_visibility()
-            self._control_status = None
-            self._control_revision = ""
-            self._configure_evaluation(metadata.get("evaluation"))
-            self.rollout_setup_status.content = (
-                "🟢 **Study rollout ready** · adjust layout before Start; "
-                "save or skip evaluation after Finish."
-                if self.experiment_mode
-                else "🔵 **Free rollout ready** · Start when ready; "
-                "Finish saves the episode."
-            )
-            self.prepare_normal_btn.visible = False
-            self.prepare_experiment_btn.visible = False
-            self._show_recorded_identity(metadata)
-            if self.top_overlay is not None and metadata.get("reference_layout") is not None:
-                self.top_overlay.restore_selection({
-                    "layout_id": metadata["layout_id"],
-                    "reference_layout": metadata["reference_layout"],
-                })
-            self._set_setup_controls_enabled(False)
-            self._set_policy_controls_enabled(True)
-            self._set_stage("control")
-            self._set_instruction(str(metadata.get("instruction", self.task_command)))
-            self.policy_name.value = str(metadata.get("policy_label", "waiting"))
-            self.runtime_name.value = str(metadata.get("runtime", "waiting"))
-            self._reset_evaluation(str(metadata.get("episode_dir", "")))
-            self._update_warmup(metadata.get("warmup"))
-            self.executor_info.value = "observe only" if self.observe_only else "managed"
-            self.status.content = self._connected_status()
+        handlers = {
+            "episode_started": self._on_episode_started,
+            "episode_finished": self._on_episode_finished,
+            "runtime_service_ready": self._on_service_ready,
+            "episode_failed": self._on_episode_failed,
+        }
+        handler = handlers.get(event)
+        if handler is not None:
+            handler(metadata)
         elif event == "inference_submitted":
-            if self._execution_mode == "rpent" and metadata.get("dispatch_request_id"):
-                self.agent_action.visible = True
-                self.agent_action.value = "execute_policy (VLA) · inferring"
-            planned = metadata.get("planned_switch_step")
-            suffix = f" → switch {planned}" if planned is not None else ""
-            self.executor_info.value = f"chunk #{message.get('chunk_id')} pending{suffix}"
-        elif event == "episode_finished":
-            if self._execution_mode == "rpent":
-                status = metadata.get("agent_status") or {}
-                if status.get("phase") not in {"completed", "failed"}:
-                    status = {"phase": "stopped"}
-                self._update_agent_status(status)
-            self._clear_warmup_preview()
-            self.camera_view.freeze_images()
-            self.episode_active = False
-            # Completion is authoritative even if an intermediate shutdown
-            # message was lost. Old Finish/Home requests cannot reach a new run.
-            self.home_requested = self.finish_requested = False
-            self.finish_home = None
-            self._home_request_id = self._finish_request_id = ""
-            self._update_warmup(None)
-            self.service_ready = False
-            self.launch_mode = str(metadata.get("launch_mode", self.launch_mode))
-            self._set_experiment_mode(bool(metadata.get("experiment_mode", self.experiment_mode)))
-            self._configure_evaluation(metadata.get("evaluation", self.evaluation_profile))
-            self.executor_info.value = str(metadata.get("reason", "finished"))
-            episode_dir = str(metadata.get("episode_dir", ""))
-            if episode_dir:
-                incoming_episode = Path(episode_dir).expanduser()
-                if incoming_episode != self.current_episode_dir:
-                    self._reset_evaluation(episode_dir)
-                self.current_episode_dir = incoming_episode
-                self.episode_path.value = episode_dir
-            self.episode_finalized = self.current_episode_dir is not None
-            self.evaluation_complete = not self.experiment_mode
-            self.paused = True
-            self.rollout_started = False
-            self._set_policy_controls_enabled(False)
-            self._set_evaluation_enabled(self.episode_finalized and self.experiment_mode)
-            self._set_stage("evaluation" if self.experiment_mode else "complete")
-            if not self.episode_finalized:
-                self.evaluation_status.content = "🔴 Runtime did not publish a rollout path."
-                self.status.content = "🔴 **Rollout finished without a saved path**"
-            elif self.experiment_mode:
-                self.evaluation_status.content = (
-                    "🟡 Save a task result, or click Skip evaluation."
-                )
-                self.status.content = (
-                    "⚪ **Rollout finished · save or skip evaluation**"
-                    if self.launch_mode == "serve"
-                    else "⚪ **One-shot run finished · save or skip evaluation**"
-                )
-            else:
-                self.evaluation_status.content = (
-                    "⚪ Experiment mode was OFF; no human reward is required."
-                )
-                self.status.content = (
-                    "⚪ **Preparation cancelled · returning to setup**"
-                    if metadata.get("preparation_cancelled") else
-                    "⚪ **Rollout finished · waiting for runtime service**"
-                    if self.launch_mode == "serve"
-                    else "⚪ **One-shot run finished · use `manimux run` for UI rollouts**"
-                )
-        elif event == "runtime_service_ready":
-            self.experiments_available = bool(metadata.get("experiments_available", True))
-            self.last_service_time = time.time()
-            incoming_service_id = str(metadata.get("run_dir", ""))
-            new_service = bool(incoming_service_id and incoming_service_id != self.service_id)
-            selection_discovered = (str(metadata.get("experiment_id", "")) != self._experiment_id
-                                    and not self._pending_experiment_id
-                                    and not self._pending_initial_pose_id)
-            first_service_announcement = self.launch_mode != "serve" or new_service or selection_discovered
-            if new_service:
-                self._reset_for_new_service()
-            if first_service_announcement:
-                self._configure_experiment_choices(metadata)
-                self._configure_research(metadata)
-            elif "experiment_template" in metadata and metadata["experiment_template"] != self.experiment_template:
-                # Reconnecting during a free run only gives us its unscored identity.
-                # Restore the service's study rules when idle, preserving the selected layout.
-                self._configure_research(metadata, reset_selection=False)
-            if new_service or first_service_announcement or "camera_map" in metadata:
-                self.camera_view.set_policy_map(
-                    metadata.get("camera_map"),
-                    reset=new_service or first_service_announcement,
-                )
-            if incoming_service_id:
-                self.service_id = incoming_service_id
-            self.launch_mode = "serve"
-            self.policy_name.value = str(metadata.get("policy_label", "waiting"))
-            self.runtime_name.value = str(metadata.get("runtime", "waiting"))
-            self._set_instruction(
-                str(metadata.get("task", self.task_command)) if self.experiments_available
-                else self.task_prompt.value
-            )
-            last_error = str(metadata.get("last_error", ""))
-            new_failure = self._accept_rollout_failure(metadata)
-            prepare_completed = bool(
-                metadata.get("prepare_ack")
-                and metadata["prepare_ack"] == self._rollout_request.get("prepare_request_id")
-            )
-            if self.preparing_rollout and not new_failure and not prepare_completed:
-                return
-            if prepare_completed:
-                self.new_rollout_requested = False
-            self.preparing_rollout = False
-            self.service_ready = True
-            self._update_recovery(metadata)
-            self.prepare_normal_btn.visible = True
-            self.prepare_experiment_btn.visible = self.experiments_available
-            self._refresh_layout_visibility()
-            self.rollout_setup_status.content = self._setup_hint()
-            if self.current_episode_dir is None or self.evaluation_complete:
-                self.episode_path.value = str(metadata.get("last_episode_dir", "")) or "ready"
-                self._configure_evaluation(metadata.get("evaluation"))
-            self._update_prepare_enabled()
-            self._set_stage("setup" if self.evaluation_complete else "evaluation")
-            self._idle_status(last_error)
-            self.errors.sync("Switch experiment", str(metadata.get("selection_error") or ""))
-            if (self._pending_initial_pose_id
-                    and metadata.get("initial_pose", {}).get("id") == self._pending_initial_pose_id):
-                self._pending_initial_pose_id = ""
-                self._configure_initial_pose_choices(metadata)
-                self._update_prepare_enabled()
-            if metadata.get("selection_error"):
-                self._pending_experiment_id = ""
-                self._pending_initial_pose_id = ""
-                self._configure_experiment_choices(metadata)
-                self._update_prepare_enabled()
-                self.rollout_setup_status.content = f"🔴 {metadata['selection_error']}"
-            elif self._pending_experiment_id:
-                self.rollout_setup_status.content = "🟠 Switching experiment configuration…"
-            elif self._pending_initial_pose_id:
-                self.rollout_setup_status.content = "🟠 Selecting initial pose…"
-        elif event == "episode_failed":
-            if metadata.get("run_dir") and metadata["run_dir"] != self.service_id:
-                return
-            if not self._accept_rollout_failure(metadata):
-                return
-            self.camera_view.clear_images()
-            self._update_recovery(metadata)
-            self.prepare_normal_btn.visible = True
-            self.prepare_experiment_btn.visible = self.experiments_available
-            self._refresh_layout_visibility()
-            self._set_policy_controls_enabled(False)
-            self._update_prepare_enabled()
-            self._set_stage("setup")
-            self.rollout_setup_status.content = self._setup_hint()
-            self._idle_status(self.last_rollout_error)
+            self._on_inference_submitted(message)
 
-    def _update_group(self, group: RobotGroup, configuration: FloatArray) -> None:
-        robot_handle = self.robot_handles.get(group.name)
-        if robot_handle is not None:
-            robot_handle.update_cfg(self.robot.visual_configuration(group.name, configuration))
-        transform = self.robot.pose(group.name, configuration)
-        # current_ee is also a child of the translated group root.
-        position = transform[:3, 3]
-        from scipy.spatial.transform import Rotation
-
-        xyzw = Rotation.from_matrix(transform[:3, :3]).as_quat()
-        self.server.scene.add_frame(
-            f"{self._root(group)}/current_ee",
-            axes_length=0.08,
-            axes_radius=0.004,
-            position=position,
-            wxyz=(xyzw[3], *xyzw[:3]),
-            visible=bool(self.show_frames.value),
-        )
-        self.tails[group.name].append(position)
-        self._draw_tail(group, np.asarray(self.tails[group.name]))
-
-    def _draw_tail(self, group: RobotGroup, points: FloatArray) -> None:
-        name = f"{self._root(group)}/achieved_tail"
-        if len(points) < 2:
-            self.server.scene.add_line_segments(
-                name,
-                np.empty((0, 2, 3)),
-                group.trail_color,
-                visible=False,
-            )
+    def _on_runtime_shutdown(self, metadata: dict[str, Any]) -> None:
+        if metadata.get("run_dir") != self.service_id:
             return
-        self.server.scene.add_line_segments(
-            name,
-            np.stack((points[:-1], points[1:]), axis=1),
-            group.trail_color,
-            line_width=3,
-            visible=bool(self.show_tail.value),
+        if (not self.preparing_rollout and self._episode_id
+                and metadata.get("episode_id") != self._episode_id):
+            return
+        if self.episode_finalized:
+            return
+        phase = str(metadata.get("phase", ""))
+        labels = {
+            "stopping": "Stopping rollout",
+            "homing": "Returning Home · verifying arrival",
+            "closing": "Closing runtime resources",
+            "finalizing": "Saving rollout",
+            "release_blocked": "Actuator release blocked · operator support required",
+        }
+        if phase not in labels:
+            return
+        self.shutdown_phase = phase
+        self.camera_view.freeze_images()
+        self.last_shutdown_time = time.time()
+        self.service_ready = self.episode_active = self.preparing_rollout = False
+        self.paused = True
+        self.rollout_started = False
+        self.new_rollout_requested = self.home_requested = self.finish_requested = False
+        self._set_stage("complete")
+        self._set_setup_controls_enabled(False)
+        self._set_policy_controls_enabled(False)
+        self._set_evaluation_enabled(False)
+        elapsed = float(metadata.get("elapsed_s", 0.0))
+        self.status.content = f"🟠 **{labels[phase]} · {elapsed:.0f}s**"
+        self.executor_info.value = labels[phase]
+        detail = str(metadata.get("detail", ""))
+        if phase == "release_blocked":
+            token = str(metadata.get("recovery_token", ""))
+            if token != self._shutdown_recovery_token:
+                self._reset_shutdown_recovery(hide=False)
+                self._shutdown_recovery_token = token
+            self._shutdown_can_home = metadata.get("can_home") is True
+            self._shutdown_recovery_identity = {
+                key: metadata.get(key) for key in ("run_dir", "episode_id")
+            }
+            self.shutdown_recovery_folder.visible = True
+            if not self._shutdown_recovery_request:
+                self.shutdown_recovery_text.content = (
+                    f"**Motor-control resources are still held; physical health is not guaranteed.**\n\n{detail}\n\n"
+                    "Clear the Home path before retrying Home, or physically support ALL arms "
+                    "and secure payloads before releasing control. Release does not Home."
+                )
+                if not token:
+                    self.shutdown_recovery_text.content += (
+                        "\n\nThis runtime has no GUI recovery channel. Do not assume release is available."
+                    )
+            self._sync_shutdown_recovery_buttons()
+        else:
+            self._reset_shutdown_recovery()
+        if phase == "release_blocked" and detail != self._shutdown_detail:
+            self._shutdown_detail = detail
+            self._report_error(
+                "Hardware shutdown",
+                f"{detail}\nUse the Hardware recovery panel below. "
+                "Releasing motor control requires physical support for ALL arms and payloads.",
+            )
+        return
+
+    def _on_episode_started(self, metadata: dict[str, Any]) -> None:
+        self._set_execution_mode(str(metadata.get(
+            "execution_mode", "rpent" if metadata.get("launch_mode") == "rpent" else "vla"
+        )))
+        self.agent_action.visible = False
+        self.agent_action.value = "waiting"
+        self.agent_feed.reset()
+        incoming_episode_id = str(metadata.get("episode_id", ""))
+        incoming_service_id = str(metadata.get("run_dir", ""))
+        # The previous rollout's feedback cannot time out this new episode.
+        # Track the first-state grace separately; an event is not robot feedback.
+        self.last_state_time = 0.0
+        self._episode_started_time = time.time()
+        if incoming_service_id != self.service_id or self.launch_mode == "unknown":
+            self._configure_research({
+                **metadata, "task": metadata.get("instruction", ""),
+                "default_experiment_mode": metadata.get("experiment_mode", False),
+                "research_defaults": {k: metadata.get(k, "") for k in ("experiment_name", "condition", "notes")},
+            })
+        if (incoming_service_id, incoming_episode_id) != (self.service_id, self._episode_id):
+            self._warmup_preview_closed = False
+        self.camera_view.set_policy_map(metadata.get("camera_map"), reset=True)
+        self.trajectory.reset_plan()
+        self.trajectory.clear_tails()
+        self.episode_active = True
+        self._episode_id = incoming_episode_id
+        self.launch_mode = str(metadata.get("launch_mode", "run"))
+        if incoming_service_id:
+            self.service_id = incoming_service_id
+        self.observe_only = metadata.get("control_mode", "observe") == "observe"
+        self.active_home_available = bool(metadata.get("home_available", True))
+        self.paused = True
+        self.home_requested = self.finish_requested = False
+        self.finish_home = None
+        self._home_request_id = self._finish_request_id = ""
+        self.rollout_started = bool(
+            metadata.get("identity_frozen", False) or metadata.get("operator_started", False)
         )
+        self._start_identity = ({
+            "layout_id": metadata.get("layout_id", ""),
+            "repeat_id": metadata.get("repeat_id"),
+            "reference_layout": deepcopy(metadata.get("reference_layout")),
+        } if self.rollout_started else None)
+        self.warmup_requested = False
+        self._rollout_request = {
+            "execution_mode": self._execution_mode,
+            **{key: metadata.get(key, "") for key in
+               ("experiment_name", "condition", "notes")},
+            **{key: metadata.get(key) for key in
+               ("layout_id", "repeat_id", "reference_layout")},
+            "experiment_template": metadata.get("experiment_template"),
+            "experiment_mode": bool(metadata.get("experiment_mode", False)),
+        }
+        # A free rollout has no template snapshot; keep the configured study for next time.
+        if metadata.get("experiment_template") is not None:
+            self.experiment_template = metadata["experiment_template"]
+        if metadata.get("layout_id"):
+            slot = metadata["layout_id"]
+            if slot not in self.layout.options:
+                self.layout.options = (*self.layout.options, slot)
+            self.layout.value = slot
+        reference = metadata.get("reference_layout")
+        if reference:
+            self._reference_task = reference["task"]
+        self._refresh_repeat_history()
+        self.service_ready = False
+        self.preparing_rollout = False
+        self.new_rollout_requested = False
+        self.last_rollout_error = ""
+        self._resolve_error("Rollout")
+        self._resolve_error("Prepare")
+        self.recovery_available = bool(metadata.get("recovery_available", False))
+        self._set_experiment_mode(bool(metadata.get("experiment_mode", False)))
+        self._refresh_layout_visibility()
+        self._control_status = None
+        self._control_revision = ""
+        self._configure_evaluation(metadata.get("evaluation"))
+        self.rollout_setup_status.content = (
+            "🟢 **Study rollout ready** · adjust layout before Start; "
+            "save or skip evaluation after Finish."
+            if self.experiment_mode
+            else "🔵 **Free rollout ready** · Start when ready; "
+            "Finish saves the episode."
+        )
+        self.prepare_normal_btn.visible = False
+        self.prepare_experiment_btn.visible = False
+        self._show_recorded_identity(metadata)
+        if self.top_overlay is not None and metadata.get("reference_layout") is not None:
+            self.top_overlay.restore_selection({
+                "layout_id": metadata["layout_id"],
+                "reference_layout": metadata["reference_layout"],
+            })
+        self._set_setup_controls_enabled(False)
+        self._set_policy_controls_enabled(True)
+        self._set_stage("control")
+        self._set_instruction(str(metadata.get("instruction", self.task_command)))
+        self.policy_name.value = str(metadata.get("policy_label", "waiting"))
+        self.runtime_name.value = str(metadata.get("runtime", "waiting"))
+        self._reset_evaluation(str(metadata.get("episode_dir", "")))
+        self._update_warmup(metadata.get("warmup"))
+        self.executor_info.value = "observe only" if self.observe_only else "managed"
+        self.status.content = self._connected_status()
+
+    def _on_inference_submitted(self, message: dict[str, Any]) -> None:
+        metadata = message.get("metadata") or {}
+        if self._execution_mode == "rpent" and metadata.get("dispatch_request_id"):
+            self.agent_action.visible = True
+            self.agent_action.value = "execute_policy (VLA) · inferring"
+        planned = metadata.get("planned_switch_step")
+        suffix = f" → switch {planned}" if planned is not None else ""
+        self.executor_info.value = f"chunk #{message.get('chunk_id')} pending{suffix}"
+
+    def _on_episode_finished(self, metadata: dict[str, Any]) -> None:
+        if self._execution_mode == "rpent":
+            status = metadata.get("agent_status") or {}
+            if status.get("phase") not in {"completed", "failed"}:
+                status = {"phase": "stopped"}
+            self._update_agent_status(status)
+        self._clear_warmup_preview()
+        self.camera_view.freeze_images()
+        self.episode_active = False
+        # Completion is authoritative even if an intermediate shutdown
+        # message was lost. Old Finish/Home requests cannot reach a new run.
+        self.home_requested = self.finish_requested = False
+        self.finish_home = None
+        self._home_request_id = self._finish_request_id = ""
+        self._update_warmup(None)
+        self.service_ready = False
+        self.launch_mode = str(metadata.get("launch_mode", self.launch_mode))
+        self._set_experiment_mode(bool(metadata.get("experiment_mode", self.experiment_mode)))
+        self._configure_evaluation(metadata.get("evaluation", self.evaluation_profile))
+        self.executor_info.value = str(metadata.get("reason", "finished"))
+        episode_dir = str(metadata.get("episode_dir", ""))
+        if episode_dir:
+            incoming_episode = Path(episode_dir).expanduser()
+            if incoming_episode != self.current_episode_dir:
+                self._reset_evaluation(episode_dir)
+            self.current_episode_dir = incoming_episode
+            self.episode_path.value = episode_dir
+        self.episode_finalized = self.current_episode_dir is not None
+        self.evaluation_complete = not self.experiment_mode
+        self.paused = True
+        self.rollout_started = False
+        self._set_policy_controls_enabled(False)
+        self._set_evaluation_enabled(self.episode_finalized and self.experiment_mode)
+        self._set_stage("evaluation" if self.experiment_mode else "complete")
+        if not self.episode_finalized:
+            self.evaluation_status.content = "🔴 Runtime did not publish a rollout path."
+            self.status.content = "🔴 **Rollout finished without a saved path**"
+        elif self.experiment_mode:
+            self.evaluation_status.content = (
+                "🟡 Save a task result, or click Skip evaluation."
+            )
+            self.status.content = (
+                "⚪ **Rollout finished · save or skip evaluation**"
+                if self.launch_mode == "serve"
+                else "⚪ **One-shot run finished · save or skip evaluation**"
+            )
+        else:
+            self.evaluation_status.content = (
+                "⚪ Experiment mode was OFF; no human reward is required."
+            )
+            self.status.content = (
+                "⚪ **Preparation cancelled · returning to setup**"
+                if metadata.get("preparation_cancelled") else
+                "⚪ **Rollout finished · waiting for runtime service**"
+                if self.launch_mode == "serve"
+                else "⚪ **One-shot run finished · use `manimux run` for UI rollouts**"
+            )
+
+    def _on_service_ready(self, metadata: dict[str, Any]) -> None:
+        self.experiments_available = bool(metadata.get("experiments_available", True))
+        self.last_service_time = time.time()
+        incoming_service_id = str(metadata.get("run_dir", ""))
+        new_service = bool(incoming_service_id and incoming_service_id != self.service_id)
+        selection_discovered = (str(metadata.get("experiment_id", "")) != self._experiment_id
+                                and not self._pending_experiment_id
+                                and not self._pending_initial_pose_id)
+        first_service_announcement = self.launch_mode != "serve" or new_service or selection_discovered
+        if new_service:
+            self._reset_for_new_service()
+        if first_service_announcement:
+            self._configure_experiment_choices(metadata)
+            self._configure_research(metadata)
+        elif "experiment_template" in metadata and metadata["experiment_template"] != self.experiment_template:
+            # Reconnecting during a free run only gives us its unscored identity.
+            # Restore the service's study rules when idle, preserving the selected layout.
+            self._configure_research(metadata, reset_selection=False)
+        if new_service or first_service_announcement or "camera_map" in metadata:
+            self.camera_view.set_policy_map(
+                metadata.get("camera_map"),
+                reset=new_service or first_service_announcement,
+            )
+        if incoming_service_id:
+            self.service_id = incoming_service_id
+        self.launch_mode = "serve"
+        self.policy_name.value = str(metadata.get("policy_label", "waiting"))
+        self.runtime_name.value = str(metadata.get("runtime", "waiting"))
+        self._set_instruction(
+            str(metadata.get("task", self.task_command)) if self.experiments_available
+            else self.task_prompt.value
+        )
+        last_error = str(metadata.get("last_error", ""))
+        new_failure = self._accept_rollout_failure(metadata)
+        prepare_completed = bool(
+            metadata.get("prepare_ack")
+            and metadata["prepare_ack"] == self._rollout_request.get("prepare_request_id")
+        )
+        if self.preparing_rollout and not new_failure and not prepare_completed:
+            return
+        if prepare_completed:
+            self.new_rollout_requested = False
+        self.preparing_rollout = False
+        self.service_ready = True
+        self._update_recovery(metadata)
+        self.prepare_normal_btn.visible = True
+        self.prepare_experiment_btn.visible = self.experiments_available
+        self._refresh_layout_visibility()
+        self.rollout_setup_status.content = self._setup_hint()
+        if self.current_episode_dir is None or self.evaluation_complete:
+            self.episode_path.value = str(metadata.get("last_episode_dir", "")) or "ready"
+            self._configure_evaluation(metadata.get("evaluation"))
+        self._update_prepare_enabled()
+        self._set_stage("setup" if self.evaluation_complete else "evaluation")
+        self._idle_status(last_error)
+        self.errors.sync("Switch experiment", str(metadata.get("selection_error") or ""))
+        if (self._pending_initial_pose_id
+                and metadata.get("initial_pose", {}).get("id") == self._pending_initial_pose_id):
+            self._pending_initial_pose_id = ""
+            self._configure_initial_pose_choices(metadata)
+            self._update_prepare_enabled()
+        if metadata.get("selection_error"):
+            self._pending_experiment_id = ""
+            self._pending_initial_pose_id = ""
+            self._configure_experiment_choices(metadata)
+            self._update_prepare_enabled()
+            self.rollout_setup_status.content = f"🔴 {metadata['selection_error']}"
+        elif self._pending_experiment_id:
+            self.rollout_setup_status.content = "🟠 Switching experiment configuration…"
+        elif self._pending_initial_pose_id:
+            self.rollout_setup_status.content = "🟠 Selecting initial pose…"
+
+    def _on_episode_failed(self, metadata: dict[str, Any]) -> None:
+        if metadata.get("run_dir") and metadata["run_dir"] != self.service_id:
+            return
+        if not self._accept_rollout_failure(metadata):
+            return
+        self.camera_view.clear_images()
+        self._update_recovery(metadata)
+        self.prepare_normal_btn.visible = True
+        self.prepare_experiment_btn.visible = self.experiments_available
+        self._refresh_layout_visibility()
+        self._set_policy_controls_enabled(False)
+        self._update_prepare_enabled()
+        self._set_stage("setup")
+        self.rollout_setup_status.content = self._setup_hint()
+        self._idle_status(self.last_rollout_error)
+
+
 
     def close(self) -> None:
         self.running = False

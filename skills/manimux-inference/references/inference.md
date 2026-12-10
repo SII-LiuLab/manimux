@@ -47,10 +47,15 @@ and complete, untrimmed absolute-joint rows. See the
 - Async AAC/AutoHorizon and BID + AAC retain the selected source prefix; latency
   consumes that prefix instead of extending its end. An entirely expired prefix is
   rejected. AAC's async backward selector uses aligned accepted candidate history;
-  plain serial AAC retains its original client selection path.
+  plain serial AAC retains its client selection path with accepted history supplied
+  by the runtime on each request. Failed decoding, stale plans and other rejections
+  cannot advance that history. AAC and AutoHorizon hold their terminal selected row
+  for a complete policy interval, including when an adapter supplies dense samples.
 - RTC + ACT and PAINT streaming/composition sample conditions on the observation's
   exact time grid. Missing required prefixes fall back to unconditioned sampling;
   replies based on replaced plans are rejected. Existing standalone paths remain intact.
+  All PAINT schedules compare the conditioned prefix against Timeline's first-future
+  row (ceiling) so a fractional interval beyond that prefix is rejected.
 
 Pause, Home and rollout/reset transitions clear strategy and ensemble history.
 Prepare alone does not run warmup: the current GUI requires Activate Warmup.

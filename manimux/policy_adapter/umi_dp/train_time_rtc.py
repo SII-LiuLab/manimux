@@ -81,11 +81,13 @@ class TrainTimeRtcUmiDpTianjiAdapter(UmiDpTianjiAdapter):
         prepared = super().prepare_request(request)
         return TrainTimeUmiRequest(
             **{
-                item.name: getattr(prepared, item.name)
-                for item in fields(TrainTimeUmiRequest)
-                if item.name != "prefix_steps"
+                **{item.name: getattr(request, item.name) for item in fields(TrainTimeRtcRequest)},
+                "observation": prepared.observation,
+                "action_condition": prepared.action_condition,
+                "condition_weights": prepared.condition_weights,
             },
-            prefix_steps=getattr(request, "prefix_steps", 0),
+            xpolicylab_state=prepared.xpolicylab_state,
+            xpolicylab_additional_info=prepared.xpolicylab_additional_info,
         )
 
 

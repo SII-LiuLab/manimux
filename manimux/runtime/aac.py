@@ -26,6 +26,8 @@ class AacInferenceRequest(InferenceRequest):
     aac_chunk_id_selector: str = "0"
     aac_backward_beta: float = 0.99
     aac_defer_selection: bool = False
+    # Accepted runtime history for client-side selection; not a model sampling field.
+    aac_previous: AacPreviousAction | None = None
 
 
 class AacInferenceStrategy(SynchronousChunkStrategy):
@@ -36,6 +38,13 @@ class AacInferenceStrategy(SynchronousChunkStrategy):
     label = "AAC"
     horizon_metadata = "aac"
 
+    def __init__(self, config):
+        super().__init__(config)
+        self.reset()
+
+    def reset(self):
+        self._previous = None
+
     def request_options(self) -> dict:
         aac = self._config["inference"]["aac"]
         return {
@@ -45,6 +54,7 @@ class AacInferenceStrategy(SynchronousChunkStrategy):
             "aac_ee_stats_path": aac["ee_stats_path"],
             "aac_chunk_id_selector": aac["chunk_id_selector"],
             "aac_backward_beta": aac["backward_beta"],
+            "aac_previous": self._previous,
         }
 
     def submission_fields(self) -> dict:
@@ -66,6 +76,10 @@ class AacInferenceStrategy(SynchronousChunkStrategy):
             chunk=chunk, result=result, response=response, now_ns=now_ns
         )
         raw = response.raw_action
+        self._previous = AacPreviousAction(
+            ee_features=np.asarray(raw["aac_features"], dtype=float).copy(),
+            chunk_size=chunk.horizon_steps,
+        )
         metadata = raw.get("aac") if isinstance(raw, Mapping) else None
         if isinstance(metadata, Mapping):
             for key in ("chunk_id", "entropy_elbow", "motion_floor"):
@@ -94,12 +108,8 @@ class CandidateAacStrategy(AacInferenceStrategy):
 
     discard_plans_while_paused = True
 
-    def __init__(self, config):
-        super().__init__(config)
-        self.reset()
-
     def reset(self):
-        self._previous = None
+        super().reset()
         self._previous_time_ns = 0
         self._previous_first_step = 0
         self._pending = None
@@ -172,9 +182,6 @@ class CandidateAacStrategy(AacInferenceStrategy):
     def on_plan_accepted(self, *, chunk, result, response, now_ns):
         if self._pending is None or self._pending[0][0].request_seq != response.request_seq:
             raise ValueError("AAC accepted plan has no matching candidates")
-        self._previous = AacPreviousAction(
-            ee_features=self._pending[1], chunk_size=chunk.horizon_steps,
-        )
         self._previous_time_ns = self._origin(chunk, now_ns)
         self._previous_first_step = result.time_trimmed_steps
         self._pending = None

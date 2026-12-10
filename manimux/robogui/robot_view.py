@@ -256,7 +256,7 @@ class RobotView:
 def load_robogui_config(path: Path | None = None, *, robot: str | None = None) -> dict:
     from importlib.resources import files
 
-    from manimux.cli import read_yaml
+    from manimux.configuration import read_yaml
 
     if path is None and not robot:
         raise ValueError("Choose a RoboGUI display with --robot <preset> or --config <file>.")

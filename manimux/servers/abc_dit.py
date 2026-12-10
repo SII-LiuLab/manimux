@@ -102,7 +102,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     _prepare_imports()
-    from manimux.cli import bind_station, read_experiment, resolve_local_path
+    from manimux.experiment import read_experiment
+    from manimux.station import bind_station, resolve_local_path
 
     local = resolve_local_path(args.experiment, args.local)
     config_path = (args.experiment or args.config).expanduser().resolve()

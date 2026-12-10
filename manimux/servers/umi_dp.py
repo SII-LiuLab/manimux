@@ -39,7 +39,8 @@ def main():
         parser.error("--bind-runtime-config requires --experiment")
     for path in (REPO, REPO / "third_party", REPO / "third_party" / "XPolicyLab"):
         sys.path.insert(0, str(path))
-    from manimux.cli import load_config, read_experiment, resolve_local_path
+    from manimux.experiment import load_config, read_experiment
+    from manimux.station import resolve_local_path
 
     # Resolve once so the launcher and any exported runtime select the same station.
     local_path = (

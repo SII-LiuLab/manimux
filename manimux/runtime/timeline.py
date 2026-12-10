@@ -1,24 +1,24 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 
-from manimux.policy_adapter.pose_output import POSE_SPACE, interpolate_pose
+from manimux.policy_adapter.pose_output import POSE_SPACE
+from manimux.runtime.timeline_plan import (
+    _ActivePlan,
+    _sample_plan,
+    build_runtime_plan,
+    build_source_plan,
+    plan_window,
+)
+from manimux.runtime.timeline_plan import first_future_step as first_future_step
 from manimux.types import (
     ACTION_START_MODES,
     ActionChunk,
     ActionHorizon,
-    GroupTrajectory,
     GroupVector,
-    copy_group_vector,
 )
-
-
-def first_future_step(observation_time_ns: int, dt_ns: int, now_ns: int) -> int:
-    """First source row on or after the handoff time, rounding up on the row grid."""
-    age_ns = max(0, now_ns - observation_time_ns)
-    return (age_ns + dt_ns - 1) // dt_ns
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,92 +34,6 @@ class CommitResult:
     previous_chunk_id: int | None = None
     previous_chunk_index: int = 0
     previous_chunk_horizon_steps: int = 0
-
-
-@dataclass(slots=True)
-class _CommandBlend:
-    start_ns: int
-    end_ns: int
-    position: GroupVector
-    velocity: GroupVector
-    gripper_indices: dict[str, int]
-
-
-@dataclass(slots=True)
-class _ActivePlan:
-    plan_id: str
-    request_seq: int
-    start_time_ns: int
-    dt_ns: int
-    groups: GroupTrajectory
-    hold_from_step: dict[str, int] = field(default_factory=dict)
-    unblended_groups: GroupTrajectory | None = None
-    observation_time_ns: int | None = None
-    hold_last_step: bool = False
-    retain_terminal_target: bool = False
-
-    command_blend: _CommandBlend | None = None
-    action_space: str = "joint_position"
-    source_plan: _ActivePlan | None = None
-
-    def cursor(self, now_ns: int) -> int:
-        position = (now_ns - self.start_time_ns) // self.dt_ns
-        return min(max(0, int(position)), self.horizon_steps)
-
-    @property
-    def activation_time_ns(self) -> int:
-        return self.start_time_ns if self.command_blend is None else self.command_blend.start_ns
-
-    @property
-    def horizon_steps(self) -> int:
-        return int(next(iter(self.groups.values())).shape[0])
-
-    @property
-    def end_time_ns(self) -> int:
-        intervals = self.horizon_steps if self.hold_last_step else self.horizon_steps - 1
-        return self.start_time_ns + intervals * self.dt_ns
-
-
-def _sample_plan(plan: _ActivePlan, time_ns: int) -> GroupVector | None:
-    if plan.retain_terminal_target and time_ns >= plan.end_time_ns:
-        return {name: values[-1].copy() for name, values in plan.groups.items()}
-    blend = plan.command_blend
-    if blend is not None and blend.start_ns <= time_ns < blend.end_ns:
-        duration = (blend.end_ns - blend.start_ns) / 1e9
-        u = (time_ns - blend.start_ns) / (blend.end_ns - blend.start_ns)
-        end_index = int(round((blend.end_ns - plan.start_time_ns) / plan.dt_ns))
-        result = {}
-        for name, rows in plan.groups.items():
-            target = rows[end_index]
-            end_velocity = (
-                (rows[end_index + 1] - target) / (plan.dt_ns / 1e9)
-                if end_index + 1 < len(rows) else np.zeros_like(target)
-            )
-            value = ((2*u**3 - 3*u**2 + 1) * blend.position[name]
-                     + (u**3 - 2*u**2 + u) * duration * blend.velocity[name]
-                     + (-2*u**3 + 3*u**2) * target
-                     + (u**3 - u**2) * duration * end_velocity)
-            if name in blend.gripper_indices:
-                index = blend.gripper_indices[name]
-                # Apertures use a monotone transition, without cubic overshoot.
-                weight = u*u*(3 - 2*u)
-                value[index] = (1-weight)*blend.position[name][index] + weight*target[index]
-            result[name] = value
-        return result
-    if not plan.activation_time_ns <= time_ns <= plan.end_time_ns:
-        return None
-    if plan.hold_last_step and time_ns >= plan.end_time_ns:
-        return None
-    position = (time_ns - plan.start_time_ns) / plan.dt_ns
-    lower = min(int(np.floor(position)), plan.horizon_steps - 1)
-    upper = min(lower + 1, plan.horizon_steps - 1)
-    alpha = min(position - lower, 1.0)
-    return {
-        name: (interpolate_pose(values[lower], values[upper], alpha)
-               if plan.action_space == POSE_SPACE else
-               (1.0 - alpha) * values[lower] + alpha * values[upper])
-        for name, values in plan.groups.items()
-    }
 
 
 class ActionTimeline:
@@ -300,178 +214,27 @@ class ActionTimeline:
             reason = self._check_handoff(chunk, earliest_ns)
             if reason is not None:
                 return CommitResult(False, reason)
-        # First source row whose timestamp is not earlier than earliest_ns.
-        # An exact row boundary keeps that row; a start between rows discards
-        # the earlier row instead of retiming an already-expired target.
-        source_cursor = first_future_step(chunk.observation_time_ns, chunk.dt_ns, earliest_ns)
-        # Rows to remove from this chunk, excluding rows already removed upstream.
-        time_trimmed_steps = (
-            0 if starts_at_commit else max(0, source_cursor - chunk.source_offset_steps)
+        window = plan_window(
+            chunk, now_ns=now_ns, starts_at_commit=starts_at_commit,
+            has_active=self._active is not None, max_source_steps=self._max_source_steps,
+            handoff_skip_steps=handoff_skip_steps,
         )
-        clock_trimmed_steps = time_trimmed_steps
-        # Skip source actions without moving the time at which the new plan starts.
-        # The first plan has no outgoing chunk to hand off from.
-        handoff_skipped_steps = handoff_skip_steps if self._active is not None else 0
-        # All adapters finish decoding before the execution-only crop is applied.
-        handoff_skipped_steps = max(-time_trimmed_steps, handoff_skipped_steps)
-        row_skip_steps = handoff_skipped_steps
-        trimmed_steps = time_trimmed_steps + row_skip_steps
-        end = chunk.horizon_steps
-        if self._max_source_steps is not None:
-            end = min(end, self._max_source_steps - chunk.source_offset_steps)
-        if trimmed_steps >= end:
+        if window is None:
             return CommitResult(False, "no_future_horizon")
-
-        # Time trim determines the handoff instant. The intentional skip changes
-        # only which source row occupies that instant, not the handoff clock.
-        first_time_step = chunk.source_offset_steps + clock_trimmed_steps
-        start_time_ns = (
-            earliest_ns
-            if starts_at_commit
-            else chunk.observation_time_ns + first_time_step * chunk.dt_ns
+        new_plan = build_source_plan(
+            chunk, window, now_ns=now_ns, current_command=current_command,
+            blend_steps=blend_steps, blend_mode=self._blend_mode,
+            hold_last_step=self._hold_last_step, retain_terminal_target=retain_terminal_target,
+            command_velocity=command_velocity, gripper_indices=self._gripper_indices,
         )
-
-        groups = {name: values[trimmed_steps:end].copy() for name, values in chunk.groups.items()}
-        unblended_groups = {name: values.copy() for name, values in groups.items()}
-        hold_from_step = {
-            name: max(0, step - trimmed_steps)
-            for name, step in chunk.hold_from_step.items()
-            if step < end
-        }
-        actual_blend_steps = min(blend_steps, next(iter(groups.values())).shape[0])
-        if actual_blend_steps and self._blend_mode == "linear":
-            current = copy_group_vector(current_command)
-            for name, values in groups.items():
-                for index in range(actual_blend_steps):
-                    alpha = (index + 1) / actual_blend_steps
-                    values[index] = (interpolate_pose(current[name], values[index], alpha)
-                                     if self.action_space == POSE_SPACE else
-                                     (1.0 - alpha) * current[name] + alpha * values[index])
-
-        new_plan = _ActivePlan(
-            plan_id=chunk.plan_id,
-            request_seq=chunk.request_seq,
-            start_time_ns=start_time_ns,
-            dt_ns=chunk.dt_ns,
-            groups=groups,
-            hold_from_step=hold_from_step,
-            unblended_groups=unblended_groups,
-            observation_time_ns=chunk.observation_time_ns,
-            hold_last_step=self._hold_last_step,
-            retain_terminal_target=retain_terminal_target,
-            action_space=self.action_space,
+        if isinstance(new_plan, str):
+            return CommitResult(False, new_plan)
+        runtime_plan = build_runtime_plan(
+            chunk, new_plan, window, now_ns=now_ns,
+            current_command=current_command, blend_steps=blend_steps,
         )
-
-        if self._blend_mode == "command_cubic" and blend_steps:
-            if runtime is not None or chunk.handoff is not None or self._hold_last_step:
-                raise ValueError("command_cubic requires an ordinary continuous joint timeline")
-            if actual_blend_steps < 2:
-                return CommitResult(False, "insufficient_blend_horizon")
-            velocity = command_velocity or {
-                name: np.zeros_like(q) for name, q in current_command.items()
-            }
-            if set(velocity) != set(self._group_dims) or any(
-                velocity[name].shape != current_command[name].shape
-                or not np.isfinite(velocity[name]).all() for name in self._group_dims
-            ):
-                raise ValueError("invalid command velocity")
-            new_plan.command_blend = _CommandBlend(
-                now_ns, start_time_ns + (actual_blend_steps - 1) * chunk.dt_ns,
-                copy_group_vector(current_command), copy_group_vector(velocity),
-                self._gripper_indices,
-            )
-
-        runtime_plan = new_plan
-        if runtime is not None:
-            source_end_time_ns = (
-                start_time_ns + (end - trimmed_steps - 1) * chunk.dt_ns
-                if starts_at_commit
-                else chunk.observation_time_ns
-                + (chunk.source_offset_steps + end - 1) * chunk.dt_ns
-            )
-            if starts_at_commit:
-                runtime_time_index = 0
-                # Cap dense rows on their original clock before retiming to commit.
-                # Inference/decode latency must not consume a serial prefix.
-                source_prefix_end_ns = (
-                    chunk.observation_time_ns
-                    + (chunk.source_offset_steps + end - 1) * chunk.dt_ns
-                )
-                runtime_end_index = min(
-                    runtime.horizon_steps,
-                    (source_prefix_end_ns - runtime.start_time_ns) // runtime.dt_ns + 1,
-                )
-                runtime_start_time_ns = earliest_ns
-            else:
-                runtime_age_ns = max(0, earliest_ns - runtime.start_time_ns)
-                runtime_time_index = int(
-                    (runtime_age_ns + runtime.dt_ns - 1) // runtime.dt_ns
-                    if runtime_age_ns
-                    else 0
-                )
-                runtime_end_index = min(
-                    runtime.horizon_steps,
-                    int((source_end_time_ns - runtime.start_time_ns) // runtime.dt_ns) + 1,
-                )
-                runtime_start_time_ns = (
-                    runtime.start_time_ns + runtime_time_index * runtime.dt_ns
-                )
-            runtime_skip_steps = round(row_skip_steps * chunk.dt_ns / runtime.dt_ns)
-            runtime_start_index = runtime_time_index + runtime_skip_steps
-            if runtime_start_index >= runtime_end_index:
-                return CommitResult(False, "no_future_runtime_horizon")
-
-            runtime_groups = {
-                name: values[runtime_start_index:runtime_end_index].copy()
-                for name, values in runtime.groups.items()
-            }
-            unblended_runtime_groups = {
-                name: values.copy() for name, values in runtime_groups.items()
-            }
-            if actual_blend_steps:
-                blend_duration_ns = actual_blend_steps * chunk.dt_ns
-                current = copy_group_vector(current_command)
-                for name, values in runtime_groups.items():
-                    for index in range(len(values)):
-                        row_time_ns = runtime_start_time_ns + index * runtime.dt_ns
-                        alpha = np.clip(
-                            (row_time_ns - start_time_ns + chunk.dt_ns) / blend_duration_ns,
-                            0.0,
-                            1.0,
-                        )
-                        if alpha >= 1.0:
-                            break
-                        values[index] = (1.0 - alpha) * current[name] + alpha * values[index]
-
-            runtime_hold_from_step = {}
-            for name, step in chunk.hold_from_step.items():
-                invalid_time_ns = (
-                    start_time_ns + max(0, step - trimmed_steps) * chunk.dt_ns
-                    if starts_at_commit
-                    else chunk.observation_time_ns
-                    + (chunk.source_offset_steps + step - row_skip_steps) * chunk.dt_ns
-                )
-                relative_ns = invalid_time_ns - runtime_start_time_ns
-                first_invalid = max(
-                    0,
-                    int((relative_ns + runtime.dt_ns - 1) // runtime.dt_ns),
-                )
-                if first_invalid < len(next(iter(runtime_groups.values()))):
-                    runtime_hold_from_step[name] = first_invalid
-
-            runtime_plan = _ActivePlan(
-                plan_id=chunk.plan_id,
-                request_seq=chunk.request_seq,
-                start_time_ns=runtime_start_time_ns,
-                dt_ns=runtime.dt_ns,
-                groups=runtime_groups,
-                hold_from_step=runtime_hold_from_step,
-                unblended_groups=unblended_runtime_groups,
-                observation_time_ns=chunk.observation_time_ns,
-                hold_last_step=self._hold_last_step,
-                action_space=self.action_space,
-                source_plan=new_plan,
-            )
+        if isinstance(runtime_plan, str):
+            return CommitResult(False, runtime_plan)
         activation_ns = runtime_plan.activation_time_ns
         # A pending trajectory at or after this boundary is superseded without
         # taking ownership. Dense trajectories may activate before their source row.
@@ -488,13 +251,13 @@ class ActionTimeline:
         return CommitResult(
             True,
             "accepted",
-            trimmed_steps=trimmed_steps,
+            trimmed_steps=window.trimmed_steps,
             timeline_latency_ns=age_at_commit_ns,
             previous_chunk_id=None if outgoing is None else outgoing.request_seq,
             previous_chunk_index=0 if outgoing is None else outgoing.cursor(activation_ns),
             previous_chunk_horizon_steps=0 if outgoing is None else outgoing.horizon_steps,
-            time_trimmed_steps=time_trimmed_steps,
-            handoff_skipped_steps=handoff_skipped_steps,
+            time_trimmed_steps=window.time_trimmed_steps,
+            handoff_skipped_steps=window.handoff_skipped_steps,
         )
 
     def handoff_reference(self, time_ns: int, window_ns: int) -> ActionHorizon | None:

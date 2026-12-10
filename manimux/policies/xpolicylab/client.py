@@ -27,7 +27,6 @@ from manimux.kinematics.robot import RobotKinematics
 from manimux.policies.base import action_interval
 from manimux.policies.capabilities import PolicyCapabilities
 from manimux.policies.xpolicylab.aac import (
-    AacPreviousAction,
     EeActionStats,
     load_ee_action_stats,
     select_native_chunk,
@@ -92,7 +91,6 @@ class XPolicyLabWsPolicyModel:
         self._aac_kinematics: RobotKinematics | None = None
         self._aac_ee_stats: EeActionStats | None = None
         self._aac_ee_stats_path: str | None = None
-        self._aac_previous: AacPreviousAction | None = None
         self._layouts: tuple[GroupLayout, ...] = ()
         self._session_id: str | None = None
         self._client: XPolicyLabWsClient | None = None
@@ -107,7 +105,6 @@ class XPolicyLabWsPolicyModel:
                 self._client.reset()
                 self._pending.clear()
                 self._expired.clear()
-                self._aac_previous = None
                 return
             self._client.drain()
         self.close()
@@ -122,7 +119,6 @@ class XPolicyLabWsPolicyModel:
         client.reset()
         self._client = client
         self._session_id = session_id
-        self._aac_previous = None
 
     def infer(self, request: InferenceRequest) -> object:
         return self._decode_wire(self._infer_wire(request))
@@ -294,7 +290,7 @@ class XPolicyLabWsPolicyModel:
             kinematics=self._aac_kinematics, ee_stats=self._aac_ee_stats,
             motion_threshold=float(options["motion_threshold"]),
             chunk_id_selector="0" if deferred else str(options["chunk_id_selector"]),
-            previous=None if deferred else self._aac_previous,
+            previous=None if deferred else request.aac_previous,
             backward_beta=float(options["backward_beta"]),
         )
         if deferred:
@@ -303,8 +299,7 @@ class XPolicyLabWsPolicyModel:
             if bid_count is None:
                 output["aac_features"] = previous.ee_features
             return output
-        self._aac_previous = previous
-        return selected
+        return {**selected, "aac_features": previous.ee_features}
 
     def _rtc_sampling(self, request: InferenceRequest) -> dict:
         """Encode the same RTC condition for blocking and streaming requests."""

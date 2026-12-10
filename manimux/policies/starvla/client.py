@@ -29,7 +29,6 @@ class StarVlaPolicyModel:
         self.session_id = None
         self.contract = None
         self.codec = None
-        self._aac_previous = None
         self._aac_kinematics = None
         self._aac_robot_config = None
 
@@ -79,7 +78,6 @@ class StarVlaPolicyModel:
             if reply.get("session_id") != session_id:
                 raise ValueError("StarVLA reset acknowledged another session")
             self.session_id = session_id
-            self._aac_previous = None
         except Exception:
             self.close()
             raise
@@ -192,7 +190,7 @@ class StarVlaPolicyModel:
             self._aac_robot_config = source
         candidates = [self.codec.decode(rows)["actions"] for rows in actions]
         stats = load_ee_action_stats(request.aac_ee_stats_path, layouts=self.codec.layouts)
-        groups, selection, self._aac_previous = select_ee_chunk(
+        groups, selection, previous = select_ee_chunk(
             candidates,
             layouts=self.codec.layouts,
             current_groups=request.observation.state.groups,
@@ -200,13 +198,14 @@ class StarVlaPolicyModel:
             ee_stats=stats,
             motion_threshold=request.aac_motion_threshold,
             chunk_id_selector=request.aac_chunk_id_selector,
-            previous=self._aac_previous,
+            previous=request.aac_previous,
             backward_beta=request.aac_backward_beta,
         )
         return {
             "format": "joint",
             "actions": groups,
             "aac": {**selection.metadata(), "execution_steps": selection.chunk_size},
+            "aac_features": previous.ee_features,
             "action_semantics": self.contract["action_semantics"],
         }
 
@@ -222,7 +221,6 @@ class StarVlaPolicyModel:
         self.session_id = None
         self.contract = None
         self.codec = None
-        self._aac_previous = None
         if connection is not None:
             connection.close()
 

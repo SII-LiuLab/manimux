@@ -247,8 +247,7 @@ class ACTTemporalEnsembleStrategy:
                 return chunk
             self._pending_ensemble_seq = response.request_seq
             return self._ensembler.aggregate_aligned(chunk, origin_ns=origin, first_step=start)
-        if self._config["inference"]["inference_schedule"] == "multi_inflight":
-            self._pending_ensemble_seq = response.request_seq
+        self._pending_ensemble_seq = response.request_seq
         return self._ensembler.aggregate(chunk)
 
     def decode_handoff(self, *, response: InferenceResponse) -> bool:
