@@ -195,7 +195,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="validate and print resolved setup")
     args = parser.parse_args(argv)
 
-    from manimux.cli import bind_station, read_experiment, resolve_local_path
+    from manimux.experiment import read_experiment
+    from manimux.station import bind_station, resolve_local_path
 
     local = resolve_local_path(args.config_list or args.experiment, args.local)
     config_path = (args.config_list or args.experiment or args.config).expanduser().resolve()

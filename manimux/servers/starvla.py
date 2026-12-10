@@ -19,7 +19,8 @@ def main():
     )
     args = parser.parse_args()
     if args.experiment:
-        from manimux.cli import read_experiment, resolve_local_path
+        from manimux.experiment import read_experiment
+        from manimux.station import resolve_local_path
 
         config = read_experiment(
             args.experiment, local=resolve_local_path(args.experiment, args.local)

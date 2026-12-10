@@ -74,7 +74,8 @@ def main(argv=None):
             "policy_server": json.loads(args.resolved_recipe.read_text()),
         }
     else:
-        from manimux.cli import read_experiment, resolve_local_path
+        from manimux.experiment import read_experiment
+        from manimux.station import resolve_local_path
 
         config = read_experiment(args.config, local=resolve_local_path(args.config, args.local))
     if config["policy"]["worker"] != "xpolicylab_ws":

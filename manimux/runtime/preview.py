@@ -1,9 +1,7 @@
 """Run configured planning and execution on an isolated, non-dispatching timeline."""
 
-from manimux.runtime.decode_forecast import DecodeForecast
 from manimux.runtime.execution import ExecutionPipeline
 from manimux.runtime.feedback import notify_command_feedback
-from manimux.runtime.ik import step_ik_enabled
 from manimux.runtime.inference import RequestState, StrategyChunkSelector, prepare_strategy_chunk
 from manimux.runtime.planning import PlanningContext
 from manimux.runtime.safety import RuntimeState
@@ -22,27 +20,14 @@ class PreviewPlanner(PlanningContext):
     def __init__(
         self, config, *, strategy, adapter, executor, kinematics, safety, decoder, session_id, clock
     ):
-        self._config = config
-        self._strategy = strategy
-        self._adapter = adapter
-        self._decoder = decoder
         if config["policy"].get("action_decoding") == "process" and decoder is None:
             raise ValueError("process-configured warmup requires the runtime action decoder")
-        self._session_id = session_id
-        self._clock = clock
-        self._step_ik = step_ik_enabled(config)
-        self._control_dt_ns = int(1e9 / config["robot"]["control_hz"])
-        self._decode_seed_source = getattr(adapter, "decode_seed_source", "execution_reference")
-        inference = config["inference"]
-        self._decode_forecast = DecodeForecast(
-            floor_s=inference["expected_decode_s"],
-            size=inference["decode_forecast_size"],
-            mode=inference["decode_forecast_mode"],
+        super().__init__(
+            config, strategy=strategy, adapter=adapter, decoder=decoder,
+            session_id=session_id, clock=clock,
         )
+        inference = config["inference"]
         self.scheduler = RequestScheduler(inference)
-        self._multi_inflight = self.scheduler.multi_inflight
-        self._min_execute_steps = inference.get("min_plan_hold_policy_steps", 0)
-        self._timeline = self._build_timeline()
         self.execution = ExecutionPipeline(
             executor,
             kinematics=kinematics,

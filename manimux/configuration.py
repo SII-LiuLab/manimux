@@ -11,6 +11,54 @@ from pathlib import Path
 import yaml
 
 
+def read_yaml(path: str | Path) -> dict:
+    """Read a YAML mapping without interpreting robot, policy or execution fields."""
+    with Path(path).open(encoding="utf-8") as stream:
+        return yaml.safe_load(stream)
+
+
+def _resolve_camera_references(recipe: dict, directory: Path) -> dict:
+    """Resolve each camera's component file relative to its declaring YAML."""
+    result = deepcopy(recipe)
+    for camera in result.get("cameras", {}).values():
+        if "config" in camera:
+            camera["config"] = str((directory / camera["config"]).resolve())
+    return result
+
+
+def read_camera_recipe(path: str | Path) -> dict:
+    source = Path(path).expanduser().resolve()
+    return _resolve_camera_references(read_yaml(source), source.parent)
+
+
+def _merge(base: dict, overrides: dict) -> dict:
+    """Merge mappings; replace lists instead of guessing component matches by index."""
+    result = deepcopy(base)
+    for key, value in overrides.items():
+        result[key] = (
+            _merge(result[key], value)
+            if isinstance(result.get(key), dict) and isinstance(value, dict)
+            else deepcopy(value)
+        )
+    return result
+
+
+def _merge_executor(base: dict, overrides: dict) -> dict:
+    """Merge an executor recipe while replacing a changed tagged gripper mode."""
+
+    prepared = deepcopy(base)
+    base_gripper = prepared.get("smooth", {}).get("gripper")
+    override_gripper = overrides.get("smooth", {}).get("gripper")
+    if (
+        isinstance(base_gripper, dict)
+        and isinstance(override_gripper, dict)
+        and "mode" in override_gripper
+        and override_gripper["mode"] != base_gripper.get("mode")
+    ):
+        prepared.setdefault("smooth", {})["gripper"] = {}
+    return _merge(prepared, overrides)
+
+
 def safe_id(value, label: str) -> str:
     """Path-safe stable ID shared by collections, tasks, poses and reports."""
     if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", value):
@@ -41,8 +89,6 @@ def initial_pose_targets(config: dict):
 
 
 def compose(path: str | Path, stack: tuple[Path, ...] = ()) -> tuple[dict, dict[str, str]]:
-    from manimux.cli import _merge
-
     source = Path(path).expanduser().resolve()
     if source in stack:
         raise ValueError(f"Configuration inheritance cycle: {(*stack, source)}")
@@ -109,8 +155,6 @@ def apply_initial_pose(raw: dict) -> None:
     Loading and selecting configurations never connects hardware. An explicit task
     preset file takes precedence over the assembly's preset library.
     """
-    from manimux.cli import read_yaml
-
     selection = raw.pop("initial_pose", None)
     # Presets offered in RoboGUI; the active start is always offered. UI only, not a condition.
     choices = raw.get("run", {}).pop("initial_pose_choices", None)

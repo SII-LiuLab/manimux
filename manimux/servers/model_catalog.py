@@ -53,8 +53,8 @@ def route_config(config, source):
 
 
 def resolve_catalog(path, local=None):
-    from manimux.cli import read_experiment
     from manimux.collections import _read_collection
+    from manimux.experiment import read_experiment
 
     source, raw, _, station = _read_collection(path, local)
     if raw.get("policy_switching") != "on_demand":

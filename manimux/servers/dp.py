@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def main():
-    from manimux.cli import load_config
+    from manimux.experiment import load_config
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--experiment", required=True)
