@@ -1,29 +1,7 @@
 # AutoHorizon on Pi05/YAM Reproduction Record
 
-> Historical reproduction evidence. Dates, paths and validation claims below describe
-> the recorded revision; use `guideline.html` and the current selecting YAMLs for launch commands.
-
-For optional asynchronous execution and ACT/BID/AAC composition, see the
-[current runtime contract](../inference.md#optional-algorithm-composition).
-The original/default reproduction described below remains available.
-
-## 1. Scope and Claim Boundary
-
-- **Method:** AutoHorizon, *VLA Knows Its Limits: Adaptive Execution Horizons for Robot Policies*.
-- **Paper:** [arXiv:2602.21445](https://arxiv.org/abs/2602.21445).
-- **Official repository:** [hatchetProject/AutoHorizon](https://github.com/hatchetProject/AutoHorizon).
-- **Pinned upstream commit:** `c7504f1756109103f2cfcc2e23f1b1a23841c885`.
-- **Official backend:** converted PyTorch Pi0.5 over LIBERO.
-- **ManiMux backend:** the existing JAX Pi05/YAM checkpoint and official OpenPI transforms.
-- **No-retraining claim:** the checkpoint, norm stats and model parameters are unchanged.
-- **Current gate:** implementation, targeted contract tests, Pi05 GPU forward, WebSocket transport and
-  YAM hardware execution are verified. The faithful synchronous cadence produced visible inference
-  holds on YAM; framework parity and task benefit remain validation gates.
-
-This is a **JAX attention-path port of the official AutoHorizon implementation**, not a claim that the
-official repository publishes a JAX implementation. The official bidirectional soft-pointer logic and
-defaults are preserved. JAX replaces only the framework-specific mechanism used to expose the same
-post-softmax action self-attention tensor.
+Public source contracts and integration semantics. Station-specific results,
+model selections and measurement reports are retained only in local records.
 
 ## 2. Official Algorithm and Source Audit
 
@@ -58,8 +36,8 @@ Official defaults are fixed in this integration:
 | `run_len` | `1` | Required consecutive plateau rows |
 | pointer | bidirectional | Official active code path |
 
-The server does not accept config overrides for these values. A future parameter sweep must use a
-separate explicitly non-default experiment profile rather than silently changing this reproduction.
+These are the official defaults. Explicit server-side AutoHorizon options are
+validated separately; changing them creates a non-default algorithm configuration.
 
 ## 3. JAX Attention Equivalence
 
@@ -137,91 +115,6 @@ autohorizon:
 
 There is no asynchronous prefetch, temporal ensemble or seam blend. `blend_policy_steps` must be zero.
 Smooth/MPC limits and Safety remain explicit outer real-robot layers and are not part of the paper.
-
-## 5. Configuration
-
-The experiment is station-local; build it like the [example study](../../../../manimux/configs/lists/example-yam-pi05.yaml).
-
-```text
-server: manimux/configs/policy/pi05/yam/{recipe}.yaml
-infra:  manimux/configs/experiments/{pi05-study}/pick_red_object/autohorizon_step1000.yaml
-```
-
-`{recipe}` is your Pi05 recipe; the step-1000 red-ball checkpoint measured below is private.
-Copy the published [`put-bottles/joint.yaml`](../../../../manimux/configs/policy/pi05/yam/put-bottles/joint.yaml) (H=50, absolute joint actions) and point it at your own export.
-
-The server config is unchanged because AutoHorizon reuses the same JAX checkpoint and matching norm
-stats. The infra config selects only `inference.algorithm: autohorizon` and disables seam blending.
-
-## 6. User-Run Validation
-
-Start the unchanged Pi05 server:
-
-```bash
-cd {repo}
-third_party/XPolicyLab/policy/Pi_05/openpi/.venv/bin/python \
-  manimux/servers/pi05.py \
-  --config manimux/configs/policy/pi05/yam/{recipe}.yaml
-```
-
-Before any robot process, run the forward probe:
-
-```bash
-cd {repo}
-envs/yam/.venv/bin/python scripts/validation/xpolicylab_yam_forward_probe.py \
-  --config manimux/configs/experiments/{pi05-study}/pick_red_object/autohorizon_step1000.yaml
-```
-
-The probe must report a finite `50 x 14` native/canonical chunk and an `autohorizon` metadata block
-whose `execution_steps` lies in `[1, 50]`. First-call JAX compilation is not steady-state latency.
-
-On 2026-08-24, the corrected current-checkout server produced:
-
-- ordinary Pi05: finite `50 x 14`, first compiled round trip `5846.9 ms`;
-- AutoHorizon first call: finite `50 x 14`, `execution_steps=21`, `3859.5 ms`;
-- AutoHorizon warmed call: finite `50 x 14`, `execution_steps=50`, `117.0 ms`;
-- ManiMux AutoHorizon runtime tests: `2 passed`;
-- XPolicy adapter, official selector and WS sampling tests: `12 passed` when the current checkout was
-  placed first on `PYTHONPATH`.
-
-The two probes use different sampled noise, so different selected horizons are expected and are not a
-framework-parity measurement.
-
-### Real-robot cadence evidence
-
-On 2026-08-24, the operator ran this configuration on dual YAM and observed clearly periodic
-stop-and-go motion. This matches the official execution loop rather than indicating a missing action
-chunk: AutoHorizon requests a new prediction only after the selected prefix is exhausted. With
-`execution_steps=21`, `dt=33.3 ms` and a warmed `116.5 ms` request, the robot receives about `0.67 s`
-of references and then holds its last command during the next request.
-
-The official LIBERO client also calls `infer()` only when its action deque is empty. Simulator time
-does not advance while that blocking request runs; a physical robot control clock does, so the same
-cadence becomes a visible hold. AutoHorizon selects how much of a chunk to trust. It does not overlap
-inference, condition a new denoising trajectory on already executed actions, or guarantee a continuous
-chunk boundary. Those are separate RTC/PAINT concerns.
-
-Only after reviewing the forward output and completing the normal YAM physical preflight may the user
-run:
-
-```bash
-cd {repo}
-envs/yam/.venv/bin/manimux run --once \
-  --config manimux/configs/experiments/{pi05-study}/pick_red_object/autohorizon_step1000.yaml
-```
-
-## 7. Validation Matrix
-
-| Gate | Status | Evidence required |
-|---|---|---|
-| Source audit | complete | pinned repository, paper and source list above |
-| Official selector unit contract | passed | targeted XPolicy unit suite |
-| WebSocket capability/dispatch | passed | targeted XPolicy unit suite |
-| ManiMux truncate/synchronous cadence | passed | `2 passed` |
-| Pi05 JAX GPU forward | passed | finite `50 x 14`, metadata, warmed `117.0 ms` |
-| PyTorch/JAX parity | pending | identical checkpoint, observation and noise comparison |
-| YAM hardware | passed for execution | operator observed functional but visibly stop-and-go motion |
-| Task benefit | unverified | repeated controlled trials, not one finite chunk |
 
 ## 8. Reviewer Checklist
 

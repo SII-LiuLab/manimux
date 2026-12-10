@@ -1,19 +1,7 @@
 # Adaptive Action Chunking Reproduction Record
 
-> Historical reproduction evidence. Dates, paths and validation claims below describe
-> the recorded revision; use `guideline.html` and the current selecting YAMLs for launch commands.
-
-For optional asynchronous execution and ACT/BID/AAC composition, see the
-[current runtime contract](../inference.md#optional-algorithm-composition).
-The original/default reproduction described below remains available.
-
-## 0. Status Snapshot
-
-- **Recorded:** 2026-08-21.
-- **Target:** GR00T N1.7 and Pi05 YAM checkpoints through XPolicy + ManiMux.
-- **Current gate:** source/contract/formula/config/unit tests passed; real `N=20` GPU forward and YAM hardware are not yet verified for AAC.
-- **Execution safety boundary:** this record contains commands, but Codex did not start a server, camera, CAN process, preflight or robot.
-- **Claim boundary:** this is an embodiment adaptation of official AAC, not evidence that the AAC authors evaluated GR00T N1.7 or YAM.
+Public source contracts and integration semantics. Station-specific results,
+model selections and measurement reports are retained only in local records.
 
 ## 1. Upstream Pin
 
@@ -151,75 +139,6 @@ Each arm is scored independently with the official single-arm formula. The final
 motion and selector distance are the arithmetic mean of the two arm scalars. Dual-arm averaging is an
 explicit embodiment adaptation requested for YAM; it is not in the single-arm official client.
 
-## 7. Fixed EE Normalization
-
-The model checkpoint contains joint normalization statistics, not EE-action statistics. Reusing joint
-stats or normalizing each candidate batch would change the entropy meaning. ManiMux therefore requires
-a fixed external stats file for AAC:
-
-```text
-manimux/policies/xpolicylab/norm_stats/yam_60ep_ee_increment.json
-```
-
-Generation command:
-
-```bash
-cd {repo}
-envs/yam/.venv/bin/python scripts/datasets/compute_yam_aac_ee_stats.py \
-  --episodes {yam_abc_reproduce}/data/episodes \
-  --out manimux/policies/xpolicylab/norm_stats/yam_60ep_ee_increment.json
-```
-
-The file records 60 complete YAM episodes and two kinds of action increments:
-
-1. measured pose at `t` to recorded absolute action at `t`;
-2. recorded absolute action at `t-1` to recorded absolute action at `t`.
-
-For each arm and each of the six pose dimensions, entropy and selectors use the official min-max formula:
-
-```text
-x_norm = 2 * (x - min) / (max - min) - 1
-```
-
-Constant dimensions map to zero. Gripper remains continuous for candidate distance and becomes
-`gripper >= 0.5` only for Bernoulli entropy/toggle detection.
-
-This stats file is invalidated by any change to robot embodiment, joint order, FK model, grasp site,
-translation frame, rotation convention, gripper semantics or materially different training data. It is
-separate from the model checkpoint's own norm stats.
-
-## 8. Motion-Threshold Calibration
-
-Official `3.0` is not portable from RoboCasa controller-action units to YAM meters/radians. The stats
-generation also measures the exact official motion expression on recorded dual-arm windows. The
-16-step distribution contains 24,856 samples:
-
-| Quantile | Motion magnitude |
-|---:|---:|
-| 10% | `0.03369` |
-| 25% | `0.08140` |
-| 50% | `0.15646` |
-| 75% | `0.25937` |
-| 90% | `0.43900` |
-| 99% | `0.81824` |
-
-The initial YAM config uses `motion_threshold: 0.2`, between the median and 75th percentile. This is a
-reproducible first hardware-test value, not a claim of optimality or official YAM validation. Every
-hardware run must retain `chunk_size`, `entropy_elbow`, `motion_floor` and motion traces so later changes
-are evidence-led.
-
-The runtime records numeric `chunk_id`, `entropy_elbow` and `motion_floor` in each AAC
-`plan_accepted` event when supplied by the policy response. These diagnostics explain the
-adaptive choice and do not participate in action decoding.
-
-The 50-step Pi05 distribution contains 22,911 windows with median `0.34782` and 75th percentile
-`0.55810`. The initial 50-step config deliberately keeps the same physical `0.2` crossing threshold:
-the selector still asks for the first prefix reaching the same motion, while the longer horizon only
-provides more possible prefixes. This value remains GPU/hardware-unverified.
-
-Pi05's sampler-specific audit is recorded separately in [`aac-pi05.md`](aac-pi05.md); the scoring,
-selection and runtime below are shared.
-
 ## 9. Implementation Walkthrough
 
 ### 9.1 XPolicy sampler hook
@@ -246,42 +165,18 @@ selectors are ManiMux concerns and are not sent to the model server.
 | `manimux/runtime/aac.py` and `runtime/__init__.py` | Plain AAC parameters and required stats validation |
 | `scripts/datasets/compute_yam_aac_ee_stats.py` | Reproducible embodiment stats and motion calibration |
 | `scripts/validation/xpolicylab_yam_forward_probe.py` | Hardware-free AAC request and selected-horizon report |
-| `manimux/configs/experiments/{groot-study}/pick_box/aac.yaml` | Complete GR00T/YAM experiment composition (station-local; build these experiments like the [example study](../../../../manimux/configs/lists/example-yam-pi05.yaml)) |
-| `manimux/configs/experiments/{pi05-study}/pick_red_object/aac.yaml` | Robocurve 16-step Pi05/YAM composition |
-| `manimux/configs/experiments/{pi05-study}/pick_red_object/aac_step1000.yaml` | Local 50-step Pi05/YAM composition |
 
 AAC waits until the selected chunk ends before submitting the next observation, matching the official
 synchronous rollout cadence. During model latency, the robot holds; AAC is not RTC.
 
-## 10. Configuration Audit
+## 10. Configuration
 
-Current experiment-critical values:
-
-```yaml
-policy:
-  action_dt_s: 0.03333333333333333
-  horizon_policy_steps: 16
-  options:
-    allow_short_horizon: true
-
-inference:
-  algorithm: aac
-  blend_policy_steps: 0
-  aac:
-    num_samples: 20
-    motion_threshold: 0.2
-    ee_stats_path: manimux/policies/xpolicylab/norm_stats/yam_60ep_ee_increment.json
-    chunk_id_selector: '0'
-    backward_beta: 0.99
-```
-
-- `blend_policy_steps=0` prevents Timeline seam blending from rewriting the selected official prefix.
-- `allow_short_horizon=true` permits the bridge to return `2..16` actions.
-- AAC scoring rebuilds the offline model from the runtime's resolved `robot.config`
-  inside the policy worker, using each group's configured FK and TCP. Do not set a
-  separate `policy.options.aac_kinematics` model.
-- selector `"0"` is the official default and removes backward-history behavior from the first test.
-- SmoothExecutor and Safety remain active outer hardware layers; they are not claimed as AAC logic.
+Select a matching model/adapter and supply dataset-matched EE-increment statistics
+through `inference.aac.ee_stats_path`. The sample count, candidate selector, motion
+threshold and backward weight are explicit algorithm parameters. Keep the original
+full candidate horizon for scoring and decoding before selecting its prefix.
+Store the concrete checkpoint, dataset statistics and parameter comparison results
+in a private recipe and local experiment record.
 
 ## 11. Fidelity Matrix
 
@@ -305,89 +200,6 @@ inference:
 | Runtime cadence | synchronous | synchronous | exact |
 | Final execution | EE simulator action | selected original joint chunk | embodiment adaptation |
 
-## 12. Validation Ladder
-
-### 12.1 Static and unit evidence
-
-Commands:
-
-```bash
-cd {repo}
-envs/yam/.venv/bin/python -m pytest -q \
-  tests/unit/test_aac.py tests/unit/test_xpolicylab_plugins.py
-```
-
-Evidence on 2026-08-21: `45 passed`. Covered items include per-step translation, left-multiplied
-rotation, min-max, official indexing, motion composition, dual-arm mean, candidate selectors, required
-stats, WebSocket request mapping, variable horizon and synchronous runtime cadence.
-
-Full local evidence from the same revision:
-
-- ManiMux unit suite: `169 passed`;
-- XPolicy WebSocket sampling suite: `6 passed`;
-- touched ManiMux Ruff checks: passed;
-- ManiMux and GR00T/XPolicy Python compilation: passed;
-- root and XPolicy `git diff --check`: passed.
-
-The GR00T model virtualenv does not install `pytest`; the six XPolicy tests were run from the ManiMux
-test environment with working directory `XPolicyLab`. This does not constitute a GR00T GPU forward.
-
-Before handoff also run:
-
-```bash
-envs/yam/.venv/bin/python -m pytest -q tests/unit
-envs/yam/.venv/bin/ruff check \
-  manimux/policies/xpolicylab/aac.py \
-  manimux/policies/xpolicylab/client.py \
-  manimux/runtime/aac.py \
-  scripts/datasets/compute_yam_aac_ee_stats.py \
-  scripts/validation/xpolicylab_yam_forward_probe.py \
-  tests/unit/test_aac.py tests/unit/test_xpolicylab_plugins.py
-git diff --check
-```
-
-### 12.2 Real-model GPU forward gate
-
-Operator starts the existing GR00T server using the GR00T environment, then runs:
-
-```bash
-cd {repo}
-envs/yam/.venv/bin/python scripts/validation/xpolicylab_yam_forward_probe.py \
-  --config manimux/configs/experiments/{groot-study}/pick_box/aac.yaml
-```
-
-Pass criteria:
-
-- server handshake advertises `aac`;
-- one response contains finite native joint actions;
-- selected `canonical_shape` is `[K, 14]`, `2 <= K <= 16`;
-- metadata contains `chunk_size`, `chunk_id`, `entropy_elbow`, `motion_floor`, entropy and motion arrays;
-- repeated calls do not show uncontrolled GPU memory growth;
-- latency and peak memory are recorded, not inferred from unit tests.
-
-### 12.3 Real-robot gate
-
-Only the operator runs hardware after the normal GR00T/YAM camera, achieved-state and emergency-stop
-checks in `skills/manimux-inference/references/deployment/gr00t-yam.md`:
-
-```bash
-cd {repo}
-envs/yam/.venv/bin/manimux run --once --config manimux/configs/experiments/{groot-study}/pick_box/aac.yaml
-```
-
-First run is an infrastructure characterization, not a task-success claim. Record:
-
-- initial achieved joints and first selected joint target;
-- server latency, total round trip and hold duration;
-- every selected `K`, entropy elbow and motion floor;
-- accepted/rejected chunk counts and reasons;
-- commanded velocity/acceleration after SmoothExecutor;
-- visible discontinuity, pauses, oscillation or unexpected gripper transitions;
-- recorder output directory and stop reason.
-
-Stop immediately for unexpected direction, joint-limit approach, stale camera/state, non-finite action,
-repeated large oscillation or any mismatch between robogui and physical achieved state.
-
 ## 13. Known Differences and Open Questions
 
 1. GR00T N1.7 is not the official GR00T N1.5 policy and may produce a different candidate distribution.
@@ -399,27 +211,3 @@ repeated large oscillation or any mismatch between robogui and physical achieved
 6. SmoothExecutor/Safety can alter the final issued command after selection; recorder evidence must
    distinguish selected reference from issued command.
 7. Real GPU memory, real latency and hardware behavior remain unverified until the gates above run.
-
-## 14. Rollback
-
-- Stop the hardware runtime before stopping model/camera services.
-- Return to the previously verified default path with
-  `manimux/configs/experiments/{groot-study}/pick_box/manimux.yaml`; it does not request AAC capability.
-- No checkpoint, checkpoint norm stats or robot driver files need to change when switching runtimes.
-- Do not delete AAC logs: they are required to explain why a selected horizon behaved differently.
-
-## 15. Reviewer Checklist
-
-- [ ] Official commits and inspected files still exist and match this record.
-- [ ] XPolicy expands post-backbone features, not raw images.
-- [ ] Denoising step count/equations are unchanged.
-- [ ] WebSocket receives only sampling mode and sample count.
-- [ ] Config stats path belongs to the active embodiment/data domain.
-- [ ] First EE increment starts from measured state; later increments are step-to-step.
-- [ ] Translation and rotation frames match the documented convention.
-- [ ] Entropy/selector use fixed min-max; motion uses unnormalized increments.
-- [ ] Backward selector retains the full candidate batch.
-- [ ] Selected native joint chunk is not replaced by IK output.
-- [ ] `blend_policy_steps=0` and short horizon are both enforced.
-- [ ] Offline, GPU, simulator and hardware evidence are reported separately.
-- [ ] Hardware conclusions include recorder paths and observed failures, not only “ran successfully.”

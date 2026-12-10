@@ -171,53 +171,6 @@ Reproduce offline checks without any devices:
   --ik-backend diff --output /tmp/umi-dp-diff-decode.json
 ```
 
-On the integration machine, OSQP 1.1.3, the real reference modules were compared
-over 1,200 steps: both arms, five poses including all J6/J7 quadrants and active
-nullspace bands, and dt values 0.5/4/8/30 ms. All verdicts agreed. Maximum joint
-difference was `3.93e-5 degrees`; maximum position-residual difference was
-`1.47e-6 mm`. Metre/mm roundoff can perturb OSQP's retained dual state, so this is
-a numerical comparison, not bitwise equality; the probe uses a `1e-4 degree`
-tolerance. Source SHA256 hashes and exact dependency version are in its report.
-
-Single-step solver medians were 0.22–0.26 ms. Full two-arm **inline decoding**
-took 65–66 ms for H16 and 260–262 ms for H64, on small reachable synthetic poses.
-On 2026-09-14 the Python around the QP was reduced without changing the step:
-closed-form rotation vector/Euler/Rodrigues instead of per-step scipy `Rotation`,
-the rigid-transform check written out with np.allclose's own tolerances, and the
-post-step flange Jacobian reused as the next step's start. A chained step dropped
-from ~205 us to ~95 us (OSQP itself ~7–8 us); decoding took ~28 ms for H16 and
-~112 ms for H64. Against the previous code, verdicts were unchanged and joint
-differences stayed below 3e-13 rad over 7,684 recorded steps and 12 chunk decodes.
-On 2026-09-21 the same treatment was applied to the composed layer, where the
-assembled TCP kinematics had reintroduced per-substep work around the unchanged
-solver: `kinematics.base.rigid_transform` now writes out the allclose/isclose
-route it has always used (24 us to 3 us for identical verdicts over 7,909 cases,
-including reflections and perturbations at each tolerance), `ik` validates the
-target once instead of again inside `flange_target`, and the inverse mount/tool
-offset is kept for one tool state. IK remains arm-only; the tool contributes the
-constant TCP-to-flange change of frame, not a solve. A substep dropped from
-~190 us to ~127 us and a two-arm H16 decode from ~55 ms to ~37 ms. Replaying six
-frozen chunks (16 knots x 9 substeps, both arms) reproduced the previous joint
-trajectories bit for bit, and the full unit suite's failure set was unchanged.
-This aggregate chunk work must not block the control thread. The Tianji UMI
-profile therefore decodes the complete chunk in two isolated per-arm processes,
-then merges both results atomically. Both processes use the request observation
-state as their IK seed.
-The adapter converts every source knot with the fixed policy action interval;
-the shared timeline alone removes rows that have expired at the actual commit
-time, selecting the first source row at or after execution starts. Hardware-free
-process/RTC tests verify that the control loop continues ticking during decode
-and that either arm's failure rejects the whole chunk.
-
-Before this main-layout adaptation, the refactor branch recorded twenty-three
-differential/adapter tests plus twelve existing UMI tests passing,
-including finite-difference Jacobians, velocity and dt caps, invalid inputs,
-empty boxes, J6/J7 conflicts/post-checks, lag guards, reset, profile conflicts,
-real H16/H64 chunk decoding and atomic rejection on the final right-arm action.
-Its final combined robogui/session/config/executor/Tianji/camera/UMI/diff-IK and
-mock-runtime regression suite passed 218 tests in 13.02 seconds. Ruff passed
-on the changed source, scripts and tests. A real H16 checkpoint was bound with
-an explicit differential-IK profile in the model environment; the runtime
-environment loaded the paired config, validated
-the shared profile, and constructed both QP solvers with no torch or SDK loaded.
-No hardware motion, real closed-loop policy rollout or task success was tested.
+Keep measured solver timings, parity receipts, dependency versions and selected
+checkpoint results in private records. Report offline numerical checks separately
+from actual model inference and physical closed-loop evidence.

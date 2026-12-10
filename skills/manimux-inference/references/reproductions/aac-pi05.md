@@ -1,21 +1,7 @@
 # AAC on Pi05 Reproduction Record
 
-> Historical reproduction evidence. Dates, paths and validation claims below describe
-> the recorded revision; use `guideline.html` and the current selecting YAMLs for launch commands.
-
-
-## 0. Status
-
-- **Recorded:** 2026-08-21.
-- **Target:** Pi05 JAX checkpoints through XPolicy + ManiMux AAC.
-- **Configs:** `manimux/configs/experiments/{pi05-study}/pick_red_object/aac.yaml` and
-  `manimux/configs/experiments/{pi05-study}/pick_red_object/aac_step1000.yaml` (station-local; build them like the [example study](../../../../manimux/configs/lists/example-yam-pi05.yaml)).
-- **Current gate:** source, contract, shape, regression and real `N=20` GPU forward passed. YAM
-  hardware rollout has not been run for Pi05 AAC.
-- **Safety boundary:** Codex did not start the Pi05 server, cameras, CAN, preflight or robot.
-
-This document supplements [`aac.md`](aac.md), which is authoritative for the official AAC equations,
-candidate selectors and the YAM joint-to-incremental-EE adaptation.
+Public source contracts and integration semantics. Station-specific results,
+model selections and measurement reports are retained only in local records.
 
 ## 1. Upstream Boundary
 
@@ -80,34 +66,9 @@ candidate selection and truncation stay outside the model in ManiMux.
 The WebSocket capability is advertised only because `get_action_aac` exists. This makes an AAC config
 fail during capability negotiation rather than silently fall back to ordinary inference.
 
-## 4. Checkpoint Contracts
-
-### Robocurve 16-step checkpoint
-
-```text
-server: manimux/configs/policy/pi05/yam/finetune.yaml
-infra:  manimux/configs/experiments/{pi05-study}/pick_red_object/aac.yaml
-output: N x 16 x 14 absolute joint positions
-dt:     1/30 s
-```
-
-### Local red-ball 50-step checkpoint
-
-```text
-server: manimux/configs/policy/pi05/yam/{recipe}.yaml
-infra:  manimux/configs/experiments/{pi05-study}/pick_red_object/aac_step1000.yaml
-output: N x 50 x 14 absolute joint positions after official output transforms
-dt:     1/30 s
-```
-
-The step-1000 red-ball checkpoint is private. `{recipe}` is your Pi05 recipe; copy the published
-[`put-bottles/joint.yaml`](../../../../manimux/configs/policy/pi05/yam/put-bottles/joint.yaml) (H=50, absolute joint actions) and point it at your own export. The local model was initialized from official `pi05_base` and uses its own checkpoint-matched
-`yam_pick_red_ball_box_v1` norm stats. Those model stats remain separate from AAC's scoring-only EE
-stats at `manimux/policies/xpolicylab/norm_stats/yam_60ep_ee_increment.json`.
-
 ## 5. YAM Scoring Adaptation
 
-Both Pi05 checkpoints output absolute joints, while official AAC scores 7D incremental EE actions.
+An absolute-joint Pi05 checkpoint differs from official AAC's 7D incremental EE action space.
 ManiMux therefore applies the same adaptation documented for GR00T:
 
 ```text
@@ -119,9 +80,9 @@ N native absolute-joint chunks
   -> execute the selected original joint prefix
 ```
 
-No IK result replaces model output. The stats file records separate 16-step and 50-step motion
-distributions. Both initial configs deliberately use the same physical threshold `0.2`; it is a
-controlled starting value, not a hardware-validated optimum.
+No IK result replaces model output. Compute statistics from the selected dataset
+and choose a motion threshold in that physical representation. Neither another
+installation's statistics nor a preset threshold establishes model qualification.
 
 ## 6. Isolation Matrix
 
@@ -134,91 +95,3 @@ controlled starting value, not a hardware-validated optimum.
 
 Switching algorithms requires only the matching infra config. It does not rename or duplicate the
 Pi05 server config.
-
-## 7. Validation Commands
-
-Offline tests only:
-
-```bash
-cd {repo}
-third_party/XPolicyLab/policy/Pi_05/openpi/.venv/bin/python -m pytest -q \
-  third_party/XPolicyLab/policy/Pi_05/openpi/src/openpi/models/pi0_test.py \
-  third_party/XPolicyLab/policy/Pi_05/openpi/src/openpi/policies/policy_test.py
-
-third_party/XPolicyLab/policy/Pi_05/openpi/.venv/bin/python -m pytest -q \
-  third_party/XPolicyLab/tests/unit/test_pi05_aac_adapter.py \
-  third_party/XPolicyLab/tests/unit/test_ws_infer_sampling.py
-```
-
-Operator-run real GPU gate, after starting the matching Pi05 server:
-
-```bash
-envs/yam/.venv/bin/python scripts/validation/xpolicylab_yam_forward_probe.py \
-  --config manimux/configs/experiments/{pi05-study}/pick_red_object/aac_step1000.yaml
-```
-
-Pass criteria are `aac` capability, `N=20` finite native candidates, a finite selected `[K,14]`
-chunk, `2 <= K <= H`, AAC metadata, stable repeated memory use and recorded first-call/steady latency.
-The first request includes JAX compilation and must not be reported as steady inference latency.
-
-### Real-robot command
-
-AAC reuses the matching Pi05 model server; it does not use a separate checkpoint or server process.
-After the hardware-free warm-up above and the normal camera, CAN, achieved-state, start-pose and
-emergency-stop checks, only the operator runs:
-
-```bash
-cd {repo}
-envs/yam/.venv/bin/manimux run --once \
-  --config manimux/configs/experiments/{pi05-study}/pick_red_object/aac_step1000.yaml
-```
-
-Stop with one `Ctrl-C` and wait for the configured Home return and episode save. Do not stop the
-model or camera service before the runtime finishes shutdown.
-
-## 8. Known Gaps
-
-1. The official AAC release did not evaluate Pi05 or YAM; this is a model/backend and embodiment
-   adaptation.
-2. One observed 4090 server run compiled the `N=20`, `H=50` JAX shape in `7036.7 ms`; three warm
-   requests then completed in `530.1`, `509.9` and `515.4 ms`. Long-run memory stability is not yet
-   characterized.
-3. `N=20` multiplies action-head/denoising batch work even though the image/language prefix is shared.
-4. Synchronous AAC holds after a selected chunk ends while the next candidate batch is generated.
-5. The PyTorch OpenPI backend deliberately does not advertise this capability yet.
-6. Real-robot behavior must be recorded separately for the 16-step and 50-step checkpoints.
-
-## 9. Real GPU Evidence
-
-On 2026-08-21 the operator ran the local 50-step red-ball checkpoint through the real XPolicy server
-and ManiMux AAC bridge. The first response selected a finite `[31,14]` joint chunk with
-`entropy_elbow=23`, `motion_floor=31` and `chunk_id=0`; total round trip was `7036.7 ms` because JAX
-compiled the new static `N=20` shape.
-
-Without restarting the server, three subsequent requests measured:
-
-| Request | Round trip | Selected K | Entropy elbow | Motion floor |
-|---:|---:|---:|---:|---:|
-| 1 | `530.1 ms` | 50 | 49 | 50 |
-| 2 | `509.9 ms` | 40 | 18 | 40 |
-| 3 | `515.4 ms` | 50 | 38 | 50 |
-
-This verifies the real Pi05 `N=20` GPU path and shows that batching/reusing the prefix reduces steady
-cost far below 20 independent model calls. The operator subsequently ran this 50-step configuration
-on YAM and observed severe visible pauses: the synchronous runtime holds after the selected prefix
-ends while the next roughly `0.51 s` candidate batch is produced. This is hardware execution evidence,
-not task-success evidence, and it confirms that the current AAC path is too laggy for responsive
-control. After every server restart, the operator must run one hardware-free AAC probe before starting
-the robot so the first JIT compile cannot consume the runtime's five-second inference deadline.
-
-## 10. Reviewer Checklist
-
-- [ ] Prefix embedding and KV cache are computed before batch expansion.
-- [ ] KV cache repeats on batch axis `1`, not layer axis `0`.
-- [ ] Each sample receives independent Gaussian initial noise.
-- [ ] Official denoising and output transforms remain unchanged.
-- [ ] Default, RTC and ACT paths never pass `num_samples > 1`.
-- [ ] XPolicy returns all native candidates and ManiMux owns selection.
-- [ ] Checkpoint norm stats and AAC EE stats remain separate.
-- [ ] The active server config matches the selected 16/50-step infra config.
-- [ ] Offline, real GPU and hardware evidence are labeled separately.

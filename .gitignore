@@ -168,5 +168,15 @@ logs/
 /manimux/configs/policy/**/latest*/
 /manimux/configs/policy/**/latest*.yaml
 /manimux/configs/policy/**/caps1010_3task_isaactex/
-/scripts/experiments/
+/scripts/experiments/*
+!/scripts/experiments/build_inference_matrix.py
 /scripts/validation/molmoact2_*probe.py
+
+# Operator-owned checkpoint selections and dataset-derived statistics.
+/manimux/configs/policy/**/step[0-9]*.yaml
+/manimux/configs/policy/**/*-step[0-9]*.yaml
+/manimux/configs/policy/**/assets/*norm_stats*.json
+/manimux/policies/xpolicylab/norm_stats/
+/manimux/configs/embodiment/robot/tianji_taccap.yaml
+/manimux/configs/embodiment/robot/tianji_taccap_pack_plate.yaml
+/manimux/configs/embodiment/initial_poses/yam.yaml

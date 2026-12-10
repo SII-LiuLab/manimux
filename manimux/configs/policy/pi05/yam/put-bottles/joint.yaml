@@ -27,7 +27,7 @@ repo_id: yam_put_bottles_into_the_bin_20260905_joint_ee_v1
 model_path: finetuned/pi05-yam-put-bottles-joint
 checkpoint_source: pi05-yam-put-bottles-joint
 norm_stats_path: finetuned/pi05-yam-put-bottles-joint/assets/yam_put_bottles_into_the_bin_20260905_joint_ee_v1
-norm_stats_source: checkpoint_matched_yam_put_bottles_into_the_bin_20260905_joint_ee_v1
+norm_stats_source: operator_supplied_checkpoint_stats
 use_delta_joint_actions: true
 
 action_horizon: 50
