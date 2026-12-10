@@ -994,10 +994,10 @@ timestamp. A late reply can have too few usable rows and be rejected.</p>
 is normally <code>policy.action_dt_s</code>. If <code>policy.trajectory_duration_s</code> is set, it
 overrides dt with <code>trajectory_duration_s / (H - 1)</code>.</p>
 <p>K rows span <code>(K - 1) * dt</code> between their first and last targets. Ordinary serial,
-serial ACT and BID additionally hold the last row for one interval, giving K * dt
-for K usable rows. AAC/AutoHorizon do not add that interval. Thus 12 rows at 30 Hz
-span about 0.367 s, or 0.4 s with the last-row hold; the control-loop rate does not
-change these times.</p>
+serial ACT, BID, AAC and AutoHorizon additionally hold the last row for one policy
+interval, giving <code>K * dt</code> for K usable rows. This also applies to adapter-prepared
+dense trajectories. Thus 12 usable rows at 30 Hz execute for 0.4 s; the control-loop
+rate does not change that duration.</p>
 <table>
 <thead>
 <tr>
@@ -1466,7 +1466,9 @@ example or use an absolute path.</p>
 </tr>
 </tbody>
 </table>
-<p>AAC's <code>"backward"</code> selector is distinct from <code>algorithm: bid_backward</code>.</p>
+<p>AAC's <code>"backward"</code> selector is distinct from <code>algorithm: bid_backward</code>.
+Its previous prediction comes only from an accepted runtime plan. Rejected responses
+do not advance that history; rollout reset clears it.</p>
 </section>
 <section aria-labelledby="autohorizon" class="guide-page" data-page-id="autohorizon" data-title="AutoHorizon" hidden=""><h2 id="autohorizon">AutoHorizon</h2>
 <pre><code class="language-yaml">inference:

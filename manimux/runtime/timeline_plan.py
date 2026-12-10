@@ -56,6 +56,9 @@ class _ActivePlan:
 
     @property
     def end_time_ns(self) -> int:
+        # Dense sampling must retain the terminal policy interval.
+        if self.hold_last_step and self.source_plan is not None:
+            return self.source_plan.end_time_ns
         intervals = self.horizon_steps if self.hold_last_step else self.horizon_steps - 1
         return self.start_time_ns + intervals * self.dt_ns
 
