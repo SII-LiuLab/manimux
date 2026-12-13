@@ -97,6 +97,12 @@ progress acknowledges Finish. New ID-bearing commands must match the current epi
 is not runtime confirmation. A transport timeout must not silently discard a requested
 Home/Finish. The idle service polls controls every 20 ms by default.
 
+After command validation, EdgeRuntime checks the local RoboGUI mailbox again
+under its lock. Pending Home or Finish blocks the write, and a pending Pause or
+stale control sample blocks task commands while allowing position hold. This
+check leaves request IDs and pause latches for the next control poll. A blocked
+write triggers an immediate feedback read and produces no sent-command feedback.
+
 `OperationStatus` reports `runtime_preparing` and `runtime_home` from its own publisher
 thread during blocking setup/Home. It reports phase elapsed time and process liveness,
 never hardware health. Missing progress heartbeats keep Prepare blocked and show
@@ -129,8 +135,10 @@ updates all active/outgoing ownership only after construction succeeds.
 
 `runtime/dispatch_strategy.py` adapts inference and warmup to the dispatch action
 contract. `PolicyDispatch` alone owns its lock, active calls and reference snapshot.
-Its submission factory executes under that lock, preserving atomic admission against
-cancel/Pause/deadline transitions; strategy adapters use complete mailbox operations.
+Its submission factory, plan commit and validated write each check call ownership
+under that lock. A cancellation or deadline can therefore invalidate a plan after
+decoding or block a command after executor preparation. See the
+[RPent dispatch contract](rpent.md#ownership-and-action-contracts).
 
 `manimux/failures.py` attaches diagnostic source/stage/target at operation boundaries
 without changing exception types or recovery decisions. The session retains structured
@@ -296,8 +304,9 @@ until immediately before commit. For this path, selection and `prepare_chunk` us
 the same timestamp as timeline commit, and recording captures the selected full
 prediction before prefix preparation. Warmup commits only to its isolated preview
 timeline. Strategies that need the final alignment clock without candidate selection
-can declare `prepare_at_commit = True`. PAINT uses this to check its prefix after
-`commit_settings` in rollout and preview. Check plan age separately at admission.
+can declare `prepare_at_commit = True`. PAINT checks its prefix after
+`commit_settings` and step-IK anchor conversion in rollout and preview. Check plan
+age separately at admission.
 
 BID uses these hooks with adapters declaring `supports_candidate_decoding`; it retains
 its full reference and timing only after plan acceptance. Selected-prefix strategies
@@ -1033,6 +1042,8 @@ there is no device reference or hardware command sink in the policy pipeline.
   It decodes, selects and admits policy chunks, then schedules requests. Local
   agent motion uses the same timeline and sequence counter through `admit_motion`.
   Preserve selection, anchor-conversion and actual-admission clocks independently.
+  Multi-inflight adapters use execution-reference seeds. Coalesced uploads may
+  never return, so the formal pipeline skips per-request state copies in this mode.
 - `runtime/planning.py:PlanningContext` initializes isolated planning state for
   both this pipeline and `PreviewPlanner`. Preview keeps its own strategy,
   timeline and executor; formal policy state is never borrowed for warmup.
@@ -1040,6 +1051,8 @@ there is no device reference or hardware command sink in the policy pipeline.
   presentation metadata. `runtime/reporting.py:RolloutReporter` formats recorder
   and RoboGUI output without deciding scheduling or hardware actions. Keep raw,
   transformed and committed plans, rejection evidence and event field precedence.
+  Raw action summaries must tolerate malformed groups so adapter validation
+  can record the rejection and its cause.
 - `runtime/diagnostics.py` renders command rejection and grouped/chained failure
   details. Diagnostics must not replace the original command failure.
 

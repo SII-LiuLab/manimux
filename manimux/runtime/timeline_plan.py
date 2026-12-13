@@ -288,8 +288,12 @@ def build_runtime_plan(
 
     runtime_hold_from_step = {}
     for name, step in chunk.hold_from_step.items():
+        # A failed first retained target invalidates its entire dense lead-in.
+        if step <= trimmed_steps:
+            runtime_hold_from_step[name] = 0
+            continue
         invalid_time_ns = (
-            start_time_ns + max(0, step - trimmed_steps) * chunk.dt_ns
+            start_time_ns + (step - trimmed_steps) * chunk.dt_ns
             if starts_at_commit
             else chunk.observation_time_ns
             + (chunk.source_offset_steps + step - row_skip_steps) * chunk.dt_ns

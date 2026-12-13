@@ -346,6 +346,11 @@ def prepare_strategy_chunk(
     now_ns: int,
 ) -> ActionChunk:
     """Run an optional chunk transform without breaking older strategy plugins."""
+    if chunk.request_seq != response.request_seq:
+        raise ValueError(
+            f"decoded chunk request_seq={chunk.request_seq} differs from "
+            f"response request_seq={response.request_seq}"
+        )
     method = getattr(strategy, "prepare_chunk", None)
     if not callable(method):
         return chunk

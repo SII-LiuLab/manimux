@@ -56,11 +56,16 @@ and complete, untrimmed absolute-joint rows. See the
   exact time grid. Missing required prefixes fall back to unconditioned sampling;
   replies based on replaced plans are rejected. Existing standalone paths remain intact.
   All PAINT schedules compare the conditioned prefix against Timeline's first-future
-  row (ceiling) at the same handoff time in rollout and preview. A reply beyond
+  row (ceiling) at the same handoff time in rollout and preview, including the
+  time for step-IK forward kinematics to convert the anchor. A reply beyond
   the prefix contributes one end-to-end delay sample to the forecast, even when
   the buffer holds only one sample.
 
 Pause, Home and rollout/reset transitions clear strategy and ensemble history.
+Standalone ACT, PAINT and serial AutoHorizon invalidate pre-pause requests and
+wait for fresh input on Resume. Warmup maps negative transport sequences back
+to preview IDs on both the response and any embedded canonical action chunk.
+The decoded sequence must match the response before ensemble preparation.
 Prepare alone does not run warmup: the current GUI requires Activate Warmup.
 Start drains warmup and waits for acknowledged backend reset before formal requests.
 Warmup previews never seed accepted-plan history.

@@ -194,6 +194,8 @@ class ACTTemporalEnsembler:
 class ACTTemporalEnsembleStrategy:
     """Run ACT aggregation without blocking ManiMux's control loop."""
 
+    discard_plans_while_paused = True
+
     def __init__(self, config: dict) -> None:
         self._config = config
         settings = config["inference"]["temporal_ensemble"]
@@ -234,7 +236,9 @@ class ACTTemporalEnsembleStrategy:
         request_state: RequestState,
         runtime_state: RuntimeState,
     ) -> InferenceSubmission | None:
-        del timeline, runtime_state
+        del timeline
+        if runtime_state != RuntimeState.RUNNING:
+            return None
         if self._next_query_ns is not None and now_ns < self._next_query_ns:
             return None
 

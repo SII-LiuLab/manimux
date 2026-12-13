@@ -12,7 +12,7 @@ from manimux.timing import stage
 logger = logging.getLogger(__name__)
 
 
-def _action_value(value):
+def _action_value(value: object) -> object:
     try:
         array = np.asarray(value)
     except Exception:  # noqa: BLE001 - diagnostics must never alter execution
@@ -22,15 +22,25 @@ def _action_value(value):
     return np.round(array.astype(float), 5).tolist()
 
 
-def _action_step(step):
+def _action_step(step: object) -> object:
     if not isinstance(step, Mapping):
         return _action_value(step)
     return {str(key): _action_value(value) for key, value in step.items()}
 
 
-def raw_action_summary(raw):
+def raw_action_summary(raw: object) -> dict[str, object]:
+    """Log untrusted output without preempting adapter validation and rejection."""
+    try:
+        return _summarize_action(raw)
+    except Exception:  # noqa: BLE001 - malformed diagnostics must not abort the control loop
+        return {"type": type(raw).__name__, "invalid_summary": True}
+
+
+def _summarize_action(raw: object) -> dict[str, object]:
     actions = raw.get("actions") if isinstance(raw, Mapping) and "actions" in raw else raw
     if isinstance(raw, Mapping) and raw.get("format") in {"joint", "pose"}:
+        if not isinstance(actions, Mapping):
+            return {"type": raw["format"], "invalid_groups": type(actions).__name__}
         return {"type": raw["format"], "groups": group_action_summary(actions)}
     if isinstance(actions, Sequence) and not isinstance(actions, str | bytes):
         if not actions:
@@ -42,15 +52,15 @@ def raw_action_summary(raw):
     return {"type": type(raw).__name__}
 
 
-def group_action_summary(groups):
-    return {
-        name: {
-            "shape": list(np.asarray(values).shape),
-            "first": np.round(np.asarray(values)[0], 5).tolist(),
-            "last": np.round(np.asarray(values)[-1], 5).tolist(),
-        }
-        for name, values in groups.items()
-    }
+def group_action_summary(groups: Mapping[str, object]) -> dict[str, object]:
+    summary: dict[str, object] = {}
+    for name, values in groups.items():
+        rows = np.asarray(values)
+        fields: dict[str, object] = {"shape": list(rows.shape)}
+        if rows.ndim == 2 and rows.size:
+            fields.update(first=_action_value(rows[0]), last=_action_value(rows[-1]))
+        summary[name] = fields
+    return summary
 
 
 class RolloutReporter:

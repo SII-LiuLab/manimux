@@ -42,6 +42,7 @@ class PaintInferenceStrategy:
     """Algorithm 1 scheduling around an XPolicy flow-sampler hook."""
 
     ensemble_scope: EnsembleScope = "execution_prefix"
+    discard_plans_while_paused = True
     # Check the conditioned prefix on the same clock that trims the action grid.
     prepare_at_commit = True
     # Make the terminal source row executable for its full policy interval.

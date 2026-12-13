@@ -7,7 +7,8 @@ import math
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -21,6 +22,7 @@ from manimux.runtime.dispatch_strategy import (
 )
 from manimux.runtime.inference import InferenceSubmission
 from manimux.runtime.motion import MotionTools, ToolMotion
+from manimux.runtime.timeline import CommitResult
 from manimux.types import (
     ActionChunk,
     InferenceResponse,
@@ -231,7 +233,8 @@ class PolicyDispatch:
             self._check_session(session_id)
             if not self.policy_enabled:
                 raise RuntimeError(
-                    "execute_policy is disabled for this runtime; only motion primitives are available"
+                    "execute_policy is disabled for this runtime; "
+                    "only motion primitives are available"
                 )
             if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128:
                 raise ValueError("request_id must contain 1..128 characters")
@@ -379,17 +382,58 @@ class PolicyDispatch:
                 metadata={"dispatch_request_id": call.request_id, "tool": call.kind},
             )
 
-    def plan_accepted(self, chunk: ActionChunk, now_ns: int) -> None:
+    def _running_call(self) -> DispatchCall | None:
+        """Recheck the call under the mailbox lock after work outside the lock."""
+        call = self._active
+        if (
+            call is None or call.state != "running" or call.finishing is not None
+            or self._closed or self.stop_requested or not self._enabled
+        ):
+            return None
+        if time.monotonic() >= call.deadline:
+            self._stop(call, "failed", "call_timeout")
+            return None
+        return call
+
+    def commit_plan(
+        self, chunk: ActionChunk, now_ns: int, commit: Callable[[], CommitResult],
+    ) -> CommitResult:
+        """Admit the timeline and associate its owner atomically with respect to cancel."""
         with self._lock:
-            call = self._active
-            if call is None or call.finishing is not None:
-                return
+            call = self._running_call()
+            if (
+                call is None or call.request_id != chunk.metadata.get("dispatch_request_id")
+                or call.plan_id is not None
+                or (call.kind == "policy" and call.request_seq != chunk.request_seq)
+                or (call.kind != "policy" and not call.motion_dispatched)
+            ):
+                return CommitResult(False, "dispatch_call_inactive")
+            result = commit()
+            if not result.accepted:
+                return result
             call.request_seq = None
             call.plan_id = chunk.plan_id
             call.plan_end_ns = now_ns + chunk.horizon_steps * chunk.dt_ns
             call.last_row_ns = now_ns + (chunk.horizon_steps - 1) * chunk.dt_ns
             call.final_reference_sent = False
             call.plans.append(chunk.plan_id)
+            return result
+
+    @contextmanager
+    def command_guard(self, reference_plan_id: str | None, *, holding: bool) -> Iterator[bool]:
+        """Serialize the final validated write and receipt with cancellation and Finish."""
+        with self._lock:
+            if holding:
+                yield not self._closed and not self.stop_requested
+                return
+            call = self._running_call()
+            if call is not None and reference_plan_id is not None:
+                # A completed motion keeps tracking its terminal target until arrival.
+                owner = call.plans[-1] if call.settle_deadline is not None else call.plan_id
+                if reference_plan_id != owner:
+                    self._stop(call, "failed", "dispatch_plan_mismatch")
+                    call = None
+            yield call is not None
 
     def motion_rejected(self, reason: str) -> None:
         with self._lock:
@@ -507,11 +551,13 @@ class PolicyDispatch:
                     return True
                 self._complete(call)
                 return True
+            if call.finishing is not None:
+                return True
             if paused or home:
                 self._stop(call, "cancelled", "operator_home" if home else "operator_paused")
-            elif time.monotonic() >= call.deadline:
+                return True
+            if time.monotonic() >= call.deadline:
                 self._stop(call, "failed", "call_timeout")
-            if call.finishing is not None:
                 return True
             if call.state == "planning":
                 return True
@@ -577,11 +623,10 @@ class PolicyDispatch:
     ) -> InferenceSubmission | None:
         """Build and associate one request while cancellation is excluded."""
         with self._lock:
-            call = self._active
+            call = self._running_call()
             if (
                 call is None
                 or call.kind != "policy"
-                or call.state != "running"
                 or call.request_seq is not None
                 or call.plan_id is not None
             ):

@@ -6,6 +6,8 @@ import logging
 import math
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from copy import deepcopy
 
 from .communication import ControlClient
@@ -108,18 +110,37 @@ class RuntimeControlClient:
             self._timeouts += status == "timeout"
             self._errors += status != "timeout"
 
+    def _control_reason(self) -> tuple[str, float | None]:
+        """Inspect the local mailbox under its lock without consuming any latch."""
+        age = None if self._updated_at is None else time.monotonic() - self._updated_at
+        reason = (
+            "finish" if self._finished else
+            "control_thread_stopped" if self._stop.is_set() else
+            "home" if self._home else
+            "not_ready" if age is None else
+            "stale_control" if age > self._max_age else
+            "robogui_pause" if self._paused or self._pause_pending else
+            "running"
+        )
+        return reason, age
+
+    @contextmanager
+    def command_guard(self, *, holding: bool) -> Iterator[bool]:
+        """Order one write against local control updates without a second poll."""
+        with self._lock:
+            if self._finish or self._home:
+                yield False
+                return
+            if not holding and self._control_reason()[0] != "running":
+                # A fresh heartbeat arriving before the next poll cannot erase a stop.
+                self._pause_pending = True
+                yield False
+                return
+            yield True
+
     def poll(self) -> dict:
         with self._lock:
-            age = None if self._updated_at is None else time.monotonic() - self._updated_at
-            reason = (
-                "finish" if self._finished else
-                "control_thread_stopped" if self._stop.is_set() else
-                "home" if self._home else
-                "not_ready" if age is None else
-                "stale_control" if age > self._max_age else
-                "robogui_pause" if self._paused or self._pause_pending else
-                "running"
-            )
+            reason, age = self._control_reason()
             state = {
                 "paused": reason != "running",
                 "home_requested": self._home and not self._finished,

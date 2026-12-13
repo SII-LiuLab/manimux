@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from manimux.runtime.inference import InferenceTimingError, decode_strategy_action
 from manimux.runtime.planning import condition_overlap_fields
 from manimux.runtime.preview import PreviewPlanner
-from manimux.types import copy_action_chunk
+from manimux.types import ActionChunk, copy_action_chunk
 
 
 @dataclass
@@ -262,7 +262,15 @@ class PolicyWarmup:
             seq = -wire.request_seq - 1
             if wire.request_seq >= 0 or seq not in self._pending:
                 raise ValueError("Unexpected warmup response identity")
-            response = replace(wire, request_seq=seq)
+            # A worker returning a canonical chunk carries the wire ID twice.
+            # Restore both copies for preview planning without mutating the reply.
+            raw, error = wire.raw_action, wire.error
+            if isinstance(raw, ActionChunk):
+                if raw.request_seq != wire.request_seq:
+                    error = error or "warmup_chunk_request_seq_mismatch"
+                else:
+                    raw = replace(raw, request_seq=seq)
+            response = replace(wire, request_seq=seq, raw_action=raw, error=error)
             if self._waiting_response is not None:
                 self._fail_response(self._waiting_response, "superseded_pending_response")
             self._waiting_response = response

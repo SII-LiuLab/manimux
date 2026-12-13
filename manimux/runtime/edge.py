@@ -4,6 +4,7 @@ import logging
 import re
 import time
 import uuid
+from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -172,7 +173,7 @@ class EdgeRuntime:
         self._pipeline = PolicyPipeline(
             config, worker=self._worker, strategy=self._strategy, adapter=self._adapter,
             execution=self._execution, decoder=self._decoder, scheduler=self._scheduler,
-            session_id=self._session_id, clock=self._clock,
+            session_id=self._session_id, clock=self._clock, dispatch=dispatch,
         )
         if (config["inference"].get("rtc") or {}).get("condition_source") == "executor":
             predictor = getattr(self._executor, "predict_commands", None)
@@ -272,15 +273,29 @@ class EdgeRuntime:
     def _send_command(
         self, command: RobotCommand, state: RobotState, recorder: EpisodeRecorder, *, step: int,
         reference_plan_id: str | None = None,
-    ) -> None:
-        """Validate and dispatch; retain a failed attempt outside successful tick data."""
+        holding: bool = False,
+    ) -> bool:
+        """Return False if a local control update preempted the validated write."""
         failure_stage = "safety_validation"
         try:
             with stage("safety_command"), failure_context("action", "command safety validation"):
                 self._safety.validate_command(command)
             failure_stage = "robot_dispatch"
-            with failure_context("robot", "command dispatch"):
-                self._robot.send_command(command)
+            dispatch = self._dispatch
+            guard = (
+                dispatch.command_guard(reference_plan_id, holding=holding) if dispatch is not None
+                else nullcontext(True)
+            )
+            with guard as allowed, self._robogui.command_guard(holding=holding) as gui_allowed:
+                if not allowed or not gui_allowed:
+                    return False
+                with failure_context("robot", "command dispatch"):
+                    self._robot.send_command(command)
+                if dispatch is not None:
+                    dispatch.command_sent(
+                        now_ns=command.monotonic_ns, plan_id=command.plan_id,
+                        reference_plan_id=reference_plan_id, holding=holding,
+                    )
         except Exception as exc:
             # A controller can fail after submitting only part of its batch.
             # Never label such a failure as a successfully sent command.
@@ -305,6 +320,7 @@ class EdgeRuntime:
                 else "validated_only"
             ),
         )
+        return True
 
     def run(self) -> RunResult:
         started_wall = time.perf_counter()
@@ -707,7 +723,9 @@ class EdgeRuntime:
                     self._executor.reset(hold_state)
                     command = self._hold_command(self._clock.now_ns(), hold_target)
                     self._safety.reset(hold_state)
-                    self._send_command(command, state, recorder, step=steps)
+                    if not self._send_command(command, state, recorder, step=steps, holding=True):
+                        timing.end(completed=False)
+                        continue
                     previous_command = copy_group_vector(last_command)
                     last_command = copy_group_vector(command.groups)
                     with stage("robogui_publish_state"):
@@ -763,7 +781,7 @@ class EdgeRuntime:
                 )
                 now_ns = self._clock.now_ns()
                 if self._dispatch is not None:
-                    policy.admit_motion(self._dispatch, now_ns=now_ns, last_command=last_command)
+                    policy.admit_motion(now_ns=now_ns, last_command=last_command)
                 with stage("timeline_reference"):
                     reference = self._timeline.reference_horizon(
                         now_ns=now_ns,
@@ -817,21 +835,20 @@ class EdgeRuntime:
                             for name, values in command.groups.items()
                         },
                     )
-                self._send_command(
+                sent = self._send_command(
                     command, state, recorder, step=steps,
                     reference_plan_id=(
                         reference.plan_id
                         if self._state == RuntimeState.RUNNING and reference is not None
                         else None
                     ),
+                    holding=self._state == RuntimeState.PAUSED,
                 )
-                if self._dispatch is not None:
-                    self._dispatch.command_sent(
-                        now_ns=command.monotonic_ns,
-                        plan_id=command.plan_id,
-                        reference_plan_id=None if reference is None else reference.plan_id,
-                        holding=self._state != RuntimeState.RUNNING,
-                    )
+                if not sent:
+                    # No command or feedback was issued. Reacquire measured state
+                    # immediately for the normal hold/reset or Finish path.
+                    timing.end(completed=False)
+                    continue
                 if log_dispatch:
                     logger.info(
                         "command_sent plan=%s physical_dispatch=%s",

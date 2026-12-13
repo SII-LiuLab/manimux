@@ -8,7 +8,6 @@ import numpy as np
 
 from manimux.runtime.inference import DefaultChunkStrategy, InferenceSubmission
 from manimux.runtime.motion import MotionTools
-from manimux.runtime.timeline import CommitResult
 from manimux.types import ActionChunk, InferenceResponse
 
 if TYPE_CHECKING:
@@ -91,15 +90,6 @@ class DispatchStrategy(DefaultChunkStrategy):
         self, *, chunk: ActionChunk, response: InferenceResponse, now_ns: int,
     ) -> ActionChunk:
         return self.dispatch.prepare_policy_chunk(chunk, response)
-
-    def on_plan_accepted(
-        self, *, chunk: ActionChunk, result: CommitResult, response: InferenceResponse, now_ns: int
-    ) -> dict[str, object]:
-        fields = super().on_plan_accepted(
-            chunk=chunk, result=result, response=response, now_ns=now_ns
-        )
-        self.dispatch.plan_accepted(chunk, now_ns)
-        return fields
 
     def on_response_rejected(self, response: InferenceResponse) -> None:
         self.dispatch.reject_policy_response(response)

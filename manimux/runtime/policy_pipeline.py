@@ -3,6 +3,7 @@
 import logging
 import time
 from dataclasses import replace
+from functools import partial
 
 from manimux.policies.response_log import response_log_path, response_log_root
 from manimux.runtime.inference import (
@@ -29,13 +30,14 @@ class PolicyPipeline(PlanningContext):
 
     def __init__(
         self, config, *, worker, strategy, adapter, execution, decoder, scheduler,
-        session_id, clock,
+        session_id, clock, dispatch=None,
     ):
         super().__init__(
             config, strategy=strategy, adapter=adapter, decoder=decoder,
             session_id=session_id, clock=clock,
         )
         self.worker = worker
+        self._dispatch = dispatch
         self.execution = execution
         self.scheduler = scheduler
 
@@ -76,6 +78,7 @@ class PolicyPipeline(PlanningContext):
     def fence(self):
         self.discard_through = max(self.discard_through, self.request_seq)
         self.pending_observations.clear()
+        self.pending_visuals.clear()
 
     def reset_timeline(self):
         self._timeline = self._build_timeline()
@@ -121,7 +124,7 @@ class PolicyPipeline(PlanningContext):
     def _poll(self, state, now_ns, step):
         with stage("worker_poll"):
             response = None if self.worker is None else self.worker.poll()
-        if response is not None:
+        if response is not None and logger.isEnabledFor(logging.INFO):
             logger.info(
                 "policy_response seq=%d inference_ms=%.1f error=%s raw=%s",
                 response.request_seq, response.inference_ms, response.error,
@@ -238,6 +241,13 @@ class PolicyPipeline(PlanningContext):
         commit = self._strategy.commit_settings(
             response=response, measured=state.groups, last_command=last_command,
         )
+        # Step IK computes the anchor by FK. Include that work in the handoff
+        # clock just as PreviewPlanner does. Candidate selectors keep their own
+        # selection timestamp and their separate admission-age check.
+        anchor = (
+            self.execution.reference_from_joints(commit.current_command)
+            if self._selector is None else None
+        )
         now_ns = admission_ns = self._clock.now_ns()
         source_end = chunk.observation_time_ns + (
             chunk.source_offset_steps + chunk.horizon_steps - 1
@@ -261,13 +271,19 @@ class PolicyPipeline(PlanningContext):
                         False, f"invalid_strategy_chunk:{type(exc).__name__}:{exc}",
                     )
                 else:
-                    anchor = self.execution.reference_from_joints(commit.current_command)
+                    if anchor is None:
+                        anchor = self.execution.reference_from_joints(commit.current_command)
                     admission_ns = self._clock.now_ns()
                     now_ns = self._plan_action_time(now_ns, admission_ns)
-                    result = self._commit_chunk(
+                    admit = partial(
+                        self._commit_chunk,
                         chunk, response, now_ns=now_ns, admission_ns=admission_ns,
                         commit=commit, anchor=anchor,
                         last_command=last_command, previous_command=previous_command,
+                    )
+                    result = (
+                        admit() if self._dispatch is None
+                        else self._dispatch.commit_plan(chunk, now_ns, admit)
                     )
         if not result.accepted:
             self._reject_commit(response, chunk, result, step)
@@ -333,10 +349,15 @@ class PolicyPipeline(PlanningContext):
         with stage("policy_prepare"):
             prepared = self._adapter.prepare_request(submission.request)
         self.request_seq = submission.request.request_seq
-        observation = prepared.observation.state
-        self.pending_observations[self.request_seq] = RobotState(
-            copy_group_vector(observation.groups), observation.monotonic_ns, observation.sequence,
-        )
+        # Streaming adapters use execution-reference seeds. Coalesced requests
+        # can disappear without a reply, so never retain their joint snapshots.
+        if not self._multi_inflight:
+            observation = prepared.observation.state
+            self.pending_observations[self.request_seq] = RobotState(
+                copy_group_vector(observation.groups),
+                observation.monotonic_ns,
+                observation.sequence,
+            )
         with stage("worker_submit"):
             self.worker.submit_latest(prepared)
         logger.info(
@@ -380,18 +401,22 @@ class PolicyPipeline(PlanningContext):
         self._submit(snapshot, now_ns, runtime_state, step)
         self.reporter.strategy_events(self._strategy, step)
 
-    def admit_motion(self, dispatch, *, now_ns, last_command):
+    def admit_motion(self, *, now_ns, last_command):
+        dispatch = self._dispatch
+        if dispatch is None:
+            return
         motion = dispatch.take_motion(self.request_seq + 1, now_ns)
         if motion is None:
             return
         self.request_seq += 1
-        result = self._timeline.commit(
+        admit = partial(
+            self._timeline.commit,
             motion, now_ns=now_ns, max_plan_age_ns=None,
             current_command=last_command, blend_steps=0, retain_terminal_target=True,
         )
+        result = dispatch.commit_plan(motion, now_ns, admit)
         if result.accepted:
             self.accepted_plans += 1
-            dispatch.plan_accepted(motion, now_ns)
         else:
             self.rejected_plans += 1
             dispatch.motion_rejected(f"motion_plan_rejected:{result.reason}")
