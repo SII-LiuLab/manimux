@@ -229,17 +229,14 @@ def serve(argv: list[str]) -> int:
     """Own one ordinary runtime; both motion and policy calls use its mailbox."""
     from urllib.parse import urlsplit
 
-    from manimux.cli import (
-        _create_run_dir,
-        _runtime_lock,
-        load_config,
-        read_yaml,
-        resolve_local_path,
-    )
+    from manimux.cli import _create_run_dir, _runtime_lock
+    from manimux.configuration import read_yaml
     from manimux.dispatch.server import DispatchServer
+    from manimux.experiment import load_config
     from manimux.runtime.dispatch import PolicyDispatch
     from manimux.runtime.edge import EdgeRuntime
     from manimux.runtime.motion import MotionTools
+    from manimux.station import resolve_local_path
 
     parser = argparse.ArgumentParser(
         description="Serve RPent motion and VLA tools in one ManiMux rollout"

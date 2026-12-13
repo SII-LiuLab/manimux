@@ -67,7 +67,8 @@ def _load_station_config(experiment: str, config_path: str, local_path: str) -> 
         )
         return json.loads(result.stdout)
 
-    from manimux.cli import bind_station, read_experiment, resolve_local_path
+    from manimux.experiment import read_experiment
+    from manimux.station import bind_station, resolve_local_path
 
     local = resolve_local_path(experiment or None, local_path or None)
     if experiment:

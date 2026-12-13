@@ -7,8 +7,8 @@ import copy
 import json
 import threading
 import time
-from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import yaml
 
@@ -16,6 +16,8 @@ from manimux.agents.rpent.cli import load_agent_config
 from manimux.cli import _create_run_dir, load_config
 from manimux.dispatch import DispatchClient
 from manimux.dispatch.server import DispatchServer
+from manimux.robogui import RoboGUIBridge
+from manimux.robogui.control import RuntimeControlClient
 from manimux.runtime.dispatch import PolicyDispatch
 from manimux.runtime.edge import EdgeRuntime
 from manimux.runtime.motion import MotionTools
@@ -31,15 +33,20 @@ def scenario(name, recipe, base, motion_options, output, call, finish_via):
     dispatch.motion_tools = MotionTools(
         runtime._robot.kinematics, motion_options, config["robot"]["control_hz"]
     )
-    # Count every command that reaches the robot; Finish is injected where RoboGUI
-    # control is polled, the same branch the dashboard button reaches.
-    sends, gui_finish = [], threading.Event()
+    # Exercise the real latch at both control poll and final write. The probe
+    # has no dashboard or network heartbeat, so supply one local running sample.
+    if finish_via == "robogui":
+        with (
+            patch("manimux.robogui.communication.RoboGUIPublisher"),
+            patch.object(RuntimeControlClient, "_run", return_value=None),
+        ):
+            runtime._robogui = RoboGUIBridge(
+                enabled=True, robot="synthetic", control={"max_age_s": 60.0},
+            )
+        runtime._robogui._controls._update({"paused": False})
+    sends = []
     send = runtime._robot.send_command
     runtime._robot.send_command = lambda command: (sends.append(time.monotonic()), send(command))
-    poll = runtime._robogui.poll_control
-    runtime._robogui.poll_control = lambda: (
-        replace(poll(), finish_requested=True) if gui_finish.is_set() else poll()
-    )
     results, errors, outcome = [], [], {}
 
     def run():
@@ -63,7 +70,7 @@ def scenario(name, recipe, base, motion_options, output, call, finish_via):
         sends_before = len(sends)
         finished_at = time.monotonic()
         if finish_via == "robogui":
-            gui_finish.set()
+            runtime._robogui._controls._update({"paused": True, "finish_requested": True})
         else:
             client.finish()
         thread.join(30)

@@ -30,6 +30,7 @@ from manimux.cli import load_config  # noqa: E402
 from manimux.policies.capabilities import PolicyCapabilities  # noqa: E402
 from manimux.policies.xpolicylab.codec import GroupLayout, decode_policy_actions  # noqa: E402
 from manimux.policy_adapter import build_policy_adapter  # noqa: E402
+from manimux.robogui import RoboGUIBridge  # noqa: E402
 from manimux.runtime.edge import EdgeRuntime  # noqa: E402
 from manimux.runtime.executors import DirectExecutor  # noqa: E402
 from manimux.runtime.inference import (  # noqa: E402
@@ -298,11 +299,15 @@ class LifecycleChecks(unittest.TestCase):
                 seen = []
                 runtime = EdgeRuntime.__new__(EdgeRuntime)
                 runtime._config = {"robot": {"options": {"execute": outcome != "validated_only"}}}
+                runtime._dispatch = None
+                runtime._robogui = RoboGUIBridge(enabled=False, robot="synthetic")
                 runtime._strategy = (
                     object() if outcome == "legacy"
                     else SimpleNamespace(on_command_feedback=seen.append)
                 )
-                runtime._timeline = SimpleNamespace(accepted_request_seq=0)
+                runtime._pipeline = SimpleNamespace(
+                    _timeline=SimpleNamespace(accepted_request_seq=0),
+                )
                 runtime._safety = SafetyGuard({name: 7 for name in groups}, 4.0)
                 runtime._robot = Mock(kinematics=SimpleNamespace(models={}))
                 runtime._robot.command_status.return_value = {"partially_submitted": True}

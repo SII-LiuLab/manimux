@@ -2,14 +2,18 @@ from __future__ import annotations
 
 import time
 from collections.abc import Mapping
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from manimux.types import ActionChunk, ActionHorizon, RobotState, SensorFrame
 
-from .communication import PolicyPlan, RobotSnapshot, RuntimeEvent, RoboGUIPublisher
+from .communication import PolicyPlan, RoboGUIPublisher, RobotSnapshot, RuntimeEvent
+
+if TYPE_CHECKING:
+    from .control import RuntimeControlClient
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +55,7 @@ class RoboGUIBridge:
         self._last_camera_publish = float("-inf")
         self._state_metadata: dict[str, object] = {}
         self._publisher: Any | None = None
-        self._controls: Any | None = None
+        self._controls: RuntimeControlClient | None = None
         self._policy_plan_type: Any | None = None
         self._snapshot_type: Any | None = None
         self._runtime_event_type: Any | None = None
@@ -59,9 +63,9 @@ class RoboGUIBridge:
             return
         from manimux.robogui.communication import (
             PolicyPlan,
+            RoboGUIPublisher,
             RobotSnapshot,
             RuntimeEvent,
-            RoboGUIPublisher,
         )
         from manimux.robogui.control import RuntimeControlClient
 
@@ -93,6 +97,12 @@ class RoboGUIBridge:
                 metadata=dict(metadata or {}),
             )
         )
+
+    def command_guard(self, *, holding: bool) -> AbstractContextManager[bool]:
+        if not self._enabled:
+            return nullcontext(True)
+        assert self._controls is not None
+        return self._controls.command_guard(holding=holding)
 
     def poll_control(self) -> RoboGUIControl:
         if not self._enabled:

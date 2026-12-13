@@ -155,7 +155,7 @@ def service_contract(config: dict) -> dict:
 def pose_configuration(base: dict, pose_id: str) -> dict:
     """Keep the default destination; isolate recordings of an operator-selected pose."""
     from manimux.configuration import select_initial_pose
-    from manimux.cli import prepare_experiment
+    from manimux.experiment import prepare_experiment
 
     if pose_id == initial_pose_metadata(base)["id"]:
         return deepcopy(base)
@@ -247,7 +247,7 @@ def compatible_history(saved: dict, current: dict) -> bool:
 
 def checked_history(config: dict, roots: list[Path]) -> tuple[list[str], list[dict]]:
     """Import individual sessions only when saved effective conditions match."""
-    from manimux.cli import prepare_experiment
+    from manimux.experiment import prepare_experiment
 
     accepted, rejected, seen = [], [], set()
     for root in roots:
@@ -273,7 +273,8 @@ def checked_history(config: dict, roots: list[Path]) -> tuple[list[str], list[di
 
 def _read_collection(path: str | Path, local: Path | None):
     """Read collection metadata without importing runtime/recording dependencies."""
-    from manimux.cli import load_local, read_yaml, resolve_local_path
+    from manimux.configuration import read_yaml
+    from manimux.station import load_local, resolve_local_path
 
     source = Path(path).expanduser().resolve()
     raw = read_yaml(source)
@@ -321,7 +322,7 @@ def _read_collection(path: str | Path, local: Path | None):
 def load_collection(
     path: str | Path, *, local: Path | None = None, experiment: str | None = None
 ) -> ExperimentList:
-    from manimux.cli import _load_config
+    from manimux.experiment import load_runtime_config as _load_config
 
     source, raw, root, station = _read_collection(path, local)
     collection_id, entries = raw["id"], raw["experiments"]
@@ -369,7 +370,7 @@ def load_collection(
             if saved.get("collection", {}).get("conditions_sha256") != condition_hash:
                 # Older manifests hashed count/binary shorthand. Compare the
                 # saved effective configuration, never relabel its recordings.
-                from manimux.cli import prepare_experiment
+                from manimux.experiment import prepare_experiment
                 prior = saved.get("config")
                 if not isinstance(prior, dict) or not compatible_history(prepare_experiment(**prior), config):
                     raise ValueError(
@@ -432,7 +433,7 @@ def select_service(
 ) -> dict:
     # Model environments deliberately do not install robot/recording dependencies.
     # Resolve recipes here; full runtime/identity/history validation belongs to inspect/serve.
-    from manimux.cli import read_experiment
+    from manimux.experiment import read_experiment
 
     source, raw, _, station = _read_collection(path, local)
     entries = raw["experiments"]
