@@ -231,7 +231,9 @@ The StarVLA peer implementation uses `policy.worker: starvla_ws` and
 loading, normalization and sampling; the client owns native MessagePack, reset and
 identity checks. See `skills/manimux-inference/references/deployment/starvla-offline.md` for explicit joint/EEF
 contracts and offline examples. AAC selection operates on grouped joint candidates
-in `manimux/policies/aac.py`; each backend converts its own wire format before selection.
+in `manimux/policies/aac.py`. Each backend converts its own wire format before selection.
+For serial AAC, return the complete selected prediction and its full-horizon
+`aac_features`. The runtime applies `aac.execution_steps` after adapter decoding.
 
 The grouped payload reader is `manimux/policies/actions.py`; the XPolicyLab codec
 in `manimux/policies/xpolicylab/codec.py` selects grouped or native output:

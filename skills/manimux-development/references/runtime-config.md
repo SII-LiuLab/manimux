@@ -294,14 +294,18 @@ for inline execution and warmup; other strategies retain the original single dec
 The optional `StrategyChunkSelector` protocol declares `select_chunk(chunk=..., now_ns=...)` and defers candidate selection
 until immediately before commit. For this path, selection and `prepare_chunk` use
 the same timestamp as timeline commit, and recording captures the selected full
-prediction before prefix preparation. Warmup selects only a preview and never
-accepts a plan. Strategies without this hook retain their existing preparation path.
+prediction before prefix preparation. Warmup commits only to its isolated preview
+timeline. Strategies that need the final alignment clock without candidate selection
+can declare `prepare_at_commit = True`. PAINT uses this to check its prefix after
+`commit_settings` in rollout and preview. Check plan age separately at admission.
 
 BID uses these hooks with adapters declaring `supports_candidate_decoding`; it retains
 its full reference and timing only after plan acceptance. Selected-prefix strategies
 (including AAC and AutoHorizon) declare `hold_last_step` so the terminal target receives
-a full policy interval. Dense runtime paths retain this source-policy end time rather
-than ending after one dense sample interval. Prefix preparation preserves the decoded
+a full policy interval. With commit-time playback, any dense samples leading into
+target zero start at commit. The first source target keeps its offset from the
+first dense sample. The source and runtime plans end together, K policy intervals
+after target zero. Prefix preparation preserves the decoded
 runtime trajectory and applied handoff; the timeline caps dense rows to the selected
 source prefix. The timeline's shared
 `first_future_step` defines latency rounding for both selection and commit.
@@ -764,10 +768,13 @@ strategy remain unchanged.
 AAC/AutoHorizon retain serial defaults but permit explicit single/multi-inflight
 schedules. Asynchronous adaptive preparation caps source rows before Timeline removes
 expired rows. AAC defers candidate selection/history until commit for asynchronous or
-ensemble paths. Plain serial AAC retains client-side selection and process decoding,
-but the runtime supplies only accepted history through `AacInferenceRequest.aac_previous`.
-Clients return normalized `aac_features` without advancing history; rejection preserves
-the preceding accepted history and reset clears it. This applies to XPolicyLab and StarVLA.
+ensemble paths. AAC requires inline decoding, including plain serial AAC with
+client-side selection. XPolicyLab and StarVLA receive accepted history through
+`AacInferenceRequest.aac_previous`. The runtime validates finite `aac_features`
+of shape `(num_samples, full_horizon, 2, 7)` before committing the selected prefix.
+Serial clients using `"0"` or `"mean"` may omit this field. Backward selection and
+deferred candidate selection require it. Rejection retains the last accepted
+history. Pause, Home and reset clear it and invalidate pending replies.
 PAINT streaming retains the accepted-plan identity with each condition and rejects
 replaced references.
 The streaming wrapper accepts existing PAINT/AutoHorizon sampler modes without changing

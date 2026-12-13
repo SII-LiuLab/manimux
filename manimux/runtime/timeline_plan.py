@@ -166,6 +166,11 @@ def build_source_plan(
     trimmed_steps, end = window.trimmed_steps, window.end
     start_time_ns = window.start_time_ns
     runtime = chunk.runtime_trajectory
+    if window.starts_at_commit and hold_last_step and runtime is not None:
+        # Dense IK can start with substeps leading to source target zero. Play them
+        # from commit and preserve the source grid's offset from the first sample.
+        first_target_ns = chunk.observation_time_ns + chunk.source_offset_steps * chunk.dt_ns
+        start_time_ns += max(0, first_target_ns - runtime.start_time_ns)
     groups = {name: values[trimmed_steps:end].copy() for name, values in chunk.groups.items()}
     unblended_groups = {name: values.copy() for name, values in groups.items()}
     hold_from_step = {
@@ -227,29 +232,22 @@ def build_runtime_plan(
     if runtime is None:
         return new_plan
     trimmed_steps, end = window.trimmed_steps, window.end
-    start_time_ns = window.start_time_ns
+    start_time_ns = new_plan.start_time_ns
     starts_at_commit = window.starts_at_commit
     earliest_ns = now_ns
     row_skip_steps = window.handoff_skipped_steps
     actual_blend_steps = min(blend_steps, new_plan.horizon_steps)
+    # Crop on the original grid, before retiming. Latency must not consume a
+    # commit-time prefix, and the terminal interval must not play the next target.
     source_end_time_ns = (
-        start_time_ns + (end - trimmed_steps - 1) * chunk.dt_ns
-        if starts_at_commit
-        else chunk.observation_time_ns
-        + (chunk.source_offset_steps + end - 1) * chunk.dt_ns
+        chunk.observation_time_ns + (chunk.source_offset_steps + end - 1) * chunk.dt_ns
+    )
+    runtime_end_index = min(
+        runtime.horizon_steps,
+        (source_end_time_ns - runtime.start_time_ns) // runtime.dt_ns + 1,
     )
     if starts_at_commit:
         runtime_time_index = 0
-        # Cap dense rows on their original clock before retiming to commit.
-        # Inference/decode latency must not consume a serial prefix.
-        source_prefix_end_ns = (
-            chunk.observation_time_ns
-            + (chunk.source_offset_steps + end - 1) * chunk.dt_ns
-        )
-        runtime_end_index = min(
-            runtime.horizon_steps,
-            (source_prefix_end_ns - runtime.start_time_ns) // runtime.dt_ns + 1,
-        )
         runtime_start_time_ns = earliest_ns
     else:
         runtime_age_ns = max(0, earliest_ns - runtime.start_time_ns)
@@ -257,10 +255,6 @@ def build_runtime_plan(
             (runtime_age_ns + runtime.dt_ns - 1) // runtime.dt_ns
             if runtime_age_ns
             else 0
-        )
-        runtime_end_index = min(
-            runtime.horizon_steps,
-            int((source_end_time_ns - runtime.start_time_ns) // runtime.dt_ns) + 1,
         )
         runtime_start_time_ns = (
             runtime.start_time_ns + runtime_time_index * runtime.dt_ns

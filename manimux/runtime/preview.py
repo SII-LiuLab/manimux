@@ -2,7 +2,7 @@
 
 from manimux.runtime.execution import ExecutionPipeline
 from manimux.runtime.feedback import notify_command_feedback
-from manimux.runtime.inference import RequestState, StrategyChunkSelector, prepare_strategy_chunk
+from manimux.runtime.inference import RequestState, prepare_strategy_chunk
 from manimux.runtime.planning import PlanningContext
 from manimux.runtime.safety import RuntimeState
 from manimux.runtime.scheduling import RequestScheduler
@@ -96,8 +96,7 @@ class PreviewPlanner(PlanningContext):
         if chunk.action_space != self._timeline.action_space:
             raise ValueError(f"Warmup requires canonical {self._timeline.action_space} output")
         now_ns = self._clock.now_ns()
-        selector = self._strategy if isinstance(self._strategy, StrategyChunkSelector) else None
-        if selector is None:
+        if not self._prepare_at_commit:
             chunk = prepare_strategy_chunk(
                 self._strategy, chunk=chunk, response=response, now_ns=now_ns
             )
@@ -108,8 +107,9 @@ class PreviewPlanner(PlanningContext):
         )
         anchor = self.execution.reference_from_joints(commit.current_command)
         now_ns = admission_ns = self._clock.now_ns()
-        if selector is not None:
-            chunk = selector.select_chunk(chunk=chunk, now_ns=now_ns)
+        if self._selector is not None:
+            chunk = self._selector.select_chunk(chunk=chunk, now_ns=now_ns)
+        if self._prepare_at_commit:
             chunk = prepare_strategy_chunk(
                 self._strategy, chunk=chunk, response=response, now_ns=now_ns
             )

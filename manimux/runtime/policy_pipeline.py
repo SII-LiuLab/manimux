@@ -7,7 +7,6 @@ from dataclasses import replace
 from manimux.policies.response_log import response_log_path, response_log_root
 from manimux.runtime.inference import (
     RequestState,
-    StrategyChunkSelector,
     decode_strategy_action,
     prepare_strategy_chunk,
 )
@@ -219,8 +218,7 @@ class PolicyPipeline(PlanningContext):
         evidence = response_log_path(self.evidence_root, response.session_id, response.request_seq)
         if evidence is not None:
             chunk.metadata["provider_response_dir"] = str(evidence)
-        selector = self._strategy if isinstance(self._strategy, StrategyChunkSelector) else None
-        if selector is None and not self._min_execute_steps:
+        if not self._prepare_at_commit:
             try:
                 with stage("strategy_prepare_chunk"):
                     chunk = prepare_strategy_chunk(
@@ -251,10 +249,10 @@ class PolicyPipeline(PlanningContext):
         else:
             with stage("timeline_commit"):
                 try:
-                    if selector is not None:
-                        chunk = selector.select_chunk(chunk=chunk, now_ns=now_ns)
+                    if self._selector is not None:
+                        chunk = self._selector.select_chunk(chunk=chunk, now_ns=now_ns)
                         canonical_raw = copy_action_chunk(chunk)
-                    if selector is not None or self._min_execute_steps:
+                    if self._prepare_at_commit:
                         chunk = prepare_strategy_chunk(
                             self._strategy, chunk=chunk, response=response, now_ns=now_ns,
                         )

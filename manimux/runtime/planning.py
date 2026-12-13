@@ -10,6 +10,7 @@ from manimux.policies.base import action_interval
 from manimux.policy_adapter.pose_output import POSE_SPACE
 from manimux.runtime.decode_forecast import DecodeForecast
 from manimux.runtime.ik import step_ik_enabled
+from manimux.runtime.inference import StrategyChunkSelector
 from manimux.runtime.timeline import ActionTimeline
 from manimux.types import ActionContext, RobotState
 
@@ -79,6 +80,13 @@ class PlanningContext:
         )
         self._multi_inflight = inference["inference_schedule"] == "multi_inflight"
         self._min_execute_steps = inference.get("min_plan_hold_policy_steps", 0)
+        self._selector = strategy if isinstance(strategy, StrategyChunkSelector) else None
+        # Time-dependent preparation must share the handoff clock with Timeline.
+        # Other strategies (e.g. dispatch previews) prepare before commit_settings.
+        self._prepare_at_commit = (
+            self._selector is not None or self._min_execute_steps > 0
+            or getattr(strategy, "prepare_at_commit", False)
+        )
         self._timeline = self._build_timeline()
 
     def _commit_chunk(

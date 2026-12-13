@@ -141,6 +141,11 @@ RoboGUI provides the operator workspace.
 Unmarked hardware entries are experimental. See the [support catalog](https://sii-liulab.github.io/manimux/guideline.html#support)
 and [supported combinations](https://sii-liulab.github.io/manimux/guideline.html#optional-algorithm-composition) for compatibility and validation scope.
 
+[AAC](https://sii-liulab.github.io/manimux/guideline.html#aac) requires inline decoding even
+with serial scheduling. Pause clears its prediction history. For dense IK playback,
+allow for [substeps before the first target](https://sii-liulab.github.io/manimux/guideline.html#meaning-of-chunk_policy_steps)
+when comparing execution times.
+
 Optional [Train-time RTC prefix repair](https://sii-liulab.github.io/manimux/guideline.html#train-time-rtc)
 requires a compatible model service. ManiMux checks support during the startup handshake.
 

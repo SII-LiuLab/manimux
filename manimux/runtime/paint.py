@@ -42,6 +42,8 @@ class PaintInferenceStrategy:
     """Algorithm 1 scheduling around an XPolicy flow-sampler hook."""
 
     ensemble_scope: EnsembleScope = "execution_prefix"
+    # Check the conditioned prefix on the same clock that trims the action grid.
+    prepare_at_commit = True
     # Make the terminal source row executable for its full policy interval.
     # EdgeRuntime then retains the last command while inference is pending.
     hold_last_step = True
@@ -254,6 +256,9 @@ class PaintInferenceStrategy:
             return chunk
         actual = first_future_step(chunk.observation_time_ns, chunk.dt_ns, now_ns)
         if actual > forecast:
+            # Consume this request here. Rejection feedback otherwise adds the shorter
+            # worker-only delay and can immediately evict this end-to-end sample.
+            self._forget_request(response.request_seq)
             self._delay_forecast.append(actual)
             raise ValueError(
                 "PAINT response advanced beyond its anchored prefix: "
@@ -309,17 +314,16 @@ class PaintInferenceStrategy:
         return fields
 
     def on_response_rejected(self, response: InferenceResponse) -> None:
-        self._request_reference_seq.pop(response.request_seq, None)
-        started_ns = self._request_started_ns.pop(response.request_seq, None)
-        forecast = self._request_forecast.pop(response.request_seq, 0)
-        self._request_execution.pop(response.request_seq, None)
-        self._conditioned_requests.discard(response.request_seq)
+        started_ns = self._request_started_ns.get(response.request_seq)
+        forecast = self._request_forecast.get(response.request_seq, 0)
+        self._forget_request(response.request_seq)
         if started_ns is not None and forecast > 0:
-            elapsed_ns = max(0, response.finished_time_ns - started_ns)
             dt_ns = int(action_interval(self._config["policy"]) * 1_000_000_000)
-            self._delay_forecast.append(int(np.ceil(elapsed_ns / dt_ns)))
+            self._delay_forecast.append(
+                first_future_step(started_ns, dt_ns, response.finished_time_ns)
+            )
 
-    def _forget_request(self, seq):
+    def _forget_request(self, seq: int) -> None:
         self._request_reference_seq.pop(seq, None)
         self._request_started_ns.pop(seq, None)
         self._request_forecast.pop(seq, None)

@@ -38,8 +38,9 @@ and complete, untrimmed absolute-joint rows. See the
   Serial scoring shifts it by the executed prefix, matching the supplied reference.
   Async scoring interpolates overlapping future timestamps without extrapolation or
   expired leading rows. K counts future rows; optional AAC length instead caps source rows.
-- ACT retains the original exponential weighting. Composed paths interpolate at exact
-  action times and discard rejected history. RTC/PAINT receive the accepted fused plan
+- ACT retains the original exponential weighting. Rejection restores the previous
+  time origin, interval, contribution counts and prediction history. Composed paths
+  interpolate at exact action times. RTC/PAINT receive the accepted fused plan
   for subsequent conditioning. BID's own reference remains unfused.
 - Serial ACT retains its explicit `act_temporal_ensemble` strategy identity. It fuses
   full predictions before cropping K rows and holds the last row for one interval.
@@ -47,15 +48,17 @@ and complete, untrimmed absolute-joint rows. See the
 - Async AAC/AutoHorizon and BID + AAC retain the selected source prefix; latency
   consumes that prefix instead of extending its end. An entirely expired prefix is
   rejected. AAC's async backward selector uses aligned accepted candidate history;
-  plain serial AAC retains its client selection path with accepted history supplied
-  by the runtime on each request. Failed decoding, stale plans and other rejections
+  plain serial AAC uses inline decoding and client selection with accepted history
+  supplied by the runtime. Failed decoding, stale plans and other rejections
   cannot advance that history. AAC and AutoHorizon hold their terminal selected row
   for a complete policy interval, including when an adapter supplies dense samples.
 - RTC + ACT and PAINT streaming/composition sample conditions on the observation's
   exact time grid. Missing required prefixes fall back to unconditioned sampling;
   replies based on replaced plans are rejected. Existing standalone paths remain intact.
   All PAINT schedules compare the conditioned prefix against Timeline's first-future
-  row (ceiling) so a fractional interval beyond that prefix is rejected.
+  row (ceiling) at the same handoff time in rollout and preview. A reply beyond
+  the prefix contributes one end-to-end delay sample to the forecast, even when
+  the buffer holds only one sample.
 
 Pause, Home and rollout/reset transitions clear strategy and ensemble history.
 Prepare alone does not run warmup: the current GUI requires Activate Warmup.

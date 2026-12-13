@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any, cast
 
 import numpy as np
 
@@ -11,6 +12,7 @@ from manimux.runtime.synchronous import SynchronousChunkStrategy
 from manimux.runtime.timeline import CommitResult, first_future_step
 from manimux.types import (
     ActionChunk,
+    FloatArray,
     InferenceRequest,
     InferenceResponse,
     copy_action_chunk,
@@ -30,6 +32,21 @@ class AacInferenceRequest(InferenceRequest):
     aac_previous: AacPreviousAction | None = None
 
 
+def _scoring_features(raw: Mapping[str, object], count: int, horizon: int) -> FloatArray:
+    """Validate and own the full prediction before any execution prefix is committed."""
+    expected = (count, horizon, 2, 7)
+    try:
+        features = np.array(raw.get("aac_features"), dtype=float, copy=True)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"aac_features must be a numeric array of shape {expected}") from exc
+    if features.shape != expected:
+        raise ValueError(f"aac_features must have shape {expected}, got {features.shape}")
+    invalid = features.size - np.count_nonzero(np.isfinite(features))
+    if invalid:
+        raise ValueError(f"aac_features contains {invalid} non-finite values")
+    return features
+
+
 class AacInferenceStrategy(SynchronousChunkStrategy):
     """Official AAC synchronous cadence around an XPolicy multi-sample hook."""
 
@@ -37,15 +54,17 @@ class AacInferenceStrategy(SynchronousChunkStrategy):
     request_type = AacInferenceRequest
     label = "AAC"
     horizon_metadata = "aac"
+    discard_plans_while_paused = True
 
-    def __init__(self, config):
+    def __init__(self, config: dict[str, Any]) -> None:
         super().__init__(config)
         self.reset()
 
-    def reset(self):
-        self._previous = None
+    def reset(self) -> None:
+        self._previous: AacPreviousAction | None = None
+        self._pending_history: tuple[int, AacPreviousAction | None] | None = None
 
-    def request_options(self) -> dict:
+    def request_options(self) -> dict[str, object]:
         aac = self._config["inference"]["aac"]
         return {
             "aac_robot_config": str(self._config["robot"]["config"]),
@@ -57,12 +76,36 @@ class AacInferenceStrategy(SynchronousChunkStrategy):
             "aac_previous": self._previous,
         }
 
-    def submission_fields(self) -> dict:
+    def submission_fields(self) -> dict[str, object]:
         aac = self._config["inference"]["aac"]
         return {
             key: aac[key]
             for key in ("num_samples", "motion_threshold", "ee_stats_path", "chunk_id_selector")
         }
+
+    def _history_features(self, raw: Mapping[str, object], chunk: ActionChunk) -> FloatArray | None:
+        settings = self._config["inference"]["aac"]
+        # Older serial clients can select a fixed or mean candidate without history.
+        if "aac_features" not in raw and settings["chunk_id_selector"] != "backward":
+            return None
+        return _scoring_features(raw, settings["num_samples"], chunk.horizon_steps)
+
+    def prepare_chunk(
+        self, *, chunk: ActionChunk, response: InferenceResponse, now_ns: int,
+    ) -> ActionChunk:
+        if not isinstance(response.raw_action, Mapping):
+            raise ValueError("AAC requires response metadata")
+        prefix = super().prepare_chunk(chunk=chunk, response=response, now_ns=now_ns)
+        features = self._history_features(response.raw_action, chunk)
+        self._pending_history = (
+            response.request_seq,
+            None if features is None else AacPreviousAction(features, prefix.horizon_steps),
+        )
+        return prefix
+
+    def on_response_rejected(self, response: InferenceResponse) -> None:
+        if self._pending_history is not None and self._pending_history[0] == response.request_seq:
+            self._pending_history = None
 
     def on_plan_accepted(
         self,
@@ -75,12 +118,12 @@ class AacInferenceStrategy(SynchronousChunkStrategy):
         fields = super().on_plan_accepted(
             chunk=chunk, result=result, response=response, now_ns=now_ns
         )
-        raw = response.raw_action
-        self._previous = AacPreviousAction(
-            ee_features=np.asarray(raw["aac_features"], dtype=float).copy(),
-            chunk_size=chunk.horizon_steps,
-        )
-        metadata = raw.get("aac") if isinstance(raw, Mapping) else None
+        if self._pending_history is not None and self._pending_history[0] == response.request_seq:
+            self._previous = self._pending_history[1]
+            self._pending_history = None
+        metadata = chunk.metadata.get("aac")
+        if metadata is None and isinstance(response.raw_action, Mapping):
+            metadata = response.raw_action.get("aac")
         if isinstance(metadata, Mapping):
             for key in ("chunk_id", "entropy_elbow", "motion_floor"):
                 value = metadata.get(key)
@@ -106,15 +149,13 @@ def aac_parameters(**options) -> dict:
 class CandidateAacStrategy(AacInferenceStrategy):
     """Select at commit so rejected asynchronous replies cannot advance history."""
 
-    discard_plans_while_paused = True
-
-    def reset(self):
+    def reset(self) -> None:
         super().reset()
         self._previous_time_ns = 0
         self._previous_first_step = 0
-        self._pending = None
+        self._pending: tuple[list[ActionChunk], FloatArray, dict[str, object]] | None = None
 
-    def request_options(self):
+    def request_options(self) -> dict[str, object]:
         return {**super().request_options(), "aac_defer_selection": True}
 
     def decode_action(self, raw, context, *, adapter):
@@ -125,18 +166,21 @@ class CandidateAacStrategy(AacInferenceStrategy):
             raw.get("aac_candidates"), context, adapter=adapter, config=self._config,
             count=settings["num_samples"],
         )
-        features = np.asarray(raw.get("aac_features"), dtype=float)
-        if (
-            features.shape != (len(chunks), chunks[0].horizon_steps, 2, 7)
-            or not np.isfinite(features).all()
-        ):
-            raise ValueError("AAC requires normalized N x H x 2 x 7 scoring features")
+        features = _scoring_features(raw, len(chunks), chunks[0].horizon_steps)
         metadata = raw.get("aac")
-        steps = metadata.get("execution_steps") if isinstance(metadata, Mapping) else None
+        if not isinstance(metadata, Mapping):
+            raise ValueError("AAC requires candidate selection metadata")
+        steps = metadata.get("execution_steps")
         if type(steps) is not int or not 1 <= steps <= chunks[0].horizon_steps:
             raise ValueError("AAC requires valid execution_steps")
-        self._pending = (chunks, features.copy(), dict(metadata))
+        self._pending = (chunks, features, dict(metadata))
         return chunks[0]
+
+    def _history_features(self, raw: Mapping[str, object], chunk: ActionChunk) -> FloatArray:
+        # Deferred selection already validated these features during candidate decoding.
+        if self._pending is None or self._pending[0][0].request_seq != chunk.request_seq:
+            raise ValueError("AAC preparation has no matching candidates")
+        return self._pending[1]
 
     def select_chunk(self, *, chunk, now_ns):
         if self._pending is None or self._pending[0][0].request_seq != chunk.request_seq:
@@ -145,7 +189,7 @@ class CandidateAacStrategy(AacInferenceStrategy):
         settings = self._config["inference"]["aac"]
         method = settings["chunk_id_selector"]
         beta = settings["backward_beta"]
-        steps = metadata["execution_steps"]
+        steps = cast(int, metadata["execution_steps"])  # Validated in decode_action.
         if method != "backward" or self._config["inference"]["inference_schedule"] == "serial":
             index = select_candidate(
                 features, method=method, chunk_size=steps, previous=self._previous, beta=beta,
@@ -173,7 +217,7 @@ class CandidateAacStrategy(AacInferenceStrategy):
         chosen.metadata["aac"] = {**metadata, "chunk_id": index}
         return chosen
 
-    def _origin(self, chunk, now_ns):
+    def _origin(self, chunk: ActionChunk, now_ns: int) -> int:
         return (
             now_ns if self._config["inference"]["action_start_mode"] == "first_step_when_ready"
             else chunk.observation_time_ns
@@ -185,16 +229,11 @@ class CandidateAacStrategy(AacInferenceStrategy):
         self._previous_time_ns = self._origin(chunk, now_ns)
         self._previous_first_step = result.time_trimmed_steps
         self._pending = None
-        return {
-            **super().on_plan_accepted(
-                chunk=chunk, result=result, response=response, now_ns=now_ns,
-            ),
-            **{
-                key: chunk.metadata["aac"][key]
-                for key in ("chunk_id", "entropy_elbow", "motion_floor")
-            },
-        }
+        return super().on_plan_accepted(
+            chunk=chunk, result=result, response=response, now_ns=now_ns,
+        )
 
-    def on_response_rejected(self, response):
+    def on_response_rejected(self, response: InferenceResponse) -> None:
+        super().on_response_rejected(response)
         if self._pending is not None and self._pending[0][0].request_seq == response.request_seq:
             self._pending = None

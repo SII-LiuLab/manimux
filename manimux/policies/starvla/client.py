@@ -190,7 +190,7 @@ class StarVlaPolicyModel:
             self._aac_robot_config = source
         candidates = [self.codec.decode(rows)["actions"] for rows in actions]
         stats = load_ee_action_stats(request.aac_ee_stats_path, layouts=self.codec.layouts)
-        groups, selection, previous = select_ee_chunk(
+        _, selection, previous = select_ee_chunk(
             candidates,
             layouts=self.codec.layouts,
             current_groups=request.observation.state.groups,
@@ -203,7 +203,8 @@ class StarVlaPolicyModel:
         )
         return {
             "format": "joint",
-            "actions": groups,
+            # Decode the full candidate before the runtime crops its execution prefix.
+            "actions": candidates[selection.chunk_id],
             "aac": {**selection.metadata(), "execution_steps": selection.chunk_size},
             "aac_features": previous.ee_features,
             "action_semantics": self.contract["action_semantics"],

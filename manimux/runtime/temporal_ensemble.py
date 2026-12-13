@@ -45,6 +45,16 @@ class _StoredChunk:
     request_seq: int
 
 
+@dataclass(frozen=True, slots=True)
+class _EnsembleSnapshot:
+    request_seq: int
+    origin_time_ns: int | None
+    dt_ns: int | None
+    chunks: list[_StoredChunk]
+    timed_chunks: list[tuple[int, int, ActionChunk]]
+    counts: tuple[int, ...]
+
+
 class ACTTemporalEnsembler:
     """Apply ACT's exponential weighting on absolute, overlapping timesteps."""
 
@@ -60,8 +70,31 @@ class ACTTemporalEnsembler:
         self._chunks: list[_StoredChunk] = []
         self._timed_chunks: list[tuple[int, int, ActionChunk]] = []
         self.last_contributor_counts: tuple[int, ...] = ()
+        self._before_prepare: _EnsembleSnapshot | None = None
+
+    def _checkpoint(self, request_seq: int) -> None:
+        # Admission is synchronous even for streaming responses. Both aggregation
+        # paths replace their lists before appending, so no action arrays are copied.
+        self._before_prepare = _EnsembleSnapshot(
+            request_seq, self._origin_time_ns, self._dt_ns, self._chunks,
+            self._timed_chunks, self.last_contributor_counts,
+        )
+
+    def accept(self, request_seq: int) -> None:
+        if self._before_prepare is not None and self._before_prepare.request_seq == request_seq:
+            self._before_prepare = None
+
+    def discard(self, request_seq: int) -> None:
+        prior = self._before_prepare
+        if prior is None or prior.request_seq != request_seq:
+            return
+        self._origin_time_ns, self._dt_ns = prior.origin_time_ns, prior.dt_ns
+        self._chunks, self._timed_chunks = prior.chunks, prior.timed_chunks
+        self.last_contributor_counts = prior.counts
+        self._before_prepare = None
 
     def aggregate(self, chunk: ActionChunk) -> ActionChunk:
+        self._checkpoint(chunk.request_seq)
         start_step = self._start_step(chunk)
         stored = _StoredChunk(
             start_step=start_step,
@@ -69,8 +102,8 @@ class ACTTemporalEnsembler:
             groups={name: values.copy() for name, values in chunk.groups.items()},
             request_seq=chunk.request_seq,
         )
-        self._chunks.append(stored)
         self._chunks = [item for item in self._chunks if item.end_step >= start_step]
+        self._chunks.append(stored)
 
         output: dict[str, list[FloatArray]] = {name: [] for name in chunk.groups}
         contributor_counts: list[int] = []
@@ -98,14 +131,9 @@ class ACTTemporalEnsembler:
             groups={name: np.stack(values) for name, values in output.items()},
         )
 
-    def discard(self, request_seq: int) -> None:
-        self._chunks = [item for item in self._chunks if item.request_seq != request_seq]
-        self._timed_chunks = [
-            item for item in self._timed_chunks if item[2].request_seq != request_seq
-        ]
-
     def aggregate_aligned(self, chunk, *, origin_ns, first_step):
         """Compose strategies on exact action times, retaining chunk metadata."""
+        self._checkpoint(chunk.request_seq)
         times = origin_ns + np.arange(chunk.horizon_steps) * chunk.dt_ns
         self._timed_chunks = [
             item for item in self._timed_chunks
@@ -177,7 +205,6 @@ class ACTTemporalEnsembleStrategy:
         )
         self._ensembler = ACTTemporalEnsembler(settings["coefficient"])
         self._next_query_ns: int | None = None
-        self._pending_ensemble_seq: int | None = None
 
     @property
     def name(self) -> str:
@@ -194,7 +221,6 @@ class ACTTemporalEnsembleStrategy:
     def reset(self) -> None:
         self._ensembler.reset()
         self._next_query_ns = None
-        self._pending_ensemble_seq = None
 
     def build_submission(
         self,
@@ -245,9 +271,7 @@ class ACTTemporalEnsembleStrategy:
             start = first_future_step(origin, chunk.dt_ns, now_ns)
             if start >= chunk.horizon_steps:
                 return chunk
-            self._pending_ensemble_seq = response.request_seq
             return self._ensembler.aggregate_aligned(chunk, origin_ns=origin, first_step=start)
-        self._pending_ensemble_seq = response.request_seq
         return self._ensembler.aggregate(chunk)
 
     def decode_handoff(self, *, response: InferenceResponse) -> bool:
@@ -277,8 +301,8 @@ class ACTTemporalEnsembleStrategy:
         response: InferenceResponse,
         now_ns: int,
     ) -> dict[str, object]:
-        del chunk, response, now_ns
-        self._pending_ensemble_seq = None
+        del chunk, now_ns
+        self._ensembler.accept(response.request_seq)
         counts = self._ensembler.last_contributor_counts
         return {
             "trimmed_steps": result.trimmed_steps,
@@ -287,9 +311,7 @@ class ACTTemporalEnsembleStrategy:
         }
 
     def on_response_rejected(self, response: InferenceResponse) -> None:
-        if response.request_seq == self._pending_ensemble_seq:
-            self._ensembler.discard(response.request_seq)
-            self._pending_ensemble_seq = None
+        self._ensembler.discard(response.request_seq)
 
     def take_runtime_events(self, *, step: int) -> list[tuple[str, dict[str, object]]]:
         del step
@@ -386,6 +408,7 @@ class EnsembleStrategy:
 
     def on_plan_accepted(self, **kwargs):
         fields = self._strategy.on_plan_accepted(**kwargs)
+        self._ensembler.accept(kwargs["response"].request_seq)
         counts = self._ensembler.last_contributor_counts
         return {
             **fields,
