@@ -231,7 +231,10 @@ class DefaultChunkStrategy:
         last_command: GroupVector,
     ) -> CommitSettings:
         del response
-        command_blend = self._config["inference"].get("blend_mode") == "command_cubic"
+        command_blend = self._config["inference"].get("blend_mode") in {
+            "command_cubic",
+            "command_cosine",
+        }
         return CommitSettings(
             current_command=copy_group_vector(last_command if command_blend else measured),
             blend_steps=self._config["inference"]["blend_policy_steps"],
