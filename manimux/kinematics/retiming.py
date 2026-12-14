@@ -1,11 +1,15 @@
 """Shared TCP and gripper timing for policy trajectories."""
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
+
+from manimux.types import FloatArray, GroupTrajectory
 
 
-def gripper_transition_weights(protected, steps):
+def gripper_transition_weights(protected: NDArray[np.bool_], steps: int) -> FloatArray:
     """Smoothstep from base timing (0) to ordinary retiming (1) outside protection."""
     protected = np.asarray(protected, dtype=bool)
     distance = np.full(len(protected), steps + 1, dtype=float)
@@ -22,7 +26,15 @@ def gripper_transition_weights(protected, steps):
     return u * u * (3 - 2 * u)
 
 
-def retime_knots(distance, protected, dt_s, options, *, transition_weights=None, prefix=0):
+def retime_knots(
+    distance: FloatArray,
+    protected: NDArray[np.bool_],
+    dt_s: float,
+    options: dict[str, Any],
+    *,
+    transition_weights: FloatArray | None = None,
+    prefix: int = 0,
+) -> FloatArray:
     """Share the moving-time budget and preserve holds and the hard RTC prefix."""
     distance = np.asarray(distance, dtype=float)
     protected = np.asarray(protected, dtype=bool)
@@ -45,25 +57,36 @@ def retime_knots(distance, protected, dt_s, options, *, transition_weights=None,
         # renormalize the horizon: transitions intentionally change its duration.
         durations = dt_s + transition_weights * (durations - dt_s)
     durations[:prefix] = dt_s
-    return np.r_[0.0, np.cumsum(durations)]
+    knots: FloatArray = np.r_[0.0, np.cumsum(durations)]
+    return knots
 
 
-def rotation_distance(a, b):
-    return np.arccos(np.clip((np.einsum("...ij,...ij->...", a, b) - 1) / 2, -1, 1))
+def rotation_distance(a: FloatArray, b: FloatArray) -> FloatArray | np.float64:
+    cosine = (np.einsum("...ij,...ij->...", a, b) - 1) / 2
+    angle: FloatArray | np.float64 = np.arccos(np.clip(cosine, -1, 1))
+    return angle
 
 
 @dataclass(frozen=True)
 class RetimedPath:
-    geometry: dict
-    arm_lengths: dict
-    gripper_events: np.ndarray
-    gripper_protected: np.ndarray
-    transition_weights: np.ndarray | None
-    knots: np.ndarray
+    geometry: GroupTrajectory
+    arm_lengths: GroupTrajectory
+    gripper_events: NDArray[np.bool_]
+    gripper_protected: NDArray[np.bool_]
+    transition_weights: FloatArray | None
+    knots: FloatArray
     prefix: int
 
 
-def plan_path_timing(geo, apertures, dt, opt, prefix, *, knots=None):
+def plan_path_timing(
+    geo: GroupTrajectory,
+    apertures: GroupTrajectory,
+    dt: float,
+    opt: dict[str, Any],
+    prefix: int,
+    *,
+    knots: FloatArray | None = None,
+) -> RetimedPath:
     """Allocate a common clock from both TCP paths and gripper event streams."""
     h = len(next(iter(apertures.values())))
     increments = []

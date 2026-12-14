@@ -3,6 +3,7 @@
 import time
 from collections.abc import Mapping
 from dataclasses import replace
+from typing import Any
 
 import numpy as np
 
@@ -53,8 +54,9 @@ def ik_parameters(**options):
     return values
 
 
-def step_ik_enabled(config):
-    return config.get("execution", {}).get("ik", {}).get("mode", "chunk") == "step"
+def step_ik_enabled(config: dict[str, Any]) -> bool:
+    mode: str = config.get("execution", {}).get("ik", {}).get("mode", "chunk")
+    return mode == "step"
 
 
 def validate_ik_config(config):

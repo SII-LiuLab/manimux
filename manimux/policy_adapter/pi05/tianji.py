@@ -7,6 +7,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -25,10 +26,16 @@ from manimux.runtime.rtc.request import RtcInferenceRequest
 from manimux.types import (
     ActionChunk,
     ActionContext,
+    FloatArray,
     InferenceRequest,
     ObservationSnapshot,
     RuntimeTrajectory,
 )
+
+if TYPE_CHECKING:
+    from manimux.kinematics.failure import IKSequence
+    from manimux.kinematics.retiming import RetimedPath
+    from manimux.kinematics.tianji_diff import TianjiDifferentialIK
 
 ACTION_SEMANTICS = "absolute_per_arm_base_xyz_wxyz"
 NATIVE_ACTION_SEMANTICS = "anchor_relative_ee_delta"
@@ -282,7 +289,11 @@ class _Pi05TianjiEEAdapter(PolicyAdapter):
         return current
 
     @staticmethod
-    def _solve_waypoint(model, current, waypoint, gripper, diff_solver, dt_s, lag):
+    def _solve_waypoint(
+        model: Any, current: FloatArray, waypoint: FloatArray, gripper: float,
+        diff_solver: TianjiDifferentialIK | None, dt_s: float,
+        lag: dict[str, float | int] | None,
+    ) -> FloatArray:
         if diff_solver is None:
             result = model.ik(
                 waypoint,
@@ -306,12 +317,16 @@ class _Pi05TianjiEEAdapter(PolicyAdapter):
                 )
             current = np.r_[result.joints, gripper]
             if lag is not None:
+                assert result.pos_err_mm is not None and result.rot_err_deg is not None
                 lag["worst_lag_mm"] = max(lag["worst_lag_mm"], float(result.pos_err_mm))
                 lag["worst_lag_deg"] = max(lag["worst_lag_deg"], float(result.rot_err_deg))
                 lag["lag_exceedances"] += int(result.lag_exceeded)
         return current
 
-    def _solve_timed_path(self, model, sequence, tcp_rows, timing, sample_dt_ns, solver, lag):
+    def _solve_timed_path(
+        self, model: Any, sequence: IKSequence, tcp_rows: FloatArray, timing: RetimedPath,
+        sample_dt_ns: int, solver: TianjiDifferentialIK, lag: dict[str, float | int],
+    ) -> tuple[FloatArray, FloatArray]:
         """Solve timed TCP samples once; retain source-knot joints for handoff matching."""
         dt_s = sample_dt_ns / 1e9
         knots = timing.knots
@@ -480,7 +495,7 @@ class _Pi05TianjiEEAdapter(PolicyAdapter):
             sequence = self.ik_sequence(name, current)
             previous_gripper = float(current[-1])
             solver = self.diff_solvers.get(name)
-            lag = None
+            lag: dict[str, float | int] | None = None
             if solver is not None:
                 solver.reset()
                 lag = {
@@ -489,6 +504,8 @@ class _Pi05TianjiEEAdapter(PolicyAdapter):
                     "lag_exceedances": 0,
                 }
             if timing is not None:
+                assert policy_targets is not None and timed_dt_ns is not None
+                assert solver is not None and lag is not None
                 groups[name], runtime_groups[name] = self._solve_timed_path(
                     model, sequence, policy_targets[name], timing, timed_dt_ns, solver, lag,
                 )
@@ -559,6 +576,7 @@ class _Pi05TianjiEEAdapter(PolicyAdapter):
         runtime_trajectory = None
         runtime_dt_ns = None
         if timing is not None:
+            assert timed_dt_ns is not None
             runtime_dt_ns = timed_dt_ns
             runtime_trajectory = RuntimeTrajectory(
                 context.observation_time_ns, timed_dt_ns, runtime_groups

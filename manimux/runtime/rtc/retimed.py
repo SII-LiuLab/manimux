@@ -6,9 +6,12 @@ nominal trajectory. Position lead belongs exclusively to the executor grid.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
+from numpy.typing import NDArray
 from scipy.spatial.transform import Rotation
 
 from manimux.kinematics.poses import interpolate_pose_rows, pose_matrix
@@ -19,7 +22,26 @@ from manimux.runtime.rtc.mask import soft_mask
 from manimux.runtime.rtc.request import RtcInferenceRequest
 from manimux.runtime.rtc.strategy import RtcInferenceStrategy
 from manimux.runtime.safety import RuntimeState
-from manimux.types import RuntimeTrajectory, copy_group_vector
+from manimux.types import (
+    ActionChunk,
+    ActionContext,
+    FloatArray,
+    GroupTrajectory,
+    GroupVector,
+    InferenceResponse,
+    ObservationSnapshot,
+    RuntimeTrajectory,
+    copy_group_vector,
+)
+
+if TYPE_CHECKING:
+    from manimux.kinematics.retiming import RetimedPath
+    from manimux.kinematics.robot import RobotKinematics
+    from manimux.policy_adapter.base import PolicyAdapter
+    from manimux.runtime.feedback import CommandFeedback
+    from manimux.runtime.inference import CommitSettings, RequestState
+    from manimux.runtime.position_lead import PositionLead
+    from manimux.runtime.timeline import ActionTimeline, CommitResult
 
 DEFAULTS = {
     "strength": 0.5,
@@ -46,7 +68,7 @@ DEFAULTS = {
 }
 
 
-def retimed_parameters(options):
+def retimed_parameters(options: Mapping[str, Any]) -> dict[str, Any]:
     unknown = set(options) - DEFAULTS.keys()
     if unknown:
         raise ValueError(f"unknown rtc_retime settings: {sorted(unknown)}")
@@ -77,24 +99,33 @@ def retimed_parameters(options):
     return values
 
 
-def interpolate_rows(rows, positions):
+def interpolate_rows(rows: FloatArray, positions: FloatArray | float) -> FloatArray:
     p = np.clip(np.asarray(positions), 0, len(rows) - 1)
     lo = np.floor(p).astype(int)
     hi = np.minimum(lo + 1, len(rows) - 1)
-    return rows[lo] * (1 - (p - lo))[..., None] + rows[hi] * (p - lo)[..., None]
+    fraction = (p - lo)[..., None]
+    interpolated: FloatArray = rows[lo] * (1 - fraction) + rows[hi] * fraction
+    return interpolated
 
 
-def recovery_phase_mask(poses, openings, cumulative_distance, candidates, anchor, options):
+def recovery_phase_mask(
+    poses: FloatArray,
+    openings: FloatArray,
+    cumulative_distance: FloatArray,
+    candidates: FloatArray,
+    anchor: float,
+    options: dict[str, Any],
+) -> NDArray[np.bool_]:
     """Permit rephasing only across quiet rows. A stale press/release is ambiguous."""
     rows = np.arange(len(poses))
     angular = np.r_[0.0, np.cumsum(rotation_distance(poses[:-1, :3, :3], poses[1:, :3, :3]))]
     aperture = np.r_[0.0, np.cumsum(np.abs(np.diff(openings)))]
 
-    def excursion(length):
+    def excursion(length: FloatArray) -> FloatArray:
         return np.abs(np.interp(candidates, rows, length) - np.interp(anchor, rows, length))
 
     quiet = options["stationary_distance_m"]
-    mask = (
+    mask: NDArray[np.bool_] = (
         (excursion(cumulative_distance) <= quiet)
         & (excursion(angular) * options["rotation_radius_m"] <= quiet)
         & (excursion(aperture) <= options["gripper_motion_delta"])
@@ -108,11 +139,12 @@ def recovery_phase_mask(poses, openings, cumulative_distance, candidates, anchor
         backtrack = np.minimum(np.interp(until, rows, rise), np.interp(until, rows, fall))
         mask &= backtrack < options["direction_min_displacement_m"]
     opening_span = np.maximum.accumulate(openings) - np.minimum.accumulate(openings)
-    return mask & (np.interp(until, rows, opening_span) < options["gripper_event_delta"])
+    mask &= np.interp(until, rows, opening_span) < options["gripper_event_delta"]
+    return mask
 
 
 class HandoffMismatch(ValueError):
-    def __init__(self, diagnostics):
+    def __init__(self, diagnostics: dict[str, Any]) -> None:
         super().__init__("retimed_handoff_no_compatible_progress")
         self.diagnostics = diagnostics
 
@@ -120,7 +152,9 @@ class HandoffMismatch(ValueError):
 class RetimedRtcStrategy(RtcInferenceStrategy):
     """Fixed model grid, variable source progress, executable-reference conditions."""
 
-    def __init__(self, config, *, kinematics=None):
+    def __init__(
+        self, config: dict[str, Any], *, kinematics: RobotKinematics | None = None
+    ) -> None:
         self.options = retimed_parameters(config["inference"].get("rtc_retime") or {})
         if kinematics is None:
             from manimux.embodiments.robot import RobotModel
@@ -139,19 +173,19 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
         super().__init__(config)
 
     @property
-    def name(self):
+    def name(self) -> str:
         return "rtc_retime"
 
-    def reset(self):
+    def reset(self) -> None:
         super().reset()
-        self._observed = {}
-        self._dispatch_ns = None
-        self._nominal_velocity = {}
-        self._issued = {}
-        self._gap_attempt_ns = None
-        self._serial_request_seq = None
+        self._observed: dict[int, GroupVector] = {}
+        self._dispatch_ns: int | None = None
+        self._nominal_velocity: GroupVector = {}
+        self._issued: GroupVector = {}
+        self._gap_attempt_ns: int | None = None
+        self._serial_request_seq: int | None = None
 
-    def on_command_feedback(self, feedback):
+    def on_command_feedback(self, feedback: CommandFeedback) -> None:
         """Use only completed submissions, including holds, on this planner's own clock."""
         command = feedback.command
         stamp = command.monotonic_ns
@@ -163,22 +197,22 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
         self._dispatch_ns = stamp
         self._issued = copy_group_vector(command.groups)
 
-    def _forget_request(self, request_seq):
+    def _forget_request(self, request_seq: int) -> None:
         super()._forget_request(request_seq)
         self._observed.pop(request_seq, None)
 
     def build_submission(
         self,
         *,
-        session_id,
-        request_seq,
-        now_ns,
-        snapshot,
-        adapter,
-        timeline,
-        request_state,
-        runtime_state,
-    ):
+        session_id: str,
+        request_seq: int,
+        now_ns: int,
+        snapshot: ObservationSnapshot,
+        adapter: PolicyAdapter,
+        timeline: ActionTimeline,
+        request_state: RequestState,
+        runtime_state: RuntimeState,
+    ) -> InferenceSubmission | None:
         if runtime_state != RuntimeState.RUNNING:
             return None
         dt = action_interval_ns(self._config["policy"])
@@ -188,7 +222,7 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
         condition = weights = None
         forecast = 0
         serial_restart = self._gap_attempt_ns is not None
-        if serial_restart:
+        if self._gap_attempt_ns is not None:
             # The rejection may occur after this tick sampled its state.
             if snapshot.state.monotonic_ns <= self._gap_attempt_ns:
                 return None
@@ -199,19 +233,19 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
             trigger = self.execution_horizon(len(self._active_rows), delay)
             if executed < trigger and timeline.remaining_ns(now_ns) > (delay + 1) * dt:
                 return None
-            samples = [
-                timeline.sample_runtime(snapshot.state.monotonic_ns + i * dt)
-                for i in range(horizon)
-            ]
-            valid = np.array([s is not None for s in samples])
-            # A valid prefix only; never condition on extrapolated or resurrected plans.
-            overlap = int(np.flatnonzero(~valid)[0]) if not valid.all() else horizon
-            overlap = min(overlap, horizon - delay)
+            # Stop at the first gap. Never condition on extrapolated or resurrected plans.
+            samples: list[GroupVector] = []
+            for i in range(max(0, horizon - delay)):
+                sample = timeline.sample_runtime(snapshot.state.monotonic_ns + i * dt)
+                if sample is None:
+                    break
+                samples.append(sample)
+            overlap = len(samples)
             if delay <= overlap and delay <= horizon - overlap and overlap > 0:
                 width = sum(len(samples[0][g]) for g in self._group_order)
                 condition = np.zeros((horizon, width))
-                for i in range(overlap):
-                    condition[i] = np.concatenate([samples[i][g] for g in self._group_order])
+                for i, sample in enumerate(samples):
+                    condition[i] = np.concatenate([sample[g] for g in self._group_order])
                 weights = soft_mask(horizon, horizon - overlap, delay)
                 forecast = delay
         request = RtcInferenceRequest(
@@ -244,7 +278,9 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
             },
         )
 
-    def prepare_chunk(self, *, chunk, response, now_ns):
+    def prepare_chunk(
+        self, *, chunk: ActionChunk, response: InferenceResponse, now_ns: int
+    ) -> ActionChunk:
         super().prepare_chunk(chunk=chunk, response=response, now_ns=now_ns)
         if chunk.action_space != "joint_position" or chunk.source_offset_steps or chunk.handoff:
             raise ValueError(
@@ -279,9 +315,9 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
                 raise ValueError("Incomplete dense IK grid")
         return chunk
 
-    def source_expired(self, chunk, now_ns, timeline):
+    def source_expired(self, chunk: ActionChunk, now_ns: int, timeline: ActionTimeline) -> bool:
         """Check the solved source clock before attempting to install a late reply."""
-        knots = chunk.metadata.get("pre_ik_knots_s")
+        knots = cast(Sequence[float] | None, chunk.metadata.get("pre_ik_knots_s"))
         duration = (
             round(float(knots[-1]) * 1e9)
             if knots is not None
@@ -295,12 +331,12 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
             self._gap_attempt_ns = now_ns
         return True
 
-    def _geometry(self, groups):
+    def _geometry(self, groups: GroupTrajectory) -> GroupTrajectory:
         return {
             name: np.stack([self.models[name].fk(q) for q in rows]) for name, rows in groups.items()
         }
 
-    def prepare_decode_context(self, context):
+    def prepare_decode_context(self, context: ActionContext) -> ActionContext:
         if context.request_seq == self._serial_request_seq:
             context = replace(context, execution_time_ns=None)
         return replace(
@@ -309,7 +345,9 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
             rtc_prefix_steps=self._request_forecast.get(context.request_seq, 0),
         )
 
-    def commit_settings(self, *, response, measured, last_command):
+    def commit_settings(
+        self, *, response: InferenceResponse, measured: GroupVector, last_command: GroupVector
+    ) -> CommitSettings:
         settings = super().commit_settings(
             response=response,
             measured=measured,
@@ -319,7 +357,7 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
             return replace(settings, source_starts_at_commit=True)
         return settings
 
-    def _retime_path(self, chunk):
+    def _retime_path(self, chunk: ActionChunk) -> RetimedPath:
         prefix = self._request_forecast.get(chunk.request_seq, 0)
         knots = chunk.metadata.get("pre_ik_knots_s")
         if knots is not None:
@@ -349,7 +387,15 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
             geometry, apertures, chunk.dt_ns / 1e9, self.options, prefix, knots=knots
         )
 
-    def _outgoing_progress(self, chunk, now_ns, timeline, measured, current_command, old):
+    def _outgoing_progress(
+        self,
+        chunk: ActionChunk,
+        now_ns: int,
+        timeline: ActionTimeline,
+        measured: GroupVector,
+        current_command: GroupVector,
+        old: GroupVector | None,
+    ) -> tuple[GroupTrajectory, GroupTrajectory, dict[str, float], GroupVector]:
         """Measure traveled distance and recent direction on the outgoing reference."""
         history_times = np.linspace(chunk.observation_time_ns, now_ns, 17).astype(np.int64)
         history = [timeline.sample_runtime(int(t)) for t in history_times]
@@ -378,7 +424,16 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
             )
         return current_geo, command_geo, old_distance, directions
 
-    def _match_progress(self, chunk, path, now_ns, elapsed, timeline, measured, current_command):
+    def _match_progress(
+        self,
+        chunk: ActionChunk,
+        path: RetimedPath,
+        now_ns: int,
+        elapsed: float,
+        timeline: ActionTimeline,
+        measured: GroupVector,
+        current_command: GroupVector,
+    ) -> tuple[float, bool, dict[str, Any]]:
         """Choose one compatible source phase; rejection never changes the timeline."""
         opt, h = self.options, chunk.horizon_steps
         geo, knots = path.geometry, path.knots
@@ -432,7 +487,7 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
             elif anchor_phase <= upper:
                 candidates = np.unique(np.r_[candidates, anchor_phase])
         scores = np.zeros(len(candidates))
-        diagnostics = {}
+        diagnostics: dict[str, dict[str, int | float]] = {}
         compatible = np.ones(len(candidates), dtype=bool)
         issued_xyz = {}
         for name in self._group_order:
@@ -506,6 +561,7 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
                 position = candidates[index]
                 if "pre_ik_knots_s" in chunk.metadata:
                     sampled = chunk.runtime_trajectory
+                    assert sampled is not None
                     elapsed_s = np.interp(position, np.arange(h), knots)
                     row = interpolate_rows(sampled.groups[name], elapsed_s * 1e9 / sampled.dt_ns)
                 else:
@@ -546,7 +602,7 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
         }
         return phase, True, match_info
 
-    def _validate_positions(self, dense):
+    def _validate_positions(self, dense: GroupTrajectory) -> None:
         safety = self._config["executor"]["command_safety"]
         for name, rows in dense.items():
             lower = (safety.get("position_lower") or {}).get(name)
@@ -558,7 +614,14 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
             ):
                 raise ValueError("retimed_path_outside_joint_bounds")
 
-    def _connect_hold(self, groups, join_rows, runtime_dt, current_command, command_velocity):
+    def _connect_hold(
+        self,
+        groups: GroupTrajectory,
+        join_rows: int,
+        runtime_dt: int,
+        current_command: GroupVector,
+        command_velocity: GroupVector,
+    ) -> GroupTrajectory:
         """Join the held command to the selected first row without consuming any source rows."""
         dt = runtime_dt * 1e-9
         duration = join_rows * dt
@@ -600,7 +663,14 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
             connected[name] = rows[:join_rows]
         return connected
 
-    def _gap_prefixes(self, dense, executor_groups, runtime_dt, current_command, command_velocity):
+    def _gap_prefixes(
+        self,
+        dense: GroupTrajectory,
+        executor_groups: GroupTrajectory | None,
+        runtime_dt: int,
+        current_command: GroupVector,
+        command_velocity: GroupVector,
+    ) -> tuple[int, GroupTrajectory, GroupTrajectory]:
         """Find a common bounded connector duration for nominal and executor grids."""
         ceiling = int(self.options["gap_transition_s"] * 1e9 / runtime_dt)
         if ceiling < 2:
@@ -629,7 +699,9 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
                     raise
                 steps = min(ceiling, steps * 2)
 
-    def _serial_prefix(self, groups, runtime_dt, current_command):
+    def _serial_prefix(
+        self, groups: GroupTrajectory, runtime_dt: int, current_command: GroupVector
+    ) -> GroupTrajectory:
         """Move from the held reference to row zero, with zero speed at both ends."""
         safety = self._config["executor"]["command_safety"]
         motion = self._config["executor"].get("motion_limits") or {}
@@ -673,7 +745,9 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
             for name, rows in groups.items()
         }
 
-    def _handoff_protection_time(self, path, phase_time, now_ns, ramp_s=0.0):
+    def _handoff_protection_time(
+        self, path: RetimedPath, phase_time: float, now_ns: int, ramp_s: float = 0.0
+    ) -> int | None:
         """Map the first remaining gripper protection/ramp to the execution clock."""
         protect_from_ns = None
         if self._config["inference"]["handoff"] == "sigmoid_smooth":
@@ -689,8 +763,16 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
         return protect_from_ns
 
     def prepare_timed_handoff(
-        self, *, chunk, now_ns, timeline, measured, current_command, command_velocity, lead=None
-    ):
+        self,
+        *,
+        chunk: ActionChunk,
+        now_ns: int,
+        timeline: ActionTimeline,
+        measured: GroupVector,
+        current_command: GroupVector,
+        command_velocity: GroupVector,
+        lead: PositionLead | None = None,
+    ) -> ActionChunk:
         path = self._retime_path(chunk)
         opt, h, dt = self.options, chunk.horizon_steps, chunk.dt_ns / 1e9
         knots = path.knots
@@ -719,7 +801,7 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
         runtime_dt = max(1, chunk.dt_ns // opt["runtime_substeps"])
         ramp_s = opt["gap_transition_s"] if serial_restart else 0.0
 
-        def playback_time(seconds):
+        def playback_time(seconds: FloatArray) -> FloatArray:
             if not ramp_s:
                 return seconds
             # Integrate a linear speed ramp from rest to the normal retimed speed.
@@ -763,7 +845,10 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
                 positions = (phase_time + path_times) * 1e9 / runtime_dt
         self._validate_positions(dense)
         executor_groups = None
+        lead_metadata = {}
         if lead is not None:
+            assert solved is not None
+            lead_metadata["position_lead_dt_ns"] = solved.dt_ns
             executor_groups = lead.shape(
                 solved.groups,
                 solved.dt_ns,
@@ -796,6 +881,7 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
                 name: np.vstack((prefix[name], rows[: n - steps])) for name, rows in dense.items()
             }
             if executor_groups:
+                assert lead is not None
                 executor_groups = {
                     name: np.vstack((executor_prefix[name], rows[: n - steps]))
                     for name, rows in executor_groups.items()
@@ -830,7 +916,7 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
         )
         metadata = {
             **chunk.metadata,
-            **({"position_lead_dt_ns": solved.dt_ns} if lead is not None else {}),
+            **lead_metadata,
             "rtc_retime": {
                 "schema": "rtc-retime-v2",
                 "strength": opt["strength"],
@@ -870,7 +956,9 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
             metadata=metadata,
         )
 
-    def on_plan_accepted(self, *, chunk, result, response, now_ns):
+    def on_plan_accepted(
+        self, *, chunk: ActionChunk, result: CommitResult, response: InferenceResponse, now_ns: int
+    ) -> dict[str, object]:
         events = super().on_plan_accepted(
             chunk=chunk, result=result, response=response, now_ns=now_ns
         )
@@ -879,6 +967,7 @@ class RetimedRtcStrategy(RtcInferenceStrategy):
         if serial_restart:
             # Rows padding observation-to-commit time never executed in this restart.
             trim = result.time_trimmed_steps
+            assert self._active_rows is not None
             self._active_rows = self._active_rows[trim:]
             self._active_offset = 0
             events.update(

@@ -128,7 +128,7 @@ class ActionContext:
     handoff_reference: ActionHorizon | None = None
     # Timestamped accepted joint trajectory; independent of measured model input.
     decode_reference: ActionHorizon | None = None
-    tcp_retime_options: dict | None = None
+    tcp_retime_options: dict[str, Any] | None = None
     rtc_prefix_steps: int = 0
 
 
@@ -279,15 +279,20 @@ def copy_action_chunk(chunk: ActionChunk) -> ActionChunk:
                 start_time_ns=chunk.runtime_trajectory.start_time_ns,
                 dt_ns=chunk.runtime_trajectory.dt_ns,
                 groups={
-                    name: values.copy()
-                    for name, values in chunk.runtime_trajectory.groups.items()
+                    name: values.copy() for name, values in chunk.runtime_trajectory.groups.items()
                 },
-                executor_groups=(None if chunk.runtime_trajectory.executor_groups is None
-                                 else copy_group_vector(chunk.runtime_trajectory.executor_groups)),
+                executor_groups=(
+                    None
+                    if chunk.runtime_trajectory.executor_groups is None
+                    else copy_group_vector(chunk.runtime_trajectory.executor_groups)
+                ),
             )
         ),
         handoff=chunk.handoff,
         handoff_protect_from_ns=chunk.handoff_protect_from_ns,
-        policy_targets=(None if chunk.policy_targets is None else
-                        {name: rows.copy() for name, rows in chunk.policy_targets.items()}),
+        policy_targets=(
+            None
+            if chunk.policy_targets is None
+            else {name: rows.copy() for name, rows in chunk.policy_targets.items()}
+        ),
     )

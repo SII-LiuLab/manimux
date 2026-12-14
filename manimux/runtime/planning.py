@@ -4,12 +4,20 @@ Both callers supply the same resolved configuration and isolated planning state.
 No device, recorder or dispatch operation belongs in this layer.
 """
 
+from __future__ import annotations
+
 from dataclasses import replace
+from typing import TYPE_CHECKING, Any
 
 from manimux.policies.base import action_interval
 from manimux.policy_adapter.pose_output import POSE_SPACE
 from manimux.runtime.timeline import ActionTimeline
-from manimux.types import ActionContext, RobotState
+from manimux.types import ActionChunk, ActionContext, GroupVector, RobotState
+
+if TYPE_CHECKING:
+    from manimux.policies.decoder import ActionDecoderClient
+    from manimux.runtime.inference import CommitSettings, InferenceStrategy
+    from manimux.runtime.position_lead import PositionLead
 
 
 def condition_overlap_fields(fields: dict, horizon_steps: int) -> dict[str, int]:
@@ -34,6 +42,13 @@ def condition_overlap_fields(fields: dict, horizon_steps: int) -> dict[str, int]
 
 
 class PlanningContext:
+    _config: dict[str, Any]
+    _strategy: InferenceStrategy
+    _decoder: ActionDecoderClient | None
+    _timeline: ActionTimeline
+    _position_lead: PositionLead | None
+    _control_dt_ns: int
+
     def _plan_action_time(self, aligned_time_ns: int, admission_time_ns: int) -> int:
         """Return the action-grid time for the selected chunk."""
         settings = self._config["inference"]
@@ -45,7 +60,9 @@ class PlanningContext:
             return admission_time_ns
         return aligned_time_ns
 
-    def _source_expired(self, chunk, now_ns, commit):
+    def _source_expired(
+        self, chunk: ActionChunk, now_ns: int, commit: CommitSettings,
+    ) -> bool:
         if (
             getattr(commit, "source_starts_at_commit", False)
             or self._config["inference"]["action_start_mode"] != "drop_infer_latency"
@@ -53,15 +70,19 @@ class PlanningContext:
             return False
         check = getattr(self._strategy, "source_expired", None)
         if check is not None:
-            return check(chunk, now_ns, self._timeline)
+            expired: bool = check(chunk, now_ns, self._timeline)
+            return expired
         duration = (chunk.source_offset_steps + chunk.horizon_steps - 1) * chunk.dt_ns
         return self._decoder is not None and now_ns > chunk.observation_time_ns + duration
 
-    def _prepare_handoff(self, chunk, now_ns, state, commit, last_command, previous_command):
+    def _prepare_handoff(
+        self, chunk: ActionChunk, now_ns: int, state: RobotState, commit: CommitSettings,
+        last_command: GroupVector, previous_command: GroupVector,
+    ) -> ActionChunk:
         """Prepare a candidate without changing the active reference on rejection."""
         prepare = getattr(self._strategy, "prepare_timed_handoff", None)
         if prepare is not None:
-            return prepare(
+            prepared: ActionChunk = prepare(
                 chunk=chunk, now_ns=now_ns, timeline=self._timeline, measured=state.groups,
                 current_command=commit.current_command, lead=self._position_lead,
                 command_velocity={
@@ -69,6 +90,7 @@ class PlanningContext:
                     for name, row in last_command.items()
                 },
             )
+            return prepared
         if self._position_lead is not None:
             return self._position_lead.prepare(chunk)
         return chunk

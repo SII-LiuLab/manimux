@@ -1,10 +1,13 @@
 """Pose representation conversion; xyz metres and quaternion wxyz."""
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy.spatial.transform import Rotation
 
+from manimux.types import FloatArray
 
-def pose_matrix(value):
+
+def pose_matrix(value: ArrayLike) -> FloatArray:
     pose = np.asarray(value, dtype=np.float64)
     if pose.shape != (7,) or not np.isfinite(pose).all():
         raise ValueError("EE pose must be finite [xyz, quaternion wxyz]")
@@ -16,12 +19,13 @@ def pose_matrix(value):
     return result
 
 
-def matrix_pose(matrix):
+def matrix_pose(matrix: FloatArray) -> FloatArray:
     quat = Rotation.from_matrix(matrix[:3, :3]).as_quat()
-    return np.r_[matrix[:3, 3], quat[[3, 0, 1, 2]]]
+    result: FloatArray = np.r_[matrix[:3, 3], quat[[3, 0, 1, 2]]]
+    return result
 
 
-def interpolate_pose(a, b, weight):
+def interpolate_pose(a: FloatArray, b: FloatArray, weight: ArrayLike) -> FloatArray:
     """Interpolate unit wxyz poses, optionally with trailing tool coordinates.
 
     Accept single rows or batches (..., D); weight broadcasts over the batch.
@@ -35,13 +39,14 @@ def interpolate_pose(a, b, weight):
     qb = np.where(dot < 0, -qb, qb)
     angle = np.arccos(np.clip(np.abs(dot), 0, 1)) / np.pi
     # sinc handles coincident/antipodal orientations without a zero denominator.
-    q = ((1 - weight) * np.sinc((1 - weight) * angle) * qa
-         + weight * np.sinc(weight * angle) * qb) / np.sinc(angle)
+    q = (
+        (1 - weight) * np.sinc((1 - weight) * angle) * qa + weight * np.sinc(weight * angle) * qb
+    ) / np.sinc(angle)
     result[..., 3:7] = q / np.linalg.norm(q, axis=-1, keepdims=True)
     return result
 
 
-def interpolate_pose_rows(rows, positions):
+def interpolate_pose_rows(rows: FloatArray, positions: FloatArray) -> FloatArray:
     """Sample a unit-quaternion pose trajectory at fractional row positions."""
     positions = np.clip(np.asarray(positions), 0, len(rows) - 1)
     lower = np.floor(positions).astype(int)

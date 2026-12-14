@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -35,7 +36,7 @@ class CommitResult:
     previous_chunk_id: int | None = None
     previous_chunk_index: int = 0
     previous_chunk_horizon_steps: int = 0
-    sigmoid_smooth: dict | None = None
+    sigmoid_smooth: dict[str, object] | None = None
 
 
 @dataclass(slots=True)
@@ -83,7 +84,9 @@ class _ActivePlan:
         return self.start_time_ns + intervals * self.dt_ns
 
 
-def _sample_plan(plan: _ActivePlan, time_ns: int, *, for_executor=False) -> GroupVector | None:
+def _sample_plan(
+    plan: _ActivePlan, time_ns: int, *, for_executor: bool = False,
+) -> GroupVector | None:
     if plan.retain_terminal_target and time_ns >= plan.end_time_ns:
         return {name: values[-1].copy() for name, values in plan.groups.items()}
     blend = plan.command_blend
@@ -113,7 +116,7 @@ def _sample_plan(plan: _ActivePlan, time_ns: int, *, for_executor=False) -> Grou
         return None
     if plan.hold_last_step and time_ns >= plan.end_time_ns:
         return None
-    rows = (
+    groups = (
         plan.executor_groups if for_executor and plan.executor_groups is not None else plan.groups
     )
     position = (time_ns - plan.start_time_ns) / plan.dt_ns
@@ -124,7 +127,7 @@ def _sample_plan(plan: _ActivePlan, time_ns: int, *, for_executor=False) -> Grou
         name: (interpolate_pose(values[lower], values[upper], alpha)
                if plan.action_space == POSE_SPACE else
                (1.0 - alpha) * values[lower] + alpha * values[upper])
-        for name, values in rows.items()
+        for name, values in groups.items()
     }
 
 
@@ -143,7 +146,7 @@ class ActionTimeline:
         start_first_plan_at_commit: bool = False,
         blend_mode: str = "linear",
         gripper_indices: dict[str, int] | None = None,
-        sigmoid_smooth: dict | None = None,
+        sigmoid_smooth: dict[str, Any] | None = None,
     ) -> None:
         if max_source_steps is not None and max_source_steps < 2:
             raise ValueError("max_source_steps must be at least two")
@@ -597,7 +600,9 @@ class ActionTimeline:
         )
         return info
 
-    def _sample_handoff_overlap(self, plans, start, end, current_command):
+    def _sample_handoff_overlap(
+        self, plans: list[_ActivePlan], start: int, end: int, current_command: GroupVector,
+    ) -> tuple[int, dict[int, GroupVector]]:
         """Snapshot old references on both incoming grids; stop at the first gap."""
         times = {start, end}
         for plan in plans:
@@ -609,6 +614,7 @@ class ActionTimeline:
             )
         # Check ownership boundaries too: never interpolate across a gap or
         # resurrect an older, longer plan after a newer plan has expired.
+        assert self._runtime_active is not None
         for plan in [*self._runtime_outgoing, self._runtime_active]:
             times.update(
                 t for t in (plan.activation_time_ns, plan.end_time_ns, plan.end_time_ns + 1)
@@ -625,7 +631,10 @@ class ActionTimeline:
             last_time = time_ns
         return end, old_samples
 
-    def _blend_sigmoid_rows(self, plans, start, end, sigma_ns, old_samples, current_command):
+    def _blend_sigmoid_rows(
+        self, plans: list[_ActivePlan], start: int, end: int, sigma_ns: float,
+        old_samples: dict[int, GroupVector], current_command: GroupVector,
+    ) -> None:
         """Modify only candidate copies, after the usable overlap is known."""
         for plan in plans:
             for i in range(min(plan.horizon_steps, (end - plan.start_time_ns) // plan.dt_ns + 1)):
@@ -751,7 +760,7 @@ class ActionTimeline:
             return {name: values[-1].copy() for name, values in plan.groups.items()}
         return None if plan is None else _sample_plan(plan, time_ns)
 
-    def _sample_runtime(self, time_ns: int, *, for_executor=False) -> GroupVector | None:
+    def _sample_runtime(self, time_ns: int, *, for_executor: bool = False) -> GroupVector | None:
         plan = self._runtime_plan_at(time_ns)
         return None if plan is None else _sample_plan(plan, time_ns, for_executor=for_executor)
 

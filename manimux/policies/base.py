@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from copy import deepcopy
-from typing import Protocol
+from typing import Any, Protocol
 
 from manimux.policies.capabilities import PolicyCapabilities
 from manimux.types import ActionChunk, InferenceRequest
@@ -93,11 +93,11 @@ def action_interval(policy: dict) -> float:
     return native_action_interval(policy) if hz is None else 1.0 / hz
 
 
-def action_interval_ns(policy: dict) -> int:
+def action_interval_ns(policy: dict[str, Any]) -> int:
     return round(action_interval(policy) * 1e9)
 
 
-def native_action_interval(policy: dict) -> float:
+def native_action_interval(policy: dict[str, Any]) -> float:
     """Preserve action timing: when total duration is specified, divide it by the number of intervals between points."""
     duration = policy.get("trajectory_duration_s")
     return (

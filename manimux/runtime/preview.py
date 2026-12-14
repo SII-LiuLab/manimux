@@ -119,6 +119,7 @@ class PreviewPlanner(PlanningContext):
             chunk = prepare_strategy_chunk(
                 self._strategy, chunk=chunk, response=response, now_ns=now_ns
             )
+        assert self.last_command is not None and self.previous_command is not None
         commit = self._strategy.commit_settings(
             response=response,
             measured=state.groups,
@@ -138,7 +139,12 @@ class PreviewPlanner(PlanningContext):
             return chunk, CommitResult(False, "no_future_horizon"), {}
         try:
             chunk = self._prepare_handoff(
-                chunk, now_ns, state, commit, self.last_command, self.previous_command,
+                chunk,
+                now_ns,
+                state,
+                commit,
+                self.last_command,
+                self.previous_command,
             )
         except (TypeError, ValueError) as exc:
             reason = f"invalid_strategy_chunk:{type(exc).__name__}:{exc}"

@@ -253,7 +253,7 @@ def inference_parameters(*, executor: dict, **options) -> dict:
     return values
 
 
-def _validate_trajectory_options(config):
+def _validate_trajectory_options(config: dict[str, Any]) -> None:
     from manimux.policies.base import action_interval_ns
     from manimux.runtime.ik import step_ik_enabled
 

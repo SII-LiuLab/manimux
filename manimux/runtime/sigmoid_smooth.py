@@ -1,9 +1,10 @@
 """Flash ALOHA-style overlap weights, independent of the command executor."""
 
 import math
+from typing import Any
 
 
-def sigmoid_smooth_parameters(**options) -> dict:
+def sigmoid_smooth_parameters(**options: Any) -> dict[str, Any]:
     unknown = set(options) - {"window_policy_steps", "sigma_policy_steps"}
     if unknown:
         raise ValueError(f"unknown sigmoid_smooth fields: {sorted(unknown)}")

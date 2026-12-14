@@ -1690,7 +1690,9 @@ class EdgeRuntime(PlanningContext):
                     }
                     if self._position_lead is not None:
                         pre_executor_target = scheduled
-                        scheduled = self._timeline.sample_runtime(now_ns)
+                        nominal = self._timeline.sample_runtime(now_ns)
+                        assert nominal is not None  # Same coverage as the executor reference.
+                        scheduled = nominal
                     if execution.ik_status is not None and not execution.ik_status["success"]:
                         recorder.event("step_ik_hold", step=steps, **execution.ik_status)
                     elif execution.ik_status is not None and any(
