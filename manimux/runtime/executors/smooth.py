@@ -71,6 +71,7 @@ class SmoothExecutor:
         self._gripper_closed: dict[str, bool] = {}
         self._gripper_closed_since_ns: dict[str, int | None] = {}
         self._gripper_open_candidate_ns: dict[str, int | None] = {}
+        self._plunge_sync_started_ns: dict[str, int | None] = {}
         self.gripper_diagnostics: dict[str, dict[str, object]] = {}
         self._gripper_events: dict[str, _GripperEvent] = {}
         self._release_armed: dict[str, bool] = {}
@@ -142,6 +143,7 @@ class SmoothExecutor:
         self._gripper_closed = {}
         self._gripper_closed_since_ns = {}
         self._gripper_open_candidate_ns = {}
+        self._plunge_sync_started_ns = {}
         self.gripper_diagnostics = {}
         self._gripper_events = {}
         self._release_armed = {}
@@ -174,6 +176,7 @@ class SmoothExecutor:
             if closed and self.uses_close_latch:
                 self._gripper_closed_since_ns[name] = closed_since.get(name, state.monotonic_ns)
             self._gripper_open_candidate_ns[name] = None
+            self._plunge_sync_started_ns[name] = None
 
     def _bound_commands(self, output: GroupVector, velocities: GroupVector) -> None:
         """Apply resolved safety limits after shaping, before advancing history."""
@@ -212,6 +215,10 @@ class SmoothExecutor:
             return
         min_closed_ns = int(self._gripper.get("min_closed_s", 0.0) * 1_000_000_000)
         open_confirm_ns = int(self._gripper.get("open_confirm_s", 0.0) * 1_000_000_000)
+        plunge_tol = self._gripper.get("plunge_close_sync_tol_rad")
+        plunge_max_hold_ns = int(
+            self._gripper.get("plunge_close_max_hold_s", 0.54) * 1_000_000_000
+        )
         for name, index in self._gripper["group_indices"].items():
             if name in reference.hold_groups:
                 output[name][index] = self._previous[name][index]
@@ -234,6 +241,8 @@ class SmoothExecutor:
                     continue
                 desired = float(event.target[index])
             closed = self._gripper_closed[name]
+            plunge_holding = False
+            arm_lag_rad = 0.0
             if self.uses_continuous_gripper:
                 # Curve mode has already transformed the model aperture before IK.
                 # Both stateless modes execute the resolved normalized target here.
@@ -245,11 +254,33 @@ class SmoothExecutor:
                     else desired <= self._gripper["close_threshold"]
                 )
                 if not closed and close_requested:
-                    closed = True
-                    self._gripper_closed[name] = True
-                    self._gripper_closed_since_ns[name] = now_ns
-                    self._gripper_open_candidate_ns[name] = None
+                    if self.uses_close_latch and plunge_tol is not None:
+                        arm_mask = np.ones(len(output[name]), dtype=bool)
+                        arm_mask[index] = False
+                        if np.any(arm_mask):
+                            arm_lag_rad = float(
+                                np.max(
+                                    np.abs(
+                                        reference.groups[name][0, arm_mask]
+                                        - output[name][arm_mask]
+                                    )
+                                )
+                            )
+                        if arm_lag_rad > plunge_tol:
+                            started_ns = self._plunge_sync_started_ns.get(name)
+                            if started_ns is None:
+                                started_ns = now_ns
+                                self._plunge_sync_started_ns[name] = now_ns
+                            if now_ns - started_ns < plunge_max_hold_ns:
+                                plunge_holding = True
+                    if not plunge_holding:
+                        closed = True
+                        self._gripper_closed[name] = True
+                        self._gripper_closed_since_ns[name] = now_ns
+                        self._gripper_open_candidate_ns[name] = None
+                        self._plunge_sync_started_ns[name] = None
                 elif closed:
+                    self._plunge_sync_started_ns[name] = None
                     closed_since = self._gripper_closed_since_ns[name]
                     hold_elapsed = (
                         closed_since is not None and now_ns - closed_since >= min_closed_ns
@@ -267,14 +298,23 @@ class SmoothExecutor:
                             self._gripper_open_candidate_ns[name] = None
                     else:
                         self._gripper_open_candidate_ns[name] = None
+                else:
+                    self._plunge_sync_started_ns[name] = None
 
-                goal = (
-                    self._gripper["closed_value"]
-                    if closed
-                    else desired
-                    if self.uses_close_latch
-                    else self._gripper["open_value"]
-                )
+                if plunge_holding:
+                    prev_aperture = float(self._previous[name][index])
+                    goal = min(
+                        float(self._gripper["open_value"]),
+                        max(prev_aperture, float(self._gripper["close_threshold"]) + 0.08),
+                    )
+                else:
+                    goal = (
+                        self._gripper["closed_value"]
+                        if closed
+                        else desired
+                        if self.uses_close_latch
+                        else self._gripper["open_value"]
+                    )
             previous = float(self._previous[name][index])
             previous_velocity = float(self._previous_velocity[name][index])
             velocity = float(
@@ -303,13 +343,17 @@ class SmoothExecutor:
             )
             velocities[name][index] = velocity
             if self.uses_close_latch:
-                self.gripper_diagnostics[name] = {
+                diag: dict[str, object] = {
                     "mode": "close_latch",
                     "latched_closed": closed,
                     "desired_aperture": desired,
                     "target_aperture": goal,
                     "command_aperture": float(output[name][index]),
                 }
+                if plunge_tol is not None:
+                    diag["plunge_sync_holding"] = plunge_holding
+                    diag["arm_lag_rad"] = arm_lag_rad
+                self.gripper_diagnostics[name] = diag
 
     @staticmethod
     def _rotation_error(actual: np.ndarray, target: np.ndarray) -> float:
@@ -688,6 +732,7 @@ def gripper_hysteresis_parameters(**options) -> dict:
         "closed_value",
         "open_value",
     }
+    close_latch_fields = {"plunge_close_sync_tol_rad", "plunge_close_max_hold_s"}
     curve_fields = {"deadzone", "exponent"}
 
     if mode == "continuous":
@@ -709,18 +754,25 @@ def gripper_hysteresis_parameters(**options) -> dict:
             raise ValueError("curve gripper exponent must be finite and positive")
         values = {**common, "deadzone": deadzone, "exponent": exponent}
     elif mode in {"hysteresis", "close_latch"}:
-        invalid = set(options) - common_fields - discrete_fields
+        allowed_fields = discrete_fields | (close_latch_fields if mode == "close_latch" else set())
+        invalid = set(options) - common_fields - allowed_fields
         if invalid:
             raise ValueError(f"{mode} gripper mode does not accept {sorted(invalid)}")
-        values = {
-            **common,
+        defaults: dict[str, object] = {
             "close_threshold": 0.35,
             "open_threshold": 0.85,
             "min_closed_s": 0.0,
             "open_confirm_s": 0.0,
             "closed_value": 0.0,
             "open_value": 1.0,
-            **{key: options[key] for key in discrete_fields if key in options},
+        }
+        if mode == "close_latch":
+            defaults["plunge_close_sync_tol_rad"] = None
+            defaults["plunge_close_max_hold_s"] = 0.54
+        values = {
+            **common,
+            **defaults,
+            **{key: options[key] for key in allowed_fields if key in options},
         }
     else:
         raise ValueError(
@@ -740,15 +792,29 @@ def gripper_hysteresis_parameters(**options) -> dict:
             raise ValueError("gripper close_threshold must be below open_threshold")
         if values["closed_value"] >= values["open_value"]:
             raise ValueError("gripper closed_value must be below open_value")
-        if mode == "close_latch" and (
-            not values["closed_value"]
-            < values["close_threshold"]
-            < values["open_threshold"]
-            <= values["open_value"]
-        ):
-            raise ValueError(
-                "close_latch requires closed_value < close_threshold < open_threshold <= open_value"
-            )
+        if mode == "close_latch":
+            if (
+                not values["closed_value"]
+                < values["close_threshold"]
+                < values["open_threshold"]
+                <= values["open_value"]
+            ):
+                raise ValueError(
+                    "close_latch requires closed_value < close_threshold "
+                    "< open_threshold <= open_value"
+                )
+            tol = values["plunge_close_sync_tol_rad"]
+            if tol is not None:
+                tol_val = float(tol)
+                if isinstance(tol, bool) or not math.isfinite(tol_val) or tol_val < 0.0:
+                    raise ValueError(
+                        "close_latch plunge_close_sync_tol_rad must be non-negative or null"
+                    )
+                values["plunge_close_sync_tol_rad"] = tol_val
+            hold_s = values["plunge_close_max_hold_s"]
+            if isinstance(hold_s, bool) or not math.isfinite(float(hold_s)) or float(hold_s) < 0.0:
+                raise ValueError("close_latch plunge_close_max_hold_s must be non-negative")
+            values["plunge_close_max_hold_s"] = float(hold_s)
     return values
 
 

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -61,6 +63,8 @@ class _ActivePlan:
     command_blend: _CommandBlend | None = None
     action_space: str = "joint_position"
     source_plan: _ActivePlan | None = None
+    on_activate: Callable[[str], None] | None = None
+    activated: bool = False
 
     def cursor(self, now_ns: int) -> int:
         position = (now_ns - self.start_time_ns) // self.dt_ns
@@ -142,7 +146,7 @@ class ActionTimeline:
             raise ValueError("max_source_steps must be at least two")
         if action_start_mode not in ACTION_START_MODES:
             raise ValueError(f"action_start_mode must be one of {sorted(ACTION_START_MODES)}")
-        if blend_mode not in {"linear", "command_cubic"}:
+        if blend_mode not in {"linear", "command_cubic", "command_cosine"}:
             raise ValueError("unknown timeline blend_mode")
         if action_space not in {"joint_position", POSE_SPACE}:
             raise ValueError("unknown timeline action space")
@@ -234,6 +238,7 @@ class ActionTimeline:
         retain_terminal_target: bool = False,
         observation_capture_time_ns: int | None = None,
         admission_time_ns: int | None = None,
+        on_activate: Callable[[str], None] | None = None,
     ) -> CommitResult:
         """Check freshness at admission and align the action grid against now_ns."""
         if type(handoff_skip_steps) is not int:
@@ -347,6 +352,30 @@ class ActionTimeline:
                     values[index] = (interpolate_pose(current[name], values[index], alpha)
                                      if self.action_space == POSE_SPACE else
                                      (1.0 - alpha) * current[name] + alpha * values[index])
+        elif actual_blend_steps and self._blend_mode == "command_cosine":
+            current = copy_group_vector(current_command)
+            ref_anchor = self.sample(now_ns, terminal_hold=True)
+            for index in range(actual_blend_steps):
+                row_time_ns = start_time_ns + index * chunk.dt_ns
+                ref_row = self.sample(row_time_ns, terminal_hold=True)
+                weight = 0.5 * (
+                    1.0 - math.cos(math.pi * (index + 1) / (actual_blend_steps + 1))
+                )
+                for name, values in groups.items():
+                    raw_row = values[index].copy()
+                    delta = (
+                        np.zeros_like(raw_row)
+                        if ref_anchor is None or ref_row is None
+                        else ref_row[name] - ref_anchor[name]
+                    )
+                    low = np.minimum(current[name], raw_row)
+                    high = np.maximum(current[name], raw_row)
+                    continuation = np.clip(current[name] + delta, low, high)
+                    blended = (1.0 - weight) * continuation + weight * raw_row
+                    if name in self._gripper_indices:
+                        g_idx = self._gripper_indices[name]
+                        blended[g_idx] = raw_row[g_idx]
+                    values[index] = blended
 
         new_plan = _ActivePlan(
             plan_id=chunk.plan_id,
@@ -360,6 +389,7 @@ class ActionTimeline:
             hold_last_step=self._hold_last_step,
             retain_terminal_target=retain_terminal_target,
             action_space=self.action_space,
+            on_activate=on_activate if runtime is None else None,
         )
 
         if self._blend_mode == "command_cubic" and blend_steps:
@@ -441,7 +471,16 @@ class ActionTimeline:
                         )
                         if alpha >= 1.0:
                             break
-                        values[index] = (1.0 - alpha) * current[name] + alpha * values[index]
+                        if self._blend_mode == "command_cosine":
+                            raw_row = values[index].copy()
+                            weight = 0.5 * (1.0 - math.cos(math.pi * float(alpha)))
+                            blended = (1.0 - weight) * current[name] + weight * raw_row
+                            if name in self._gripper_indices:
+                                g_idx = self._gripper_indices[name]
+                                blended[g_idx] = raw_row[g_idx]
+                            values[index] = blended
+                        else:
+                            values[index] = (1.0 - alpha) * current[name] + alpha * values[index]
 
             runtime_hold_from_step = {}
             for name, step in chunk.hold_from_step.items():
@@ -471,6 +510,7 @@ class ActionTimeline:
                 hold_last_step=self._hold_last_step,
                 action_space=self.action_space,
                 source_plan=new_plan,
+                on_activate=on_activate,
             )
         activation_ns = runtime_plan.activation_time_ns
         # A pending trajectory at or after this boundary is superseded without
@@ -617,6 +657,12 @@ class ActionTimeline:
         active = self._runtime_plan_at(now_ns)
         if active is None:
             return None
+        if not active.activated:
+            active.activated = True
+            if active.on_activate is not None:
+                callback = active.on_activate
+                active.on_activate = None
+                callback(active.plan_id)
         samples: dict[str, list[np.ndarray]] = {name: [] for name in self._group_dims}
         last: GroupVector | None = None
         for step in range(horizon_steps):
