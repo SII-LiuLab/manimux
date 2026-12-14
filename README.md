@@ -144,6 +144,13 @@ and [supported combinations](https://sii-liulab.github.io/manimux/guideline.html
 Optional [Train-time RTC prefix repair](https://sii-liulab.github.io/manimux/guideline.html#train-time-rtc)
 requires a compatible model service. ManiMux checks support during the startup handshake.
 
+[Retimed RTC](https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc) shares
+one playback clock across arms and recovers from expired plans. Complete chunks
+can also use [sigmoid handoffs](https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff)
+or [joint position lead](https://sii-liulab.github.io/manimux/guideline.html#position-lead)
+independently. Run `python -m scripts.validation.retimed_rtc_probe` for a synthetic
+check without a robot or model service.
+
 ## Quick start
 
 Requires **Python 3.11 or 3.12** and [uv](https://docs.astral.sh/uv/).
