@@ -1,0 +1,6 @@
+# Template. Set all three measured/tuned parameters before enabling.
+position_lead:
+  enabled: false
+  lead_ms: null
+  velocity_filter_tau_ms: null
+  max_offset_deg: null

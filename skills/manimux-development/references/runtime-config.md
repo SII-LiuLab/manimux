@@ -356,6 +356,31 @@ timestamps, overlap, delayed/rejected responses and reset as relevant. For execu
 changes check actual arm/tool limits and output groups. Preserve capability checks;
 an algorithm setting alone does not implement the model's sampling hooks.
 
+### Retimed RTC, sigmoid handoff and joint position lead
+
+Use the [configuration guide](../../../guideline.html#retimed-rtc) and the
+`example-tianji-pi05/pack_plate` variants. Keep all three features opt-in. The
+existing RTC recipe remains the baseline. Verify ordinary joint execution and
+late-response recovery with `python -m scripts.validation.retimed_rtc_probe`.
+This probe uses a virtual clock, a synthetic single arm and a local command sink.
+
+- Preserve checkpoint identity with `native_action_interval`. Use the playback
+  interval for decoding and scheduling. In `kinematics/retiming.py` share TCP knots
+  across partitions before IK. Return the complete solved path with its original
+  TCP targets, then choose a common phase in `runtime/rtc/retimed.py`.
+- Keep real admission and preview on the same `PlanningContext` hooks. A gap
+  attempt uses issued-command feedback. A failed attempt requires a newer
+  observation and unconditioned row-zero restart before normal RTC resumes.
+  Never extrapolate an expired timeline or bypass the plan age check.
+- Commit sigmoid handoffs in `runtime/timeline.py` against old time-aligned
+  references before installing the candidate. Apply the window independently
+  to nominal and compensated grids. Do not stack blend steps or handoff skips.
+- `runtime/position_lead.py` differentiates original joint samples before phase
+  selection. Only the executor reads `RuntimeTrajectory.executor_groups`.
+  Use the nominal trajectory for subsequent conditions. The optional recorded
+  `ticks/pre_executor_target` distinguishes feedforward from executor smoothing.
+  A missing target during a hold is stored as NaN.
+
 ### Signed Async handoff adjustment
 
 For standalone single-inflight Async using `drop_infer_latency` and blend handoff,

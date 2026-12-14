@@ -19,6 +19,9 @@ def condition_overlap_fields(fields: dict, horizon_steps: int) -> dict[str, int]
     (ChunkTrust RTC reports that budget as frozen_budget). PAINT conditions only
     on its delay prefix.
     """
+    if "runtime_overlap_steps" in fields:
+        return {"conditioned_overlap_steps": fields["runtime_overlap_steps"],
+                "frozen_steps": fields["forecast_delay"]}
     if "vlash_delay_steps" in fields:
         return {"conditioned_overlap_steps": 0, "frozen_steps": 0}
     if "delay_steps" in fields:
@@ -42,6 +45,34 @@ class PlanningContext:
             return admission_time_ns
         return aligned_time_ns
 
+    def _source_expired(self, chunk, now_ns, commit):
+        if (
+            getattr(commit, "source_starts_at_commit", False)
+            or self._config["inference"]["action_start_mode"] != "drop_infer_latency"
+        ):
+            return False
+        check = getattr(self._strategy, "source_expired", None)
+        if check is not None:
+            return check(chunk, now_ns, self._timeline)
+        duration = (chunk.source_offset_steps + chunk.horizon_steps - 1) * chunk.dt_ns
+        return self._decoder is not None and now_ns > chunk.observation_time_ns + duration
+
+    def _prepare_handoff(self, chunk, now_ns, state, commit, last_command, previous_command):
+        """Prepare a candidate without changing the active reference on rejection."""
+        prepare = getattr(self._strategy, "prepare_timed_handoff", None)
+        if prepare is not None:
+            return prepare(
+                chunk=chunk, now_ns=now_ns, timeline=self._timeline, measured=state.groups,
+                current_command=commit.current_command, lead=self._position_lead,
+                command_velocity={
+                    name: (row - previous_command[name]) / (self._control_dt_ns * 1e-9)
+                    for name, row in last_command.items()
+                },
+            )
+        if self._position_lead is not None:
+            return self._position_lead.prepare(chunk)
+        return chunk
+
     def _build_timeline(self) -> ActionTimeline:
         return ActionTimeline(
             ({name: 8 for name in self._config["robot"]["group_dims"]}
@@ -49,6 +80,7 @@ class PlanningContext:
             action_space=POSE_SPACE if self._step_ik else "joint_position",
             max_source_steps=self._config["inference"]["max_chunk_policy_steps"],
             blend_mode=self._config["inference"].get("blend_mode", "linear"),
+            sigmoid_smooth=self._config["inference"].get("sigmoid_smooth"),
             gripper_indices=((self._config["executor"].get("smooth") or {}).get(
                 "gripper") or {}).get("group_indices", {}),
             action_start_mode=self._config["inference"]["action_start_mode"],
@@ -141,6 +173,9 @@ class PlanningContext:
                 if self._config["inference"]["independent_group_decoding"] else None
             ),
         )
+        prepare = getattr(self._strategy, "prepare_decode_context", None)
+        if prepare is not None:
+            context = prepare(context)
         _, seed, source = self._decode_seed(
             state, now_ns, observation_state,
             seed_time_ns=self._adapter.decode_seed_time_ns(context),

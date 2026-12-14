@@ -7,6 +7,7 @@ from manimux.runtime.feedback import notify_command_feedback
 from manimux.runtime.ik import step_ik_enabled
 from manimux.runtime.inference import RequestState, StrategyChunkSelector, prepare_strategy_chunk
 from manimux.runtime.planning import PlanningContext
+from manimux.runtime.position_lead import build_position_lead
 from manimux.runtime.safety import RuntimeState
 from manimux.runtime.scheduling import RequestScheduler
 from manimux.runtime.timeline import CommitResult
@@ -51,6 +52,7 @@ class PreviewPlanner(PlanningContext):
             control_dt_ns=self._control_dt_ns,
         )
         self.safety = safety
+        self._position_lead = build_position_lead(config, kinematics, safety)
         self.last_command = None
         self.previous_command = None
         self.last_seq = -1
@@ -131,17 +133,17 @@ class PreviewPlanner(PlanningContext):
             )
             admission_ns = self._clock.now_ns()
             now_ns = self._plan_action_time(now_ns, admission_ns)
-        source_end_ns = (
-            chunk.observation_time_ns
-            + (chunk.source_offset_steps + chunk.horizon_steps - 1) * chunk.dt_ns
-        )
         settings = self._config["inference"]
-        if (
-            self._decoder is not None
-            and settings["action_start_mode"] == "drop_infer_latency"
-            and now_ns > source_end_ns
-        ):
+        if self._source_expired(chunk, now_ns, commit):
             return chunk, CommitResult(False, "no_future_horizon"), {}
+        try:
+            chunk = self._prepare_handoff(
+                chunk, now_ns, state, commit, self.last_command, self.previous_command,
+            )
+        except (TypeError, ValueError) as exc:
+            reason = f"invalid_strategy_chunk:{type(exc).__name__}:{exc}"
+            return chunk, CommitResult(False, reason), {}
+        admission_ns = self._clock.now_ns()
         result = self._timeline.commit(
             chunk,
             now_ns=now_ns,
@@ -159,6 +161,8 @@ class PreviewPlanner(PlanningContext):
         )
         fields = {}
         if result.accepted:
+            if result.sigmoid_smooth is not None:
+                chunk.metadata["sigmoid_smooth"] = result.sigmoid_smooth
             fields = self._strategy.on_plan_accepted(
                 chunk=chunk,
                 result=result,

@@ -11,9 +11,11 @@ from functools import partial
 import numpy as np
 
 from manimux.kinematics.failure import IKConvergenceError
+from manimux.kinematics.poses import interpolate_pose_rows
+from manimux.kinematics.retiming import plan_path_timing
 from manimux.kinematics.robot import RobotKinematics
 from manimux.kinematics.tianji_diff import rotation_matrix, rotation_vector
-from manimux.policies.base import action_interval
+from manimux.policies.base import action_interval, native_action_interval
 from manimux.policies.xpolicylab.codec import matrix_pose, pose_matrix
 from manimux.policy_adapter.base import PolicyAdapter, require_request_type
 from manimux.policy_adapter.gripper_mapping import GripperMapping
@@ -272,35 +274,69 @@ class _Pi05TianjiEEAdapter(PolicyAdapter):
             waypoint = np.eye(4, dtype=np.float64)
             waypoint[:3, 3] = (1.0 - alpha) * start[:3, 3] + alpha * target[:3, 3]
             waypoint[:3, :3] = start[:3, :3] @ rotation_matrix(alpha * rotation)
-            if diff_solver is None:
-                result = model.ik(
-                    waypoint,
-                    current,
-                    fixed_coordinates={"gripper": gripper},
-                )
-                if not result.converged:
-                    raise IKConvergenceError(f"Tianji IK {result.reason}")
-                current = _state_vector(result.joints, label="IK result").copy()
-            else:
-                result = diff_solver.solve(
-                    model.flange_target(waypoint, np.array([gripper])),
-                    current[:7],
-                    duration_s / substeps,
-                )
-                if not result.ok:
-                    raise IKConvergenceError(
-                        f"Tianji differential IK {result.reason} "
-                        f"(lag_mm={result.pos_err_mm}, lag_deg={result.rot_err_deg}, "
-                        f"detail={result.detail})"
-                    )
-                current = np.r_[result.joints, gripper]
-                if lag is not None:
-                    lag["worst_lag_mm"] = max(lag["worst_lag_mm"], float(result.pos_err_mm))
-                    lag["worst_lag_deg"] = max(lag["worst_lag_deg"], float(result.rot_err_deg))
-                    lag["lag_exceedances"] += int(result.lag_exceeded)
+            current = self._solve_waypoint(
+                model, current, waypoint, gripper, diff_solver, duration_s / substeps, lag,
+            )
             if substep_joints is not None:
                 substep_joints.append(current[:7].copy())
         return current
+
+    @staticmethod
+    def _solve_waypoint(model, current, waypoint, gripper, diff_solver, dt_s, lag):
+        if diff_solver is None:
+            result = model.ik(
+                waypoint,
+                current,
+                fixed_coordinates={"gripper": gripper},
+            )
+            if not result.converged:
+                raise IKConvergenceError(f"Tianji IK {result.reason}")
+            current = _state_vector(result.joints, label="IK result").copy()
+        else:
+            result = diff_solver.solve(
+                model.flange_target(waypoint, np.array([gripper])),
+                current[:7],
+                dt_s,
+            )
+            if not result.ok:
+                raise IKConvergenceError(
+                    f"Tianji differential IK {result.reason} "
+                    f"(lag_mm={result.pos_err_mm}, lag_deg={result.rot_err_deg}, "
+                    f"detail={result.detail})"
+                )
+            current = np.r_[result.joints, gripper]
+            if lag is not None:
+                lag["worst_lag_mm"] = max(lag["worst_lag_mm"], float(result.pos_err_mm))
+                lag["worst_lag_deg"] = max(lag["worst_lag_deg"], float(result.rot_err_deg))
+                lag["lag_exceedances"] += int(result.lag_exceeded)
+        return current
+
+    def _solve_timed_path(self, model, sequence, tcp_rows, timing, sample_dt_ns, solver, lag):
+        """Solve timed TCP samples once; retain source-knot joints for handoff matching."""
+        dt_s = sample_dt_ns / 1e9
+        knots = timing.knots
+        times = np.arange(math.ceil(knots[-1] / dt_s) + 1) * dt_s
+        phases = np.interp(times, knots, np.arange(len(knots)))
+        sampled = interpolate_pose_rows(tcp_rows, phases)
+        current = sequence.current
+        dense = np.empty((len(times), len(current)))
+        for i, row in enumerate(sampled):
+            pose = pose_matrix(row[:7])
+            if i == 0:
+                solve = partial(self._solve_knot, model, current, pose, row[7],
+                                diff_solver=solver, lag=lag)
+            else:
+                solve = partial(self._solve_waypoint, model, current, pose, row[7],
+                                solver, dt_s, lag)
+            # Preserve the configured atomic hold/reject policy at each dense sample.
+            current = sequence.solve_interpolated(
+                solve, duration_s=dt_s, substep_dt_s=dt_s, reset=solver.reset,
+            )
+            dense[i] = current
+        source_joints = np.column_stack([np.interp(knots, times, col) for col in dense.T])
+        if not sequence.failures:
+            source_joints[:, -1] = tcp_rows[:, -1]
+        return source_joints, dense
 
     def warmup_decode(self, partition: str | None) -> None:
         """Initialize the selected child process's IK backend without hardware."""
@@ -401,6 +437,20 @@ class _Pi05TianjiEEAdapter(PolicyAdapter):
         }
         if self.decode_pose_only:
             return pose_chunk(context, target_rows(targets), self._action_dt_ns)
+        policy_targets = timing = timed_dt_ns = None
+        if context.tcp_retime_options is not None:
+            if not self.execute_diff_ik_substeps or self.waypoint_handoff is not None:
+                raise ValueError("TCP retiming requires dense differential IK without waypoints")
+            policy_targets = target_rows({name: targets[name] for name in groups_to_decode})
+            # Each decoder partition sees both arms and the same frozen RTC prefix.
+            geometry = {name: np.stack([pose for pose, _ in rows])
+                        for name, rows in targets.items()}
+            timing = plan_path_timing(geometry, gripper_targets, self._action_dt_ns / 1e9,
+                                      context.tcp_retime_options, context.rtc_prefix_steps)
+            timed_dt_ns = min(round(self._validation_dt_s * 1e9),
+                              self._action_dt_ns // context.tcp_retime_options["runtime_substeps"])
+            if timed_dt_ns <= 0:
+                raise ValueError("Retimed IK clock must be positive")
         handoff = None
         if context.handoff_reference is not None and self.waypoint_handoff is not None:
             # Plan over both groups even in a partition so atomic decodes agree.
@@ -438,6 +488,13 @@ class _Pi05TianjiEEAdapter(PolicyAdapter):
                     "worst_lag_deg": 0.0,
                     "lag_exceedances": 0,
                 }
+            if timing is not None:
+                groups[name], runtime_groups[name] = self._solve_timed_path(
+                    model, sequence, policy_targets[name], timing, timed_dt_ns, solver, lag,
+                )
+                lag_stats[name] = lag
+                diagnostics[name] = {**sequence.metadata(), "clock": "dense"}
+                continue
             rows: list[np.ndarray] = []
             runtime_rows: list[np.ndarray] | None = [] if self.execute_diff_ik_substeps else None
             if handoff is not None:
@@ -501,7 +558,12 @@ class _Pi05TianjiEEAdapter(PolicyAdapter):
 
         runtime_trajectory = None
         runtime_dt_ns = None
-        if runtime_groups:
+        if timing is not None:
+            runtime_dt_ns = timed_dt_ns
+            runtime_trajectory = RuntimeTrajectory(
+                context.observation_time_ns, timed_dt_ns, runtime_groups
+            )
+        elif runtime_groups:
             if samples_per_action is None and handoff is None:
                 raise ValueError("diffIK runtime trajectory has no samples")
             runtime_dt_ns = (
@@ -531,8 +593,10 @@ class _Pi05TianjiEEAdapter(PolicyAdapter):
             groups=groups,
             source_offset_steps=0,
             runtime_trajectory=runtime_trajectory,
+            policy_targets=policy_targets,
             metadata={
                 "ik": diagnostics,
+                **({"pre_ik_knots_s": timing.knots.tolist()} if timing is not None else {}),
                 "source_action_semantics": ACTION_SEMANTICS,
                 "native_action_semantics": NATIVE_ACTION_SEMANTICS,
                 "gripper_clip_tolerance": self._gripper_clip_tolerance,
@@ -562,7 +626,7 @@ class Pi05TianjiTacCapAdapter(_Pi05TianjiEEAdapter):
         super().validate(robot, policy)
         if self._horizon_steps != 32:
             raise ValueError("Pi05 pass-ball requires a 32-step horizon")
-        if abs(self._action_dt_s - 1 / 30) > 1e-9:
+        if abs(native_action_interval(policy) - 1 / 30) > 1e-9:
             raise ValueError("Pi05 pass-ball requires a 30 Hz action interval")
         identity = (policy.get("expected_backend") or {}).get("model", {})
         required = {
@@ -587,7 +651,7 @@ class Pi05PackPlateTacCapAdapter(_Pi05TianjiEEAdapter):
 
     def validate(self, robot: dict, policy: dict) -> None:
         super().validate(robot, policy)
-        if self._horizon_steps != 32 or abs(self._action_dt_s - 1 / 30) > 1e-9:
+        if self._horizon_steps != 32 or abs(native_action_interval(policy) - 1 / 30) > 1e-9:
             raise ValueError("Pi05 pack-plate requires 32 steps at 30 Hz")
         identity = (policy.get("expected_backend") or {}).get("model", {})
         required = {
