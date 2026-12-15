@@ -240,6 +240,12 @@ class ActionDecoderClient:
                 != (other.handoff.plan_id, other.handoff.time_ns)
             ):
                 raise ValueError("action decode partitions have mismatched handoffs")
+            if (merged.policy_targets is None) != (other.policy_targets is None) or (
+                merged.metadata.get("pre_ik_knots_s") != other.metadata.get("pre_ik_knots_s")
+            ):
+                raise ValueError("action decode partitions have mismatched TCP timing")
+            if merged.policy_targets is not None:
+                merged.policy_targets.update(other.policy_targets)
             merged.groups.update(other.groups)
             merged_runtime = merged.runtime_trajectory
             other_runtime = other.runtime_trajectory

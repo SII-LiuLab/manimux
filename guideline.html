@@ -921,7 +921,7 @@ the example plays a complete chunk on receipt, so network latency remains observ
 <tr>
 <td><code>policy.action_dt_s</code></td>
 <td>Required</td>
-<td>Seconds per model action row, unless <code>trajectory_duration_s</code> overrides it. Keep the checkpoint's interval.</td>
+<td>Native seconds per action row. Keep the checkpoint's interval.</td>
 </tr>
 <tr>
 <td><code>policy.horizon_policy_steps</code></td>
@@ -989,10 +989,110 @@ serial examples below. <code>drop_infer_latency</code> keeps the observation-bas
 clock and discards source rows whose times have passed before acceptance. Use it
 for the asynchronous examples. Neither setting changes the recorded observation
 timestamp. A late reply can have too few usable rows and be rejected.</p>
+<h3 id="retimed-rtc">Playback timing, RTC progress and recovery</h3>
+<p>Start from <code>manimux/configs/experiments/example-tianji-pi05/pack_plate/rtc.yaml</code>.
+Compare <code>rtc_sigmoid.yaml</code>, <code>rtc_retime_sigmoid.yaml</code> and
+<code>rtc_retime_sigmoid_lead.yaml</code> in that directory. All three inherit the
+32-row recipe with actuation disabled. These are configuration examples.
+For a synthetic check with no device or model, run
+<code>python -m scripts.validation.retimed_rtc_probe</code> from the repository root.</p>
+<p>Keep the model horizon and native interval fixed. Optional
+<code>policy.playback_hz</code> sets the base playback rate independently of the
+servo frequency. Omit <code>policy.trajectory_duration_s</code> when setting this rate.
+At 30 Hz, 32 rows span about 1.033 s before retiming. Increasing playback speed
+leaves less time for inference. Check the available overlap and
+<code>rtc_retime.min_future_s</code> again after changing the rate.</p>
+<p>The <code>inference/rtc_retime.yaml</code> preset selects
+<code>RetimedRtcStrategy</code> with single-inflight RTC, latency trimming and
+timeline conditions. Each arm needs forward kinematics and one normalized aperture.
+For TCP actions, the Pi05 pack-plate adapter solves dense differential IK on a
+shared clock before selecting the start phase. Joint actions can derive TCP motion
+from forward kinematics. Other TCP adapters need to implement timed decoding.</p>
+<p>Each interval uses the largest arm distance
+<code>sqrt(translation_m² + (rotation_radius_m × angle_rad)²)</code>.
+<code>strength</code> mixes uniform durations with durations proportional to distance.
+<code>min_interval_ratio</code> sets a floor relative to the playback interval.
+Stationary intervals, the hard RTC prefix and protected gripper motion retain base timing.
+A protection taper can change total duration. Check the recorded
+<code>rtc_retime.source_knots_s</code> for the actual clock.</p>
+<p>Progress matching selects one phase across arms using measured pose, the current
+reference, direction, aperture and remaining time. RTC samples the accepted nominal
+trajectory on the next observation clock. Unavailable rows get zero condition weights.
+A rejected handoff leaves the old reference in place until it expires.</p>
+<ol>
+<li>After expiry, hold the last command. Match against measured and issued positions.
+When recovering across an old observation, allow phase changes only through quiet
+motion. A new observation taken entirely in the gap starts at row zero.</li>
+<li>Try a bounded join from the held command. Check both references against configured
+position and motion limits, including gripper closing speed. The example allows
+up to 200 ms for this join.</li>
+<li>If matching or the join fails, keep holding. Wait for an observation newer than
+the failed attempt, request a fresh unconditioned chunk and start at phase zero.
+Allow enough time to reach its first target within the configured rates, then ramp
+playback speed and lead together. Normal RTC resumes on acceptance.
+<code>max_plan_age_s</code> still applies to this restart.</li>
+</ol>
+<h3 id="sigmoid-handoff">Sigmoid handoff</h3>
+<p>For complete Serial, Async or RTC chunks, choose <code>inference.handoff: sigmoid_smooth</code>
+and set <code>blend_policy_steps</code> and <code>handoff_skip_steps</code> to zero.
+The <code>inference/sigmoid_smooth.yaml</code> preset uses a four-row window and
+a half-row sigma, about 133.3 ms and 16.7 ms at 30 Hz. The new weight is
+<code>1 / (1 + exp((window / 2 - elapsed) / sigma))</code>. Both references are sampled
+at the same time. The window ends at the first coverage gap, protected interval
+or incoming endpoint, whichever comes first. Sigma stays fixed when the window shrinks.
+Serial uses the held command. The first plan has no outgoing reference.
+The finite sigmoid does not guarantee exact endpoint position or velocity continuity.
+Read <code>sigmoid_smooth.status</code> and <code>effective_window_ns</code> in plan events.</p>
+<h3 id="position-lead">Independent joint position lead</h3>
+<p>Position lead is optional and off by default. Add the block from
+<code>manimux/configs/executor/position_lead.yaml</code> under <code>executor</code>
+in an existing experiment. Keep the existing motion limits and command bounds.
+It works with complete joint chunks and the direct or smooth executor, including
+plain Serial without retiming or sigmoid. It requires a known arm layout and
+radian coordinates. Step IK, partial group updates, multi-inflight requests,
+waypoint handoffs and executor-based RTC conditions are unsupported.</p>
+<p>For each arm joint, use successive nominal targets on the original solved grid,
+including the prefix later removed by phase selection. Its sample period
+<code>dt</code> can differ from both the model interval and the servo period.
+With no dense trajectory the joint row interval supplies <code>dt</code>.</p>
+<pre><code>v[i] = (q[i+1] - q[i]) / dt
+alpha = 1 - exp(-dt / tau)
+filtered[i] = (1 - alpha) * filtered[i-1] + alpha * v[i]
+offset[i] = clip(lead_seconds * filtered[i], -cap_rad, cap_rad)
+executor_target[i] = clip(q[i] + offset[i], lower_rad, upper_rad)</code></pre>
+<p>The filter starts from rest for each independent solve. A zero time constant
+passes the raw velocity. The terminal hold has zero lead. Only the arm reference
+fed into the executor changes. Tool coordinates, model targets and the nominal RTC
+reference stay independent. Both references use the same sigmoid weights.</p>
+<table>
+<thead><tr><th>Required when enabled</th><th>How to choose it</th></tr></thead>
+<tbody>
+<tr><td><code>lead_ms</code></td><td>Estimate the repeatable joint tracking delay from
+time-aligned commands and measured positions during motion. Separate smoothing,
+transport and sensor timestamp delays. Inference latency belongs to the scheduler.</td></tr>
+<tr><td><code>velocity_filter_tau_ms</code></td><td>Inspect velocity noise and direction changes.
+A longer filter suppresses noise but delays reversals and decay near stops.</td></tr>
+<tr><td><code>max_offset_deg</code></td><td>Set a positive per-joint cap inside the controller's
+usable position and rate margins. The runtime converts degrees to radians and intersects
+the command profile with resolved device bounds.</td></tr>
+</tbody></table>
+<p>The example uses 50 ms, 20 ms and 5° for offline comparison only.
+At 1 rad/s steady speed a 50 ms lead adds 0.05 rad (about 2.86°) before clipping.
+Calibrate for the actual controller, payload, sample rate and executor. Start with
+lead disabled and compare identical trajectories. Align <code>ticks/scheduled</code>,
+<code>pre_executor_target</code> when enabled, <code>command</code>, available
+<code>sent_command</code> timestamps and <code>state</code>. Exclude missing samples
+and holds. Check lag, RMS error, cap hits, overshoot at stops and reversal behavior
+in both directions. Frequent clipping or increasing overshoot calls for less lead
+or a review of the timing estimate. Keep device-specific protections in the
+deployment profile. This feedforward term does not replace them.</p>
 <h3 id="meaning-of-chunk_policy_steps">Meaning of <code>chunk_policy_steps</code></h3>
 <p>Step counts are <strong>model action rows</strong>, not control-loop ticks. The row interval dt
 is normally <code>policy.action_dt_s</code>. If <code>policy.trajectory_duration_s</code> is set, it
-overrides dt with <code>trajectory_duration_s / (H - 1)</code>.</p>
+overrides dt with <code>trajectory_duration_s / (H - 1)</code>. Alternatively,
+<code>policy.playback_hz</code> gives <code>dt = 1 / playback_hz</code>.
+For <a href="#retimed-rtc">retimed RTC</a>, these are base intervals before
+redistributing motion time.</p>
 <p>K rows span <code>(K - 1) * dt</code> between their first and last targets. Ordinary serial,
 serial ACT and BID additionally hold the last row for one interval, giving K * dt
 for K usable rows. AAC/AutoHorizon do not add that interval. Thus 12 rows at 30 Hz

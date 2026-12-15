@@ -1,0 +1,7 @@
+# Inference preset for complete Serial, Async or RTC chunks.
+handoff: sigmoid_smooth
+blend_policy_steps: 0
+handoff_skip_steps: 0
+sigmoid_smooth:
+  window_policy_steps: 4
+  sigma_policy_steps: 0.5

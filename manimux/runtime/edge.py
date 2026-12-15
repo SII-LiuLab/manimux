@@ -49,6 +49,7 @@ from manimux.runtime.inference import (
 )
 from manimux.runtime.lifecycle import OperationStatus, ShutdownStatus
 from manimux.runtime.planning import PlanningContext, condition_overlap_fields
+from manimux.runtime.position_lead import build_position_lead
 from manimux.runtime.safety import RuntimeState, SafetyGuard
 from manimux.runtime.scheduling import RequestScheduler
 from manimux.runtime.timeline import CommitResult
@@ -243,7 +244,9 @@ class EdgeRuntime(PlanningContext):
         if config["policy"]["action_decoding"] == "process":
             # A plugin may wrap the default strategy (the UMI history plugin
             # does); the constructed strategy decides, not the plugin path.
-            if self._strategy.name not in {"async", "serial", "rtc", "train_time_rtc"}:
+            if self._strategy.name not in {
+                "async", "serial", "rtc", "rtc_retime", "train_time_rtc",
+            }:
                 raise ValueError("process decoding requires async, serial, rtc or train_time_rtc")
             self._decoder = ActionDecoderClient(
                 config["robot"],
@@ -284,6 +287,7 @@ class EdgeRuntime(PlanningContext):
             control_dt_s=self._control_dt_ns / 1_000_000_000,
             device_bounds=getattr(self._robot, "command_bounds", lambda: {})() or {},
         )
+        self._position_lead = build_position_lead(config, self._robot.kinematics, self._safety)
         self._executor = self._build_executor()
         self._execution = ExecutionPipeline(
             self._executor,
@@ -1326,17 +1330,8 @@ class EdgeRuntime(PlanningContext):
                                 last_command=last_command,
                             )
                             now_ns = admission_ns = self._clock.now_ns()
-                            source_end_ns = (
-                                chunk.observation_time_ns
-                                + (chunk.source_offset_steps + chunk.horizon_steps - 1)
-                                * chunk.dt_ns
-                            )
-                            if (
-                                self._decoder is not None
-                                and self._config["inference"]["action_start_mode"]
-                                == "drop_infer_latency"
-                                and now_ns > source_end_ns
-                            ):
+                            handoff_diagnostics = {}
+                            if self._source_expired(chunk, now_ns, commit):
                                 result = CommitResult(False, "no_future_horizon")
                             else:
                                 with stage("timeline_commit"):
@@ -1352,7 +1347,13 @@ class EdgeRuntime(PlanningContext):
                                                 self._strategy, chunk=chunk,
                                                 response=response, now_ns=now_ns,
                                             )
+                                        chunk = self._prepare_handoff(
+                                            chunk, now_ns, state, commit,
+                                            last_command, previous_command,
+                                        )
                                     except (TypeError, ValueError) as exc:
+                                        if hasattr(exc, "diagnostics"):
+                                            handoff_diagnostics["handoff_match"] = exc.diagnostics
                                         result = CommitResult(
                                             False,
                                             f"invalid_strategy_chunk:{type(exc).__name__}:{exc}",
@@ -1389,6 +1390,8 @@ class EdgeRuntime(PlanningContext):
                                 latency_ms = result.timeline_latency_ns / 1e6
                                 chunk.metadata["observation_to_commit_ms"] = latency_ms
                                 chunk.metadata["timeline_latency_ms"] = latency_ms
+                                if result.sigmoid_smooth is not None:
+                                    chunk.metadata["sigmoid_smooth"] = result.sigmoid_smooth
                                 chunk.metadata["blend_mode"] = self._config["inference"].get(
                                     "blend_mode", "linear"
                                 )
@@ -1488,7 +1491,7 @@ class EdgeRuntime(PlanningContext):
                                     result.reason,
                                 )
                                 detail = result.reason
-                                diagnostics = {}
+                                diagnostics = handoff_diagnostics
                                 if result.reason == "plan_too_old":
                                     diagnostics = {
                                         "observation_to_commit_ms": (
@@ -1675,6 +1678,7 @@ class EdgeRuntime(PlanningContext):
                         dt_ns=self._control_dt_ns,
                         horizon_steps=self._execution.horizon_steps,
                     )
+                pre_executor_target = None
                 scheduled = copy_group_vector(state.groups)
                 if self._state == RuntimeState.RUNNING and reference is not None:
                     execution = self._execution.step(
@@ -1684,6 +1688,11 @@ class EdgeRuntime(PlanningContext):
                     scheduled = {
                         name: values[0].copy() for name, values in reference.groups.items()
                     }
+                    if self._position_lead is not None:
+                        pre_executor_target = scheduled
+                        nominal = self._timeline.sample_runtime(now_ns)
+                        assert nominal is not None  # Same coverage as the executor reference.
+                        scheduled = nominal
                     if execution.ik_status is not None and not execution.ik_status["success"]:
                         recorder.event("step_ik_hold", step=steps, **execution.ik_status)
                     elif execution.ik_status is not None and any(
@@ -1796,6 +1805,7 @@ class EdgeRuntime(PlanningContext):
                         monotonic_ns=now_ns,
                         state=state,
                         scheduled=scheduled,
+                        pre_executor_target=pre_executor_target,
                         command=command.groups,
                         sent_commands=getattr(self._robot, "sent_command_snapshots", lambda: {})(),
                         plan_id=command.plan_id,
