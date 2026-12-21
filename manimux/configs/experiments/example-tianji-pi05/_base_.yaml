@@ -9,8 +9,8 @@ run:
   task_prompt: plate
 robot:
   type: tianji_taccap
-  # Pack-plate Home; tianji_taccap.yaml holds the shared Home for other tasks.
-  config: ../../embodiment/robot/tianji_taccap_pack_plate.yaml
+  # Offline geometry only. Select a private assembly with calibrated Home/tool loads before connection.
+  config: ../../embodiment/robot/tianji_taccap_example.yaml
   control_hz: 100.0
   options:
     execute: false
@@ -68,7 +68,7 @@ policy:
 # The checkpoint, step and normalization hash are pinned by XPolicyLab's pack-plate
 # contract; the station's paths.checkpoints supplies the directory that holds them.
 policy_server:
-  config: ../../policy/pi05/tianji/pack_plate/wrist-only-step59999.yaml
+  config: ../../policy/pi05/tianji/pack_plate/wrist-only.yaml
 inference:
   algorithm: serial
   inference_schedule: serial

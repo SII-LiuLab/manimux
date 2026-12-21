@@ -35,13 +35,13 @@ contract below; its recipe and export are private.
   transforms and sampler hooks are validated.
 - Task instruction is the training task ID: `plate` for pack plate
   ([task](../../../../manimux/configs/tasks/pack_plate.yaml)), `pass_ball` for pass ball.
-- Pack-plate experiments select `tianji_taccap_pack_plate.yaml`. The shared
-  `tianji_taccap.yaml` retains the original pass-ball Home. Loading any assembly never
+- Pack-plate experiments select `tianji_taccap_example.yaml`. The shared
+  `tianji_taccap_example.yaml` retains the original pass-ball Home. Loading any assembly never
   moves hardware.
 
 ## Artifacts and station binding
 
-- Recipe: [`manimux/configs/policy/pi05/tianji/pack_plate/wrist-only-step59999.yaml`](../../../../manimux/configs/policy/pi05/tianji/pack_plate/wrist-only-step59999.yaml)
+- Recipe: [`manimux/configs/policy/pi05/tianji/pack_plate/wrist-only.yaml`](../../../../manimux/configs/policy/pi05/tianji/pack_plate/wrist-only.yaml)
 - Study: `manimux/configs/experiments/example-tianji-pi05/{_base_.yaml,pack_plate/serial.yaml,pack_plate/rtc.yaml}`
 - List: [`manimux/configs/lists/example-tianji-pi05.yaml`](../../../../manimux/configs/lists/example-tianji-pi05.yaml)
 
@@ -100,7 +100,7 @@ This command loads the real model and uses synthetic constant RGB, without servi
 XLA_PYTHON_CLIENT_PREALLOCATE=false \
 third_party/XPolicyLab/policy/Pi_05/openpi/.venv/bin/python \
   -m XPolicyLab.policy.Pi_05.offline_pack_plate \
-  --config manimux/configs/policy/pi05/tianji/pack_plate/wrist-only-step59999.yaml \
+  --config manimux/configs/policy/pi05/tianji/pack_plate/wrist-only.yaml \
   --checkpoint <paths.checkpoints>/pi05-pack-plate-wrist-only-final-59999/checkpoint-59999
 ```
 
@@ -160,13 +160,3 @@ tracking/decode latency and saved rollouts before enabling physical execution. F
 explicitly authorized robot trial, copy the experiment into an ignored private directory,
 retain resolved config references and set `execute: true` and
 `end_effector_control: true` only in that copy.
-
-## Validation performed during implementation
-
-- Static Python/shell checks and focused ManiMux / XPolicyLab regression tests.
-- Real step-20000 GPU forward of the private pass-ball checkpoint with synthetic wrist RGB:
-  32 finite standard dual-arm EE actions. Pack-plate checks are in its
-  [runbook](pi05-tianji-pack-plate.md#checks-on-this-installation).
-- No camera or robot service was started; no real-robot rollout or task success was measured.
-- The training submission transforms are preserved under `third_party/XPolicyLab/policy/Pi_05`.
-  See that policy README for source provenance and unsupported training stages.

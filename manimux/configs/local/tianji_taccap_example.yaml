@@ -2,6 +2,8 @@
 # paths.checkpoint / norm_stats / vlm_processor bind model artifacts relative to this file.
 # vlm_processor may be omitted when the server config uses a HuggingFace repository ID.
 # Remote endpoints use reachable addresses; bind_host/bind_endpoint select listeners.
+# Home and measured drag_tool loads belong in a private robot assembly selected
+# by the experiment's robot.config. The public assembly is offline geometry only.
 robot:
   hardware:
     ip: 192.0.2.10

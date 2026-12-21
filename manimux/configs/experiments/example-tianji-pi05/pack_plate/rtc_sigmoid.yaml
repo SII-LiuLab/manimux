@@ -1,0 +1,11 @@
+_base_: rtc.yaml
+robogui:
+  policy_label: Pi05 pack-plate - RTC with sigmoid handoff
+inference:
+  config: ../../../inference/sigmoid_smooth.yaml
+  handoff: sigmoid_smooth
+  blend_policy_steps: 0
+  rtc:
+    condition_source: timeline
+experiment:
+  variant: rtc_sigmoid

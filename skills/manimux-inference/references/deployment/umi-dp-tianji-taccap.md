@@ -1,6 +1,5 @@
 # UMI Diffusion Policy on Tianji–TacCap
 
-> 2026-10-09: The old screwdriver, red-object, pass-ball and offline experiment entries below were retired. These commands are historical; select a current entry from the [experiment index](../../../../manimux/configs/experiments/README.md). Diagnostic tools now require an explicit experiment argument.
 
 
 Start with the [local station guide](../../../manimux-station-setup/references/station.md) when connecting
@@ -217,9 +216,9 @@ command. Clear error, Return Home and manual drag are implemented by the robot a
 (`TianjiTaccapRobot.clear_errors/home/drag`); the idle RoboGUI session only schedules
 them. See [RoboGUI](../../../manimux-development/references/runtime-config.md) for its separate display and control interface.
 
-Pack-plate deployments must select `embodiment/robot/tianji_taccap_pack_plate.yaml`
+Pack-plate deployments must select `embodiment/robot/tianji_taccap_example.yaml`
 in `robot.config`; its Home is the saved `pack_plate_start` pose. The generic
-`tianji_taccap.yaml` retains the pass-ball Home. Check older bound local experiments
+`tianji_taccap_example.yaml` retains the pass-ball Home. Check older bound local experiments
 as well: changing the source experiment does not update an existing bound copy.
 Restart the runtime service after changing `robot.config`, because idle recovery
 retains the robot configuration loaded at service startup.

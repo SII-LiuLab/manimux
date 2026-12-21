@@ -22,9 +22,9 @@ The old `robots/` import directory was removed. Factories live in `embodiments.r
 
 | File | Responsibility |
 | --- | --- |
-| `manimux/configs/embodiment/robot/tianji_taccap.yaml` | Components, mounts, control groups and visual assets |
+| `manimux/configs/embodiment/robot/tianji_taccap_example.yaml` | Components, mounts, control groups and visual assets |
 | `manimux/configs/embodiment/robot/tianji_control.yaml + manimux/configs/executor/tianji_smooth_control_profile.yaml` | Shared motion limits, command guards and execution smoothing |
-| `.local/tianji_taccap.yaml` | Private device, service and path bindings |
+| `.local/tianji_taccap_example.yaml` | Private device, service and path bindings |
 | `manimux/configs/embodiment/arm/tianji_left.yaml`, `tianji_right.yaml` | Left/right arm models and control parameters |
 | `manimux/configs/embodiment/end_effector/taccap.yaml` | End-effector parameters |
 | `manimux/configs/embodiment/sensor/taccap.yaml` | Camera capture parameters |
@@ -70,7 +70,7 @@ Optional differential IK retains the original QP; assembly removes tool offsets 
 ```python
 from manimux.embodiments.robot.tianji_taccap import TianjiTaccapRobot
 
-robot = TianjiTaccapRobot.from_config("manimux/configs/embodiment/robot/tianji_taccap.yaml")
+robot = TianjiTaccapRobot.from_config("manimux/configs/embodiment/robot/tianji_taccap_example.yaml")
 # robot.fk(configuration) / robot.ik(targets, seed, fixed_coordinates=...)
 # Arms, grippers and cameras are not connected; complete hardware bindings are not required yet.
 ```
@@ -106,7 +106,7 @@ to the left, right and both arm groups. The idle recovery entry points
 rejects faulted arms. Idle Home restores grippers within the assembly, without changing
 the caller's configuration. The stop event cancels trajectory, settling and gripper waits;
 the owned components are stopped and closed before recovery returns. Pack-plate
-experiments select `tianji_taccap_pack_plate.yaml`; the shared `tianji_taccap.yaml`
+experiments select `tianji_taccap_example.yaml`; the shared `tianji_taccap_example.yaml`
 preserves the original pass-ball Home.
 
 RoboGUI's **Release** button opens a choice of **Continuous release** or **Release 5s**,

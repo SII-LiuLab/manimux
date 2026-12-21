@@ -1,10 +1,7 @@
-# Shared YAM starting pose for every model running this task.
-initial_pose:
-  config: ../embodiment/initial_poses/yam.yaml
-  id: raised_ready
+# Configure an installation-specific start pose in a private task variant.
 robot:
   options:
-    move_to_start_on_connect: true
+    move_to_start_on_connect: false
 run:
   max_control_steps: 6000
   task_prompt: pick_the_moving_cube

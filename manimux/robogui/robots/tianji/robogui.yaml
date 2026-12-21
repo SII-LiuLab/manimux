@@ -1,6 +1,6 @@
 # Display only: no device bindings or hardware movement.
 label: Tianji Marvin
-model: ../../../configs/embodiment/robot/tianji_taccap.yaml
+model: ../../../configs/embodiment/robot/tianji_taccap_example.yaml
 initial_pose: home  # Arm joints come from the referenced assembly's home.joints_deg.
 camera_mode: policy
 # No agent/top camera on this station. Add slot: top when one is available.

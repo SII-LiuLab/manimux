@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
 from manimux.policy_adapter.pose_output import POSE_SPACE, interpolate_pose
+from manimux.runtime.sigmoid_smooth import sigmoid_smooth_parameters, sigmoid_weight
 from manimux.types import (
     ACTION_START_MODES,
     ActionChunk,
@@ -34,6 +36,7 @@ class CommitResult:
     previous_chunk_id: int | None = None
     previous_chunk_index: int = 0
     previous_chunk_horizon_steps: int = 0
+    sigmoid_smooth: dict[str, object] | None = None
 
 
 @dataclass(slots=True)
@@ -61,6 +64,7 @@ class _ActivePlan:
     command_blend: _CommandBlend | None = None
     action_space: str = "joint_position"
     source_plan: _ActivePlan | None = None
+    executor_groups: GroupTrajectory | None = None
 
     def cursor(self, now_ns: int) -> int:
         position = (now_ns - self.start_time_ns) // self.dt_ns
@@ -80,7 +84,9 @@ class _ActivePlan:
         return self.start_time_ns + intervals * self.dt_ns
 
 
-def _sample_plan(plan: _ActivePlan, time_ns: int) -> GroupVector | None:
+def _sample_plan(
+    plan: _ActivePlan, time_ns: int, *, for_executor: bool = False,
+) -> GroupVector | None:
     if plan.retain_terminal_target and time_ns >= plan.end_time_ns:
         return {name: values[-1].copy() for name, values in plan.groups.items()}
     blend = plan.command_blend
@@ -110,6 +116,9 @@ def _sample_plan(plan: _ActivePlan, time_ns: int) -> GroupVector | None:
         return None
     if plan.hold_last_step and time_ns >= plan.end_time_ns:
         return None
+    groups = (
+        plan.executor_groups if for_executor and plan.executor_groups is not None else plan.groups
+    )
     position = (time_ns - plan.start_time_ns) / plan.dt_ns
     lower = min(int(np.floor(position)), plan.horizon_steps - 1)
     upper = min(lower + 1, plan.horizon_steps - 1)
@@ -118,7 +127,7 @@ def _sample_plan(plan: _ActivePlan, time_ns: int) -> GroupVector | None:
         name: (interpolate_pose(values[lower], values[upper], alpha)
                if plan.action_space == POSE_SPACE else
                (1.0 - alpha) * values[lower] + alpha * values[upper])
-        for name, values in plan.groups.items()
+        for name, values in groups.items()
     }
 
 
@@ -137,6 +146,7 @@ class ActionTimeline:
         start_first_plan_at_commit: bool = False,
         blend_mode: str = "linear",
         gripper_indices: dict[str, int] | None = None,
+        sigmoid_smooth: dict[str, Any] | None = None,
     ) -> None:
         if max_source_steps is not None and max_source_steps < 2:
             raise ValueError("max_source_steps must be at least two")
@@ -148,6 +158,11 @@ class ActionTimeline:
             raise ValueError("unknown timeline action space")
         if action_space == POSE_SPACE and blend_mode != "linear":
             raise ValueError("pose timelines require linear/SLERP blending")
+        if sigmoid_smooth is not None and blend_mode != "linear":
+            raise ValueError("sigmoid_smooth conflicts with cubic command blending")
+        self._sigmoid_smooth = (
+            None if sigmoid_smooth is None else sigmoid_smooth_parameters(**sigmoid_smooth)
+        )
         self.action_space = action_space
         self._blend_mode = blend_mode
         self._gripper_indices = dict(gripper_indices or {})
@@ -176,6 +191,13 @@ class ActionTimeline:
     @property
     def accepted_request_seq(self) -> int:
         return self._accepted_request_seq
+
+    @property
+    def runtime_end_ns(self) -> int:
+        """Endpoint of the last accepted dense trajectory, including after expiry."""
+        if self._runtime_active is None:
+            raise ValueError("No accepted runtime trajectory")
+        return self._runtime_active.end_time_ns
 
     def remaining_ns(self, now_ns: int) -> int:
         if self._runtime_active is None:
@@ -236,6 +258,10 @@ class ActionTimeline:
         admission_time_ns: int | None = None,
     ) -> CommitResult:
         """Check freshness at admission and align the action grid against now_ns."""
+        if self._sigmoid_smooth is not None and (
+            handoff_skip_steps or blend_steps or chunk.handoff or chunk.hold_from_step
+        ):
+            return CommitResult(False, "sigmoid_requires_complete_unblended_chunk")
         if type(handoff_skip_steps) is not int:
             raise ValueError("handoff_skip_steps must be an integer")
         if chunk.action_space != self.action_space:
@@ -262,6 +288,10 @@ class ActionTimeline:
             if chunk.groups[name].shape[1] != dim or current_command[name].shape != (dim,):
                 return CommitResult(False, f"dimension_mismatch:{name}")
         runtime = chunk.runtime_trajectory
+        if runtime is not None and runtime.executor_groups is not None and (
+            self._blend_mode != "linear" or chunk.handoff or chunk.hold_from_step
+        ):
+            return CommitResult(False, "executor_grid_requires_complete_linear_joint_plan")
         if retain_terminal_target and (
             chunk.action_space != "joint_position" or runtime is not None
             or chunk.hold_from_step or chunk.handoff is not None
@@ -282,7 +312,7 @@ class ActionTimeline:
             self._start_first_plan_at_commit
             and self._active is None
             and chunk.handoff is None
-            and chunk.runtime_trajectory is None
+            and (runtime is None or chunk.metadata.get("position_lead_native_grid") is True)
             and chunk.source_offset_steps == 0
             and chunk.observation_time_ns == capture_ns <= now_ns
         )
@@ -428,6 +458,16 @@ class ActionTimeline:
             unblended_runtime_groups = {
                 name: values.copy() for name, values in runtime_groups.items()
             }
+            executor_groups = None if runtime.executor_groups is None else {
+                name: rows[runtime_start_index:runtime_end_index].copy()
+                for name, rows in runtime.executor_groups.items()
+            }
+            # A capped or serial trajectory may hold an interior row indefinitely.
+            if executor_groups is not None and (
+                self._hold_last_step or runtime_end_index < runtime.horizon_steps
+            ):
+                for name in executor_groups:
+                    executor_groups[name][-1] = runtime_groups[name][-1]
             if actual_blend_steps:
                 blend_duration_ns = actual_blend_steps * chunk.dt_ns
                 current = copy_group_vector(current_command)
@@ -442,6 +482,9 @@ class ActionTimeline:
                         if alpha >= 1.0:
                             break
                         values[index] = (1.0 - alpha) * current[name] + alpha * values[index]
+                        if executor_groups is not None:
+                            rows = executor_groups[name]
+                            rows[index] = (1.0 - alpha) * current[name] + alpha * rows[index]
 
             runtime_hold_from_step = {}
             for name, step in chunk.hold_from_step.items():
@@ -471,7 +514,15 @@ class ActionTimeline:
                 hold_last_step=self._hold_last_step,
                 action_space=self.action_space,
                 source_plan=new_plan,
+                executor_groups=executor_groups,
             )
+        smooth_info = (
+            self._apply_sigmoid_smooth(
+                new_plan, runtime_plan, chunk.dt_ns, current_command,
+                protect_from_ns=chunk.handoff_protect_from_ns,
+            )
+            if self._sigmoid_smooth is not None else None
+        )
         activation_ns = runtime_plan.activation_time_ns
         # A pending trajectory at or after this boundary is superseded without
         # taking ownership. Dense trajectories may activate before their source row.
@@ -490,12 +541,124 @@ class ActionTimeline:
             "accepted",
             trimmed_steps=trimmed_steps,
             timeline_latency_ns=age_at_commit_ns,
+            sigmoid_smooth=smooth_info,
             previous_chunk_id=None if outgoing is None else outgoing.request_seq,
             previous_chunk_index=0 if outgoing is None else outgoing.cursor(activation_ns),
             previous_chunk_horizon_steps=0 if outgoing is None else outgoing.horizon_steps,
             time_trimmed_steps=time_trimmed_steps,
             handoff_skipped_steps=handoff_skipped_steps,
         )
+
+    def _apply_sigmoid_smooth(
+        self, source: _ActivePlan, runtime: _ActivePlan, policy_dt_ns: int,
+        current_command: GroupVector, *, protect_from_ns: int | None = None,
+    ) -> dict[str, object]:
+        """Blend time-aligned outgoing references into copied incoming grids.
+
+        Preserve dense IK rows and the policy clock. Snapshot old samples before
+        installing either new plan; rejected/stale replies never reach this step.
+        """
+        options = self._sigmoid_smooth
+        assert options is not None
+        start = runtime.start_time_ns
+        requested_ns = options["window_policy_steps"] * policy_dt_ns
+        sigma_ns = options["sigma_policy_steps"] * policy_dt_ns
+        info = {
+            "window_policy_steps": options["window_policy_steps"],
+            "sigma_policy_steps": options["sigma_policy_steps"],
+            "start_time_ns": start,
+            "requested_window_ns": requested_ns,
+            "effective_window_ns": 0,
+            "status": "initial" if self._runtime_active is None else "no_overlap",
+            "reference_source": "serial_hold" if self._hold_last_step else "overlap",
+            "protected_from_ns": protect_from_ns,
+            "action_space": self.action_space,
+        }
+        if self._runtime_active is None:
+            return info
+        # Reach the incoming target by its final actual sample, including Serial's
+        # terminal hold interval. Do not leave the final row permanently blended.
+        end = min(start + requested_ns, start + (runtime.horizon_steps - 1) * runtime.dt_ns)
+        if protect_from_ns is not None:
+            # End on/before an execution knot so interpolation cannot leak the
+            # previous blended row into a protected gripper interval.
+            end = min(end, start + ((protect_from_ns - start) // runtime.dt_ns) * runtime.dt_ns)
+            if end <= start:
+                info["status"] = "protected_interval"
+                return info
+        if end <= start:
+            return info
+        plans = [source] if source is runtime else [source, runtime]
+        end, old_samples = self._sample_handoff_overlap(plans, start, end, current_command)
+        if end <= start:
+            return info
+        self._blend_sigmoid_rows(plans, start, end, sigma_ns, old_samples, current_command)
+        info.update(
+            effective_window_ns=end - start,
+            status=("serial_hold" if self._hold_last_step else
+                    "smoothed" if end - start == requested_ns else "shortened_overlap"),
+        )
+        return info
+
+    def _sample_handoff_overlap(
+        self, plans: list[_ActivePlan], start: int, end: int, current_command: GroupVector,
+    ) -> tuple[int, dict[int, GroupVector]]:
+        """Snapshot old references on both incoming grids; stop at the first gap."""
+        times = {start, end}
+        for plan in plans:
+            count = min(plan.horizon_steps, (end - plan.start_time_ns) // plan.dt_ns + 1)
+            times.update(
+                plan.start_time_ns + i * plan.dt_ns
+                for i in range(count)
+                if start <= plan.start_time_ns + i * plan.dt_ns <= end
+            )
+        # Check ownership boundaries too: never interpolate across a gap or
+        # resurrect an older, longer plan after a newer plan has expired.
+        assert self._runtime_active is not None
+        for plan in [*self._runtime_outgoing, self._runtime_active]:
+            times.update(
+                t for t in (plan.activation_time_ns, plan.end_time_ns, plan.end_time_ns + 1)
+                if start <= t <= end
+            )
+        old_samples = {}
+        last_time = start
+        for time_ns in sorted(times):
+            sample = current_command if self._hold_last_step else self._sample_runtime(time_ns)
+            if sample is None:
+                end = last_time
+                break
+            old_samples[time_ns] = sample
+            last_time = time_ns
+        return end, old_samples
+
+    def _blend_sigmoid_rows(
+        self, plans: list[_ActivePlan], start: int, end: int, sigma_ns: float,
+        old_samples: dict[int, GroupVector], current_command: GroupVector,
+    ) -> None:
+        """Modify only candidate copies, after the usable overlap is known."""
+        for plan in plans:
+            for i in range(min(plan.horizon_steps, (end - plan.start_time_ns) // plan.dt_ns + 1)):
+                time_ns = plan.start_time_ns + i * plan.dt_ns
+                if time_ns < start:
+                    continue
+                if time_ns >= end:
+                    break
+                weight = sigmoid_weight(time_ns - start, end - start, sigma_ns)
+                old = old_samples[time_ns]
+                if plan.executor_groups is not None:
+                    # Apply the same handoff window to compensated references,
+                    # leaving the nominal samples used by RTC independent.
+                    old_executor = (current_command if self._hold_last_step else
+                                    self._sample_runtime(time_ns, for_executor=True))
+                    assert old_executor is not None  # Same coverage as the sampled nominal grid.
+                    for name, rows in plan.executor_groups.items():
+                        rows[i] = (1 - weight) * old_executor[name] + weight * rows[i]
+                for name, rows in plan.groups.items():
+                    rows[i] = (
+                        interpolate_pose(old[name], rows[i], weight)
+                        if self.action_space == POSE_SPACE
+                        else (1 - weight) * old[name] + weight * rows[i]
+                    )
 
     def handoff_reference(self, time_ns: int, window_ns: int) -> ActionHorizon | None:
         """Copy runtime rows covering a handoff; time_ns: handoff time, window_ns: span after it."""
@@ -597,9 +760,9 @@ class ActionTimeline:
             return {name: values[-1].copy() for name, values in plan.groups.items()}
         return None if plan is None else _sample_plan(plan, time_ns)
 
-    def _sample_runtime(self, time_ns: int) -> GroupVector | None:
+    def _sample_runtime(self, time_ns: int, *, for_executor: bool = False) -> GroupVector | None:
         plan = self._runtime_plan_at(time_ns)
-        return None if plan is None else _sample_plan(plan, time_ns)
+        return None if plan is None else _sample_plan(plan, time_ns, for_executor=for_executor)
 
     def sample_runtime(self, time_ns: int) -> GroupVector | None:
         """Sample the executed reference grid, returning None outside its coverage."""
@@ -620,7 +783,7 @@ class ActionTimeline:
         samples: dict[str, list[np.ndarray]] = {name: [] for name in self._group_dims}
         last: GroupVector | None = None
         for step in range(horizon_steps):
-            sample = self._sample_runtime(now_ns + step * dt_ns)
+            sample = self._sample_runtime(now_ns + step * dt_ns, for_executor=True)
             if sample is None:
                 if last is None:
                     return None

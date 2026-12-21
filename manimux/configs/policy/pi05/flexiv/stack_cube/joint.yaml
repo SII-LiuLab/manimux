@@ -1,0 +1,53 @@
+# Public template; select a registered training profile in a private copy.
+policy_name: Pi_05
+protocol: ws
+host: 127.0.0.1
+port: 8500
+bench_name: manimux
+task_name: stack cube
+env_cfg_type: flexiv_omnigripper_dual
+seed: 42
+robot_action_dim_info:
+  arm_dim:
+  - 7
+  - 7
+  ee_dim:
+  - 1
+  - 1
+num_envs: 1
+action_type: joint
+eval_batch: false
+checkpoint_variant: pi05-flexiv-joint
+checkpoint_source: operator_supplied_export
+train_config_name: operator_supplied_training_profile
+observation_profile: flexiv_joint
+preprocessing_contract: stack_cube_joint_3cam_v1
+repo_id: pi05-flexiv-joint
+model_path: ${paths.checkpoints}/pi05-flexiv-joint
+norm_stats_path: ${paths.checkpoints}/pi05-flexiv-joint/norm_stats.json
+norm_stats_source: operator_supplied_checkpoint_stats
+action_semantics: absolute_joint_position
+use_delta_joint_actions: false
+action_horizon: 50
+num_steps: 10
+inference_seed: 0
+image_processing: null
+backend_identity:
+  fields:
+  - task_name
+  - checkpoint_variant
+  - checkpoint_source
+  - norm_stats_path
+  - norm_stats_source
+  - train_config_name
+  - observation_profile
+  - preprocessing_contract
+  - action_semantics
+  - action_horizon
+  - num_steps
+  - inference_seed
+  - image_processing
+  aliases:
+    model_root: model_path
+  model:
+    policy_family: pi05

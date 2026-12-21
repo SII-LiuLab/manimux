@@ -1,0 +1,27 @@
+# Retimed RTC on the playback clock. The experiment sets its request interval.
+algorithm: rtc
+strategy: manimux.runtime.rtc.retimed:RetimedRtcStrategy
+inference_schedule: single_inflight
+action_start_mode: drop_infer_latency
+blend_policy_steps: 0
+handoff_skip_steps: 0
+rtc:
+  condition_source: timeline
+rtc_retime:
+  strength: 0.8
+  rotation_radius_m: 0.1
+  stationary_distance_m: 0.0002
+  min_interval_ratio: 0.35
+  runtime_substeps: 8
+  gripper_protection: true
+  match_progress: true
+  match_window_s: 0.6
+  match_resolution_steps: 0.25
+  max_position_gap_m: 0.025
+  max_rotation_gap_rad: 0.3
+  max_gripper_gap: 0.15
+  min_direction_cosine: 0.0
+  direction_window_s: 0.05
+  direction_min_displacement_m: 0.001
+  min_future_s: 0.6
+  gap_transition_s: 0.2

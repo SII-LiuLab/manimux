@@ -4,12 +4,20 @@ Both callers supply the same resolved configuration and isolated planning state.
 No device, recorder or dispatch operation belongs in this layer.
 """
 
+from __future__ import annotations
+
 from dataclasses import replace
+from typing import TYPE_CHECKING, Any
 
 from manimux.policies.base import action_interval
 from manimux.policy_adapter.pose_output import POSE_SPACE
 from manimux.runtime.timeline import ActionTimeline
-from manimux.types import ActionContext, RobotState
+from manimux.types import ActionChunk, ActionContext, GroupVector, RobotState
+
+if TYPE_CHECKING:
+    from manimux.policies.decoder import ActionDecoderClient
+    from manimux.runtime.inference import CommitSettings, InferenceStrategy
+    from manimux.runtime.position_lead import PositionLead
 
 
 def condition_overlap_fields(fields: dict, horizon_steps: int) -> dict[str, int]:
@@ -19,6 +27,9 @@ def condition_overlap_fields(fields: dict, horizon_steps: int) -> dict[str, int]
     (ChunkTrust RTC reports that budget as frozen_budget). PAINT conditions only
     on its delay prefix.
     """
+    if "runtime_overlap_steps" in fields:
+        return {"conditioned_overlap_steps": fields["runtime_overlap_steps"],
+                "frozen_steps": fields["forecast_delay"]}
     if fields.get("horizon_schedule") == "fixed_overlap":
         prefix = int(fields["prefix_steps"])
         return {"conditioned_overlap_steps": prefix, "frozen_steps": prefix}
@@ -34,6 +45,13 @@ def condition_overlap_fields(fields: dict, horizon_steps: int) -> dict[str, int]
 
 
 class PlanningContext:
+    _config: dict[str, Any]
+    _strategy: InferenceStrategy
+    _decoder: ActionDecoderClient | None
+    _timeline: ActionTimeline
+    _position_lead: PositionLead | None
+    _control_dt_ns: int
+
     @property
     def _buffer_responses(self) -> bool:
         return (
@@ -58,6 +76,41 @@ class PlanningContext:
             return admission_time_ns
         return aligned_time_ns
 
+    def _source_expired(
+        self, chunk: ActionChunk, now_ns: int, commit: CommitSettings,
+    ) -> bool:
+        if (
+            getattr(commit, "source_starts_at_commit", False)
+            or self._config["inference"]["action_start_mode"] != "drop_infer_latency"
+        ):
+            return False
+        check = getattr(self._strategy, "source_expired", None)
+        if check is not None:
+            expired: bool = check(chunk, now_ns, self._timeline)
+            return expired
+        duration = (chunk.source_offset_steps + chunk.horizon_steps - 1) * chunk.dt_ns
+        return self._decoder is not None and now_ns > chunk.observation_time_ns + duration
+
+    def _prepare_handoff(
+        self, chunk: ActionChunk, now_ns: int, state: RobotState, commit: CommitSettings,
+        last_command: GroupVector, previous_command: GroupVector,
+    ) -> ActionChunk:
+        """Prepare a candidate without changing the active reference on rejection."""
+        prepare = getattr(self._strategy, "prepare_timed_handoff", None)
+        if prepare is not None:
+            prepared: ActionChunk = prepare(
+                chunk=chunk, now_ns=now_ns, timeline=self._timeline, measured=state.groups,
+                current_command=commit.current_command, lead=self._position_lead,
+                command_velocity={
+                    name: (row - previous_command[name]) / (self._control_dt_ns * 1e-9)
+                    for name, row in last_command.items()
+                },
+            )
+            return prepared
+        if self._position_lead is not None:
+            return self._position_lead.prepare(chunk)
+        return chunk
+
     def _build_timeline(self) -> ActionTimeline:
         return ActionTimeline(
             ({name: 8 for name in self._config["robot"]["group_dims"]}
@@ -65,6 +118,7 @@ class PlanningContext:
             action_space=POSE_SPACE if self._step_ik else "joint_position",
             max_source_steps=self._config["inference"]["max_chunk_policy_steps"],
             blend_mode=self._config["inference"].get("blend_mode", "linear"),
+            sigmoid_smooth=self._config["inference"].get("sigmoid_smooth"),
             gripper_indices=((self._config["executor"].get("smooth") or {}).get(
                 "gripper") or {}).get("group_indices", {}),
             action_start_mode=self._config["inference"]["action_start_mode"],
@@ -157,6 +211,9 @@ class PlanningContext:
                 if self._config["inference"]["independent_group_decoding"] else None
             ),
         )
+        prepare = getattr(self._strategy, "prepare_decode_context", None)
+        if prepare is not None:
+            context = prepare(context)
         _, seed, source = self._decode_seed(
             state, now_ns, observation_state,
             seed_time_ns=self._adapter.decode_seed_time_ns(context),

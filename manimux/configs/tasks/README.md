@@ -30,7 +30,7 @@ evaluation:                               # one option is chosen after Finish
   - {id: count_0, label: 'Bottles in bin: 0/4', score: 0.0, success: false}
   - {id: count_4, label: 'Bottles in bin: 4/4', score: 1.0, success: true}
 # Optional: a named pose from embodiment/initial_poses/ that Prepare moves to.
-initial_pose: {config: ../embodiment/initial_poses/yam.yaml, id: raised_ready}
+initial_pose: {config: ../embodiment/initial_poses/yam_example.yaml, id: raised_ready}
 robot: {options: {move_to_start_on_connect: true}}
 ```
 

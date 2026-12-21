@@ -28,7 +28,7 @@ For the current YAM joint recipes:
   plus gripper, followed by right 6 joints plus gripper. Read the experiment's
   `policy.adapter.camera_map` for stream-to-model mapping.
 - Output is absolute joint targets with checkpoint-specific horizon and action interval.
-  Current local 50-step checkpoints use 30 Hz action points; other checkpoints can
+  A 50-step profile may use 30 Hz action points; other checkpoints can
   differ. `robot.control_hz` is the command frequency, not the model action frequency.
 - Normalization, training config, model action format, sampling seed/steps and weights
   belong to the model recipe. Runtime scheduling, executor, start/Home motion and

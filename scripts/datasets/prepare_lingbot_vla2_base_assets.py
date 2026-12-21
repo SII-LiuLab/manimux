@@ -14,10 +14,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_ROOT = REPO_ROOT / "third_party/XPolicyLab/policy/LingBot_VLA2/lingbot_vla_v2"
 DEFAULT_CHECKPOINT = REPO_ROOT / "checkpoints/pretrained/lingbot-vla-v2-6b"
 DEFAULT_PROCESSOR = REPO_ROOT / "checkpoints/pretrained/qwen3_vl_4b_processor"
-DEFAULT_STATS = (
-    REPO_ROOT
-    / "manimux/configs/policy/lingbot-vla2/yam/assets/base_projection_norm_stats.json"
-)
 DEFAULT_OUTPUT = REPO_ROOT / "checkpoints/pretrained/lingbot-vla-v2-6b-yam-projection"
 ROBOT_CONFIG = REPO_ROOT / "third_party/XPolicyLab/policy/LingBot_VLA2/robot_configs/yam_dual_absolute.yaml"
 TRAINING_TEMPLATE = SOURCE_ROOT / "configs/vla/real_robot/real_robot.yaml"
@@ -79,7 +75,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", type=Path, default=DEFAULT_CHECKPOINT)
     parser.add_argument("--processor", type=Path, default=DEFAULT_PROCESSOR)
-    parser.add_argument("--stats", type=Path, default=DEFAULT_STATS)
+    parser.add_argument("--stats", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
     output = prepare_assets(

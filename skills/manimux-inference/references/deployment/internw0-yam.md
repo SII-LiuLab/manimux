@@ -62,10 +62,3 @@ The operator performs Prepare, Warmup, Start and Finish. Reuse compatible runnin
 services. Custom history strategies use refill-triggered, single-inflight Async;
 progress-triggered and multi-inflight scheduling are rejected. Unsupported sampler
 algorithms are rejected at construction.
-
-## Verification
-
-Offline validation should cover time-addressed lookup, request-cadence independence,
-reset boundaries and wire fields. Verify fixed-seed request/session parity against
-the selected checkpoint without constructing physical drivers. Keep benchmark
-measurements and study results local; these checks do not establish physical success.

@@ -51,6 +51,7 @@ class CommitSettings:
     current_command: GroupVector
     blend_steps: int
     anchor_source: str
+    source_starts_at_commit: bool = False
 
 
 @runtime_checkable
@@ -231,7 +232,10 @@ class DefaultChunkStrategy:
         last_command: GroupVector,
     ) -> CommitSettings:
         del response
-        command_blend = self._config["inference"].get("blend_mode") == "command_cubic"
+        command_blend = (
+            self._config["inference"].get("blend_mode") == "command_cubic"
+            or self._config["inference"].get("handoff") == "sigmoid_smooth"
+        )
         return CommitSettings(
             current_command=copy_group_vector(last_command if command_blend else measured),
             blend_steps=self._config["inference"]["blend_policy_steps"],

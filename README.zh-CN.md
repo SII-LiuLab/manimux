@@ -44,6 +44,8 @@ ManiMux 位于策略服务与机器人硬件之间，负责观测/动作适配�
 
 启用 [Train-time RTC 前缀修复](https://sii-liulab.github.io/manimux/guideline.html#train-time-rtc) 时，ManiMux 会在启动握手阶段检查模型服务是否支持该选项。
 
+[Retimed RTC](https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc) 为多臂轨迹分配统一的播放时间，并支持断档恢复。完整动作块还可单独启用 [Sigmoid 衔接](https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff)或[关节速度前馈补偿](https://sii-liulab.github.io/manimux/guideline.html#position-lead)。运行 `python -m scripts.validation.retimed_rtc_probe` 即可使用合成数据验证，无需连接机器人或模型服务。
+
 ## 快速开始
 
 需要 **Python 3.11 或 3.12**，以及 [uv](https://docs.astral.sh/uv/)。
