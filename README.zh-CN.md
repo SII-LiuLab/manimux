@@ -92,6 +92,11 @@ uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml
 RoboGUI 页面获得焦点时，可使用按钮文字后的[快捷键](https://sii-liulab.github.io/manimux/guideline.html#robogui-shortcuts)。
 `P` 暂停；`F` 结束本轮，机器人可能继续回 Home，不是急停。
 
+### 机械臂示例
+
+[RealMan RM65-6FB](manimux/embodiments/arm/realman/README.md) 提供六轴状态读取和单次关节点位控制。
+[使用指南](https://sii-liulab.github.io/manimux/guideline.html#realman-rm65-example)包含离线检查和只读工位示例。
+
 ### 第一次上真机前
 
 真机命令都会读取一份私有工位文件，里面绑定 CAN/IP、相机序列号、服务地址和 checkpoint 根目录。按机器人从模板复制一次再填写（[工位指南](skills/manimux-station-setup/references/station.md)）：

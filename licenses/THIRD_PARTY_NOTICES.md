@@ -13,6 +13,16 @@ no gripper or external force sensor; mesh references were made relative. The
 upstream Apache-2.0 license is retained in that component's `LICENSE.txt`.
 RDK libraries and the local Python binding are not distributed with ManiMux.
 
+## RealMan RM65-6FB model asset
+
+`manimux/embodiments/arm/realman/assets/rm65_6fb.urdf` derives from
+[RealManRobot/rm_models](https://github.com/RealManRobot/rm_models/tree/cff49bb40f5ed0728505c03bff0e521a0dc21acd/RM65/urdf/RM65-6FB),
+revision `cff49bb40f5ed0728505c03bff0e521a0dc21acd`, Copyright 2024
+realman-robotics, Apache-2.0. Joint origins, axes, and limits are preserved.
+Visual, collision, and inertial elements are omitted. The component's
+`assets/` directory retains the upstream notice and Apache-2.0 license.
+No RealMan SDK code, binaries, or meshes are distributed with ManiMux.
+
 ## ChunkTrust PI-family AHS numerical core
 
 `manimux/runtime/chunktrust/_pi_ahs.py` is copied byte-for-byte from
