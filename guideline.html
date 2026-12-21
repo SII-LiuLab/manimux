@@ -1015,7 +1015,7 @@ the example plays a complete chunk on receipt, so network latency remains observ
 and decoding. Outside refill mode, only the default <code>0.4</code> is tolerated and ignored;
 other explicit values, including <code>null</code>, are rejected. If a preset supplies another
 value, use a different preset or override it to <code>0.4</code> when changing triggers.</p>
-<p><code>first_step_when_ready</code> starts row zero when the result is accepted. Use it for the
+<p><code>first_step_when_ready</code> starts playback when the result is accepted. Use it for the
 serial examples below. <code>drop_infer_latency</code> keeps the observation-based action
 clock and discards source rows whose times have passed before acceptance. Use it
 for the asynchronous examples. Neither setting changes the recorded observation
@@ -1125,10 +1125,11 @@ overrides dt with <code>trajectory_duration_s / (H - 1)</code>. Alternatively,
 For <a href="#retimed-rtc">retimed RTC</a>, these are base intervals before
 redistributing motion time.</p>
 <p>K rows span <code>(K - 1) * dt</code> between their first and last targets. Ordinary serial,
-serial ACT and BID additionally hold the last row for one interval, giving K * dt
-for K usable rows. AAC/AutoHorizon do not add that interval. Thus 12 rows at 30 Hz
-span about 0.367 s, or 0.4 s with the last-row hold; the control-loop rate does not
-change these times.</p>
+serial ACT, BID, AAC and AutoHorizon additionally hold the last row for one policy
+interval, giving <code>K * dt</code> from the first target through the final hold.
+For example, 12 usable rows at 30 Hz cover 0.4 s. If a dense IK trajectory includes
+substeps leading to the first target, serial playback starts those substeps at
+acceptance and adds their duration to that window.</p>
 <table>
 <thead>
 <tr>
@@ -1453,7 +1454,8 @@ handoff or handoff skip is supported. Cross-chunk blending remains separate.</p>
 </code></pre>
 <p><code>coefficient</code> must be non-negative: zero weights overlapping predictions equally;
 positive values favor older contributing predictions. The default is <code>0.01</code>.
-No <code>temporal_ensemble.enabled</code> flag is needed for this algorithm.</p>
+No <code>temporal_ensemble.enabled</code> flag is needed for this algorithm.
+Only accepted predictions set the time origin and contribute to later averages.</p>
 <p>Standalone asynchronous ACT permits a positive <code>blend_policy_steps</code>, which adds a
 separate handoff blend. Keep it zero to use only temporal ensembling.</p>
 <h3 id="serial-act-with-a-configurable-execution-horizon">Serial ACT with a configurable execution horizon</h3>
@@ -1542,7 +1544,11 @@ The checkpoint, 30-step horizon, action frames and direct executor are unchanged
 Unlike RTC, PAINT does not accept <code>null</code> for its initial delay. Its delay estimate
 must cover observation age, queueing, transport, inference and decoding; higher
 observed delays can make the window infeasible. Select K and d for the actual model
-horizon and measured latency.</p>
+horizon and measured latency. The forecast sets the conditioning prefix length.
+Even if a reply arrives later, the timeline skips the elapsed rows and can use
+the remaining actions. The delay history records one sample per conditioned
+reply. For accepted plans it counts only rows skipped due to latency, excluding
+any configured handoff skip. Expired plans and stale references remain invalid.</p>
 <p>Warmup uses the selected configuration's scheduler, sampling algorithm, decoder,
 IK and executor on an isolated preview timeline. Serial waits for its configured prefix;
 asynchronous and conditioned methods use the same progress triggers as rollout.
@@ -1600,7 +1606,10 @@ example or use an absolute path.</p>
 </tr>
 </tbody>
 </table>
-<p>AAC's <code>"backward"</code> selector is distinct from <code>algorithm: bid_backward</code>.</p>
+<p>AAC requires <code>policy.action_decoding: inline</code> even with serial scheduling.
+Its <code>"backward"</code> selector uses the last accepted prediction. Rejection preserves
+that history. Pause, Home and rollout reset clear it and discard pending replies.
+The separate <code>algorithm: bid_backward</code> has its own selection rules.</p>
 </section>
 <section aria-labelledby="autohorizon" class="guide-page" data-page-id="autohorizon" data-title="AutoHorizon" hidden=""><h2 id="autohorizon">AutoHorizon</h2>
 <pre><code class="language-yaml">inference:
@@ -1837,8 +1846,9 @@ RTC + ACT + multi-inflight:</p>
 Keep its algorithm and method parameters. Streaming PAINT requires
 <code>drop_infer_latency</code> and zero blending/skip. Add ACT to RTC/PAINT as shown above.</p>
 <p>RTC/PAINT replies can be rejected when the plan they were conditioned on has already
-been replaced. PAINT also rejects replies that arrive beyond the usable conditioned
-prefix. A higher upload rate can increase such rejections; it does not remove model
+been replaced. PAINT accepts a shorter remaining trajectory when it outlasts
+the forecast and still passes the usual validity checks. A higher upload rate
+can increase stale-reference rejections. It does not remove model
 latency or guarantee uninterrupted execution.</p>
 <h3 id="minimum-execution-horizon">Minimum plan hold time for continuous inference</h3>
 <p><strong>Primary use: continuous multi-inflight inference</strong>, where completed
@@ -2344,7 +2354,9 @@ oversized requests are rejected before dispatch rather than clipped.</p>
 <p>Motion and policy calls share one bounded mailbox, timeline, executor, pause and Finish.
 Only one state-changing call runs at a time. Identical request retries return saved receipts;
 changed arguments or overlapping calls are rejected. A timeout or cancellation waits for
-an acknowledged hold. Planning is drained before another call is admitted. RoboGUI Start
+an acknowledged hold. Cancellation blocks new task commands once the runtime
+accepts it. A command already submitted to the controller cannot be recalled.
+Planning is drained before another call is admitted. RoboGUI Start
 and Pause remain authoritative. Backend history is shared between calls and resets per rollout.</p>
 <p>Primitive planning and execution use the tool call timeout. The inference setting
 <code>max_plan_age_s</code> applies to VLA predictions. The Franka primitive example
@@ -2558,6 +2570,10 @@ state unknown and keeps another Prepare blocked until the runtime reports comple
 Pause holds the position measured when pausing; Home replaces it with the reached Home pose.
 These targets stay fixed until the next transition, rather than following hand movement
 or drift. Pause / Hold is position control, not a manual-drag mode.</p>
+<p>AAC, AutoHorizon, ACT and PAINT discard their current plan and pending replies
+on Pause. Resume requests a prediction from fresh feedback. The runtime rechecks
+local controls before sending a command. Pause and Finish cannot undo a command
+already sent to the controller.</p>
 <ol>
 <li>Use <strong>Prepare Run</strong> for a free trial. For a scored trial, reset the scene, select <strong>Layout</strong>, then click <strong>Prepare Experiment</strong>; its Top reference is attached automatically.</li>
 <li>Press <kbd>T</kbd> or click the Top layout reference's expand icon to fill this browser window. Press <kbd>T</kbd>, <kbd>Esc</kbd> or the close button to return.</li>

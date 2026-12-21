@@ -142,7 +142,9 @@ def inference_parameters(*, executor: dict, **options) -> dict:
         options.get("algorithm") == "act_temporal_ensemble"
         and options.get("inference_schedule") == "serial"
     )
-    progress_async = options["algorithm"] == "async" and options.get("request_trigger") == "progress"
+    progress_async = (
+        options["algorithm"] == "async" and options.get("request_trigger") == "progress"
+    )
     # Serial ACT and progress-triggered Async consume the shared step count directly.
     if options.get("chunk_policy_steps") is not None and not (serial_act or progress_async):
         paths = {
@@ -327,6 +329,8 @@ def validate_runtime_parameters(config: dict) -> None:
         _validate_chunktrust_runtime(config)
     if settings["min_plan_hold_policy_steps"] and config["policy"]["action_decoding"] != "inline":
         raise ValueError("min_plan_hold_policy_steps requires inline action decoding")
+    if settings["algorithm"] == "aac" and config["policy"]["action_decoding"] != "inline":
+        raise ValueError("AAC requires inline action decoding")
     ensemble = (settings.get("temporal_ensemble") or {}).get("enabled", False)
     candidate_aac = settings["algorithm"] == "aac" and (
         settings["inference_schedule"] != "serial" or ensemble
@@ -381,7 +385,9 @@ def validate_runtime_parameters(config: dict) -> None:
         config["inference"]["request_trigger"] == "progress"
         and config["inference"]["chunk_policy_steps"] >= config["policy"]["horizon_policy_steps"]
     ):
-        raise ValueError("progress chunk_policy_steps must be smaller than policy.horizon_policy_steps")
+        raise ValueError(
+            "progress chunk_policy_steps must be smaller than policy.horizon_policy_steps"
+        )
     if (
         config["inference"]["handoff"] == "waypoint"
         and config["policy"]["action_decoding"] != "process"
@@ -553,7 +559,10 @@ def validate_inference_parameters(values: dict, executor: dict, *, provided=froz
         and values["action_start_mode"] == "drop_infer_latency"
         and values["handoff"] == "blend"
     ):
-        raise ValueError("negative handoff_skip_steps requires single-inflight Async with latency drop and blend handoff")
+        raise ValueError(
+            "negative handoff_skip_steps requires single-inflight Async "
+            "with latency drop and blend handoff"
+        )
     if values["action_start_mode"] not in ACTION_START_MODES:
         raise ValueError(
             "inference.action_start_mode must be one of "

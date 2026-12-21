@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 import zarr
@@ -187,9 +188,9 @@ def run(directory, *, serial=False):
         if serial
         else RetimedRtcStrategy(config, kinematics=SimpleNamespace(models={"arm": Model()}))
     )
-    runtime = OfflineRuntime(config, directory, strategy=strategy, clock=clock)
     worker = Worker(clock)
-    runtime._worker = worker
+    with patch("manimux.runtime.edge.PolicyWorkerClient", return_value=worker):
+        runtime = OfflineRuntime(config, directory, strategy=strategy, clock=clock)
     result = runtime.run()
     root = Path(result.episode_dir)
     events = [json.loads(line) for line in (root / "events.jsonl").read_text().splitlines()]
