@@ -29,6 +29,12 @@ only when the assembly file matches that digest. Older manifests without an asse
 digest retain all recorded bindings for comparison. Ignore a new station binding
 only when the verified current assembly and camera recipe leave it unused.
 Full bindings remain in the original session manifests.
+For history comparison, a newly added top-level `initial_poses` reference can
+match an older assembly only if the current bytes match the current digest,
+removing that single line reproduces the saved digest and the resolved start
+joints agree. All other assembly content and effective robot options remain checked.
+An on-demand catalog's generated recipe route is normalized to its declared endpoint
+for progress comparison; model recipe, backend identity and custom routes remain checked.
 
 Formal studies use `run --config-list ... [--experiment-id ...]`. Any concrete
 runtime variant can also use `run --config` for interactive unscored trials, or
@@ -44,9 +50,18 @@ ID selection use the same `<root>/<collection>/<task>/<variant>/session-…` out
 
 `RuntimeSessionService` accepts idle selection after recovery and evaluation. It
 checks shared service contracts before creating a session and rejects incompatible
-switches. Collections may enumerate incompatible services, but camera/model launchers
-require an explicit ID when their recipes differ. No automatic service restart or hot
-model reload. Starting-pose-only changes are compatible and take effect at Prepare.
+switches. An experiment-list request does not authorize automatic model replacement. Keep
+manual model/runtime commands unless that automation is explicitly requested.
+Collections may enumerate incompatible services, but camera/model launchers
+require an explicit ID when their recipes differ unless `policy_switching: on_demand`
+delegates model loading to the generic policy catalog. That catalog requires matching
+robot/camera services and loads the selected model on the next connection at Prepare.
+The catalog's 120-second load deadline is covered by a connection/HELLO timeout of
+at least 130 seconds and a worker readiness timeout of at least 150 seconds, with
+20 seconds beyond the effective connection timeout. Longer configured waits are
+preserved. Startup, connection and display-only warmup waits remain in manifests
+but do not change scientific fingerprints; executable inference deadlines do.
+Starting-pose-only changes are compatible and take effect at Prepare.
 The selection menu lists service-compatible methods. Remaining Trials uses all
 methods in the selected task's collection.
 For XPolicyLab, `policy.action_dt_s` is runtime-owned and may change between
@@ -123,6 +138,11 @@ does not clear faults or authorize another Prepare.
 `runtime/lifecycle.py` publishes `runtime_shutdown` during blocking cleanup. A dedicated
 thread owns its ZMQ publisher; it never reads or commands hardware. Phases are stopping,
 homing, closing, finalizing and release_blocked, scoped by run_dir and episode_id.
+Preparation failures must adopt the pending episode's shutdown identity even when
+the previous episode is finalized. A fresh dashboard may rejoin a `release_blocked`
+owner with a nonempty session, episode and recovery token. Rejoining enables only
+the recovery panel; Home or supported release still requires explicit operator
+confirmation. Existing dashboard ownership rejects other sessions and episodes.
 The embodiment's `observe_release` callback reports a manual gate without importing
 GUI code. The dashboard blocks controls during cleanup and uses this heartbeat
 separately from achieved-state freshness. Reporter liveness does not prove motion
@@ -215,7 +235,8 @@ updates its source offset only on accepted plans and adds `timeline.cursor(now)`
 to count latency-trimmed rows like RTC/PAINT. Reset clears accepted progress;
 warmup and rejected responses do not advance it. The scheduler still owns capacity,
 and this mode does not consult `refill_threshold_s`. Validate K < H, no source cap,
-`drop_infer_latency` or `first_step_when_ready`, and no waypoint or skipped-row handoff.
+`drop_infer_latency` or `first_step_when_ready`, and blend handoff. The shared
+`handoff_skip_steps` rules still apply.
 With `first_step_when_ready` and an uncropped adapter output, progress starts at
 zero on activation, so K policy intervals pass before the next submission.
 With progress-triggered Async, a complete first chunk on the observation clock
@@ -435,6 +456,15 @@ assembled offline model, with camera slots and per-group display styles.
 The standalone dashboard requires one of these selections; it never assumes a robot
 from installed SDKs or station device names. `--list-robots` works without a selection.
 Do not create a second kinematic definition just for display.
+
+Runtime selection metadata supplies pose-specific study roots and compatible imported
+history for the Trials summary. `study_choices` covers the entire collection. The
+summary filters it by task. Only service-compatible `experiment_choices` appear in
+the switching menu. Use the same pose-preservation rule as method switching;
+task switches restore task defaults. Resolve this metadata once per selection, keeping
+catalog defaults intact. Actual pose selection still validates existing destination
+records before creating a session. Both layout repeats and aggregate progress must
+read the selected pose's records; revisiting a pose restores its progress.
 
 The [page shortcuts](../../../guideline.html#robogui-shortcuts) activate the existing
 Viser button IDs. Each browser tab uses its letter-shortcut preference for the

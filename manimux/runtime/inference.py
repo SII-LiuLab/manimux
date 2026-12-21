@@ -284,7 +284,7 @@ _STRATEGY_BUILTINS: dict[str, InferenceStrategyFactory | str] = {
     "async": DefaultChunkStrategy,
     "serial": DefaultChunkStrategy,
     "rtc": "manimux.runtime.rtc.strategy:RtcInferenceStrategy",
-    "train_time_rtc": "manimux.runtime.train_time_rtc:TrainTimeRtcInferenceStrategy",
+    "train_time_rtc": "manimux.runtime.train_time_rtc:build_train_time_rtc_strategy",
     "act_temporal_ensemble": "manimux.runtime.temporal_ensemble:ACTTemporalEnsembleStrategy",
     "aac": "manimux.runtime.aac:AacInferenceStrategy",
     "bid_backward": "manimux.runtime.bid:BidBackwardStrategy",
@@ -292,6 +292,8 @@ _STRATEGY_BUILTINS: dict[str, InferenceStrategyFactory | str] = {
     "autohorizon": "manimux.runtime.autohorizon:AutoHorizonInferenceStrategy",
     "chunktrust_ahs": "manimux.runtime.chunktrust.strategy:ChunkTrustAhsStrategy",
     "chunktrust_ahs_rtc": "manimux.runtime.chunktrust.rtc:ChunkTrustAhsRtcStrategy",
+    "async_ahs": "manimux.runtime.async_horizon:AsyncAhsStrategy",
+    "async_autohorizon": "manimux.runtime.async_horizon:AsyncAutoHorizonStrategy",
 }
 
 INFERENCE_ALGORITHMS = frozenset(_STRATEGY_BUILTINS)

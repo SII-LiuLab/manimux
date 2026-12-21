@@ -16,8 +16,9 @@ class ExperimentChoice:
     config: dict
     sha256: str
 
-    def metadata(self) -> dict:
+    def metadata(self, *, study_config: dict | None = None) -> dict:
         run = self.config["run"]
+        study_run = (self.config if study_config is None else study_config)["run"]
         return {
             "id": self.id, "label": self.label, "config_path": str(self.path),
             "task": run["task_prompt"],
@@ -25,10 +26,10 @@ class ExperimentChoice:
             "initial_pose": initial_pose_metadata(self.config),
             # Enough for the operator UI to count every method's remaining trials.
             "study": {
-                "output_dir": str(run["output_dir"]),
-                "history_sessions": [str(p) for p in run.get("history_sessions", [])],
-                "experiment_template": run.get("experiment_template"),
-                "research_defaults": {key: run.get(key, "") for key in ("experiment_name", "condition")},
+                "output_dir": str(study_run["output_dir"]),
+                "history_sessions": [str(p) for p in study_run.get("history_sessions", [])],
+                "experiment_template": study_run.get("experiment_template"),
+                "research_defaults": {key: study_run.get(key, "") for key in ("experiment_name", "condition")},
             },
         }
 

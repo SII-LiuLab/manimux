@@ -254,6 +254,9 @@ class XPolicyLabWsPolicyModel:
             if condition is not None:
                 raise ValueError("AutoHorizon cannot be combined with RTC sampling")
             return {"mode": "autohorizon"}
+        trace = self.capabilities().backend_metadata.get("model", {}).get("denoise_trace", {})
+        if sampling.get("mode") == "default" and trace.get("request_control") is True:
+            sampling["return_denoise_trace"] = bool(getattr(request, "return_denoise_trace", False))
         return sampling
 
     def _process_result(self, result, request, snapshot):
@@ -316,6 +319,8 @@ class XPolicyLabWsPolicyModel:
             return {
                 "mode": "train_time_rtc",
                 "prefix_steps": request.prefix_steps,
+                **({"horizon_selection": request.horizon_selection}
+                   if request.horizon_selection != "fixed" else {}),
                 **({"repair_prefix": True} if request.repair_prefix else {}),
                 "action_condition": condition,
                 "condition_weights": weights,

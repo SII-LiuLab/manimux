@@ -407,7 +407,7 @@ An agent should ask when this is unclear, and reuse an existing answer for ongoi
 <p><strong>Current Pi05 / YAM study.</strong> Requires installed hardware/model environments,
 the checkpoint selected by the recipe, and a configured station. Run from the repository
 root in four terminals, using the same config list in cameras, model and runtime.</p>
-<p><strong>YAM fault shutdown:</strong> a camera/model failure stops task execution and requests zero Home only when robot connection and control health checks pass. Measured arrival is checked before opening grippers or closing motor control. If Home or feedback validation fails, the runtime retains control ownership and displays a persistent <strong>Hardware recovery</strong> panel in RoboGUI. Check <strong>Home path is clear</strong> and click <strong>Retry Home and finish</strong>, or physically support all arms and secure payloads, check the support confirmation and click <strong>Confirm support and release motor control</strong>. Release does not Home. There is no terminal input. Disconnection, timeout and stale requests never authorize release; without a GUI recovery channel, the process remains blocked. Do not kill that process or start another runtime while it owns the arms. This requires hardware validation and does not guarantee support after a drive fault or power loss.</p>
+<p><strong>YAM fault shutdown:</strong> a camera/model failure stops task execution and requests zero Home only when robot connection and control health checks pass. Measured arrival is checked before opening grippers or closing motor control. If Home or feedback validation fails, the runtime retains control ownership and displays a persistent <strong>Hardware recovery</strong> panel in RoboGUI. Check <strong>Home path is clear</strong> and click <strong>Retry Home and finish</strong>, or physically support all arms and secure payloads, check the support confirmation and click <strong>Confirm support and release motor control</strong>. Release does not Home. There is no terminal input. If only the dashboard must be restarted, the fresh dashboard can reconnect to the blocked runtime and restore this panel without moving the robot; confirmations must be entered again. Keep the owning runtime running. Disconnection, timeout and stale requests never authorize release; without a GUI recovery channel, the process remains blocked. Do not kill that process or start another runtime while it owns the arms. This requires hardware validation and does not guarantee support after a drive fault or power loss.</p>
 <p>YAM Home keeps the Home target after interpolation and waits without an arrival deadline. Position error and speed must stay within the release limits continuously for <code>home_settle_duration_s: 0.25</code>, configured in <code>configs/embodiment/arm/yam.yaml</code>. While waiting, logs report joint error and speed every five seconds. Hardware feedback checks remain active; loss of control health stops motion rather than being ignored. The retired <code>home_settle_timeout_s</code> setting in old snapshots is ignored with a warning. RoboGUI displays <strong>Returning Home</strong>, <strong>Saving rollout</strong> or <strong>Actuator release blocked</strong> while cleanup owns the robot; its cleanup heartbeat does not certify motor health. Runtime and dashboard changes require restarting both processes after safe release; a browser refresh alone does not load Python changes.</p>
 <h3 id="1-camera-service">1 · Camera service</h3>
 <pre><code class="language-bash">envs/yam/.venv/bin/python -m manimux.servers.camera.server \
@@ -542,6 +542,11 @@ RTC uses a 16-step minimum window, beta 10 and conditions sampled from the
 executing timeline. The EE model re-expresses absolute flange conditions against
 its new request observation before training normalization. Both EE choices use
 100 Hz Direct execution with the same diffIK limits.</p>
+<p>Automatic model deployment is a separate opt-in workflow. Use this example only
+when that workflow is explicitly requested. A request to switch experiments or
+launch once does not imply automatic model replacement. For manual deployment,
+omit <code>policy_switching</code> and use matching explicit
+<code>--experiment-id</code> values for the model and runtime commands.</p>
 <p><code>policy_switching: on_demand</code> enables model changes through the
 list's shared policy service. Launch that service with
 <code>python -m manimux.servers.policy --config-list &lt;list&gt;</code> without
@@ -550,11 +555,18 @@ Select a Method in RoboGUI after Finish, evaluation and recovery are complete.
 Next Prepare loads the selected model if necessary; the same model's Serial/RTC
 choices reuse weights. Activate Warmup before Start; a new model must compile
 its sampler again. Only one model occupies GPU memory at a time.</p>
+<p>On-demand loading has a 120-second model startup limit. The catalog gives
+the client at least 130 seconds for the connection and HELLO handshake, and the
+policy worker at least 150 seconds to report readiness. Longer configured waits
+are retained. These startup budgets do not extend normal inference deadlines.</p>
 <p>Model changes retain strict backend identity checks. Changing an active
 rollout or replacing a model with an open client connection is rejected.
 Robot and camera bindings must match across the catalog. Each method records
 into its own directory under the list's recording root. The complete service
 commands are in the Pi05 Flexiv deployment runbook.</p>
+<p>Enabling model selection preserves compatible historical progress: the generated
+connection route is a transport setting, while checkpoint, sampling and execution
+conditions remain part of the history compatibility check.</p>
 
 <p>Optional collection-compression simulation belongs to the Pi05 Flexiv model
 inputs. Set <code>policy_server.image_processing.type: jpeg_h264_single_frame</code>
@@ -1412,6 +1424,9 @@ continue from the previous IK solution. This leaves measured model observations 
 and does not impose a joint-step limit or guarantee IK branch continuity.</p>
 </section>
 <section aria-labelledby="train-time-rtc" class="guide-page" data-page-id="train-time-rtc" data-title="Train-time RTC" hidden=""><h2 id="train-time-rtc">Train-time RTC</h2>
+<p>Pi05 TT-RTC can select its next inference boundary with <code>train_time_rtc.horizon_selection: autohorizon</code> or <code>ahs</code>; the default is <code>fixed</code>. These combinations require a fixed trained prefix, single-inflight inline joint decoding and a backend advertising the matching adaptive capability. The default <code>horizon_schedule: source_progress</code> uses K as a source-progress request threshold while the previous chunk continues during inference.</p>
+<p>AHS also supports <code>horizon_schedule: fixed_overlap</code>: K counts executable suffix actions. Request at K-d, condition on the segment's final d actions, wait until K before accepting an early response, and hold at K if late. Crop d rows from both new actions and velocity trace before selecting the next K. The first chunk has no prefix to crop. This requires <code>first_step_when_ready</code>, zero blending/skip, <code>min_execute_policy_steps: null</code>, and candidates satisfying d &lt; min(K) and max(K) &le; H-d. It is a local fixed-boundary composition; physical task performance is unvalidated. See the <a href="skills/manimux-inference/references/inference.md#train-time-rtc">TT-RTC contract</a> for indexing, recovery and recorded timing fields.</p>
+<p>AutoHorizon supports the same <code>fixed_overlap</code> schedule while retaining its full-prediction attention selector. Convert its source endpoint N to <code>K = max(d+1, N-offset)</code>, with offset d for a conditioned response and zero for the first or recovery chunk. The d+1 floor allows progress before the next overlap request; original N, requested suffix length, effective K and floor use are recorded separately. This is a local scheduling adaptation, and AHS latency measurements do not establish AutoHorizon latency.</p>
 <p>VLASH-trained Pi05 uses the separate <code>Pi_05_VLASH</code> backend and <code>inference.algorithm: vlash</code>. Set <code>inference.vlash.delay_policy_steps</code> within the checkpoint's trained range and <code>inference.vlash.min_execute_policy_steps</code> for the observation-relative request window. It conditions on the outgoing action immediately before takeover, while keeping the current images; it does not freeze a denoising prefix. Use inline joint decoding, Direct, and zero blending/rate mapping. See the <a href="skills/manimux-inference/references/deployment/pi05-yam.md#vlash-trained-joint-checkpoints">VLASH deployment contract</a>.</p>
 <p>Pi05 and OpenWAM support <code>inference.train_time_rtc.repair_prefix: true</code> (default: <code>false</code>). After sampling and output transforms, it exactly restores the request-aligned old-chunk prefix before latency trimming. New suffix actions and scheduling are unchanged. This option requires a Pi05 or OpenWAM train-time RTC backend with prefix-repair support. The startup handshake checks this capability. Use a new experiment variant ID for repaired trials.</p>
 <p>Prefix-trained UMI-DP checkpoints use <code>algorithm: train_time_rtc</code> and <code>inference_schedule: single_inflight</code>. They advertise the separate <code>train_time_rtc</code> sampling capability; ordinary RTC guidance checkpoints do not support this mode.</p>
@@ -1604,6 +1619,9 @@ Asynchronous scoring compares overlapping future action times; its K counts futu
 rows remaining after latency alignment, not already-expired source rows.</p>
 </section>
 <section aria-labelledby="optional-algorithm-composition" class="guide-page" data-page-id="optional-algorithm-composition" data-title="Supported combinations" hidden=""><h2 id="optional-algorithm-composition">Supported combinations</h2>
+<h3>Async with adaptive execution length</h3>
+<p><code>async_ahs</code> and <code>async_autohorizon</code> combine ordinary Pi05 predictions with a fixed overlap schedule. Set <code>async_horizon.overlap_policy_steps: 4</code>, <code>inference_schedule: single_inflight</code>, <code>request_trigger: algorithm</code> and <code>action_start_mode: first_step_when_ready</code>. For a selected K-row segment, request at K−4, wait until K before switching, and hold the final target if the response is late. Discard four new source rows before playing the selected suffix; bootstrap and missed-trigger recovery discard none. No old actions are supplied to the model.</p>
+<p>AHS selects from the remaining action/velocity suffix; its candidates must fit H−4 and exceed four. AutoHorizon keeps the model's attention decision N and executes <code>K=max(5,N-offset)</code>, recording any floor separately. This local composition requires Pi05 JAX joint14/H50, inline decoding, Direct execution and zero blending/skip. With request-controlled traces, one compatible Pi05 backend can serve both profiles. Otherwise use separate manual launches. See the <a href="skills/manimux-inference/references/inference.md#ordinary-pi05-with-adaptive-fixed-overlap">timing and recording contract</a>; offline checks do not establish real-model latency or task success.</p>
 <p>Choose one base <code>algorithm</code>. Add ACT with <code>temporal_ensemble.enabled</code>, or select
 AAC's execution horizon through <code>bid.execution_horizon</code>. Merely adding an <code>rtc</code>,
 <code>paint</code> or <code>aac</code> parameter block does not activate a second algorithm.</p>
@@ -2010,7 +2028,9 @@ Selection is available only after rollout cleanup, evaluation and recovery are c
 Within a task, changing methods preserves an operator-selected pose when available; changing tasks
 restores the new task's default. Nondefault poses record under <code>&lt;variant&gt;__pose_&lt;pose-id&gt;</code>,
 with separate progress and a frozen initial target. Selecting the default again returns to the original
-variant's records. No extra experiment YAML is required.</p>
+variant's records. The Trials summary reads each method's corresponding pose directory:
+an untested pose starts at zero, and revisiting a pose restores its scored progress.
+Existing recordings are preserved. No extra experiment YAML is required.</p>
 <p>YAM startup motion requires <code>robot.options.execute: true</code> and
 <code>move_to_start_on_connect: true</code>. After all arms connect and pass health checks,
 both arms move to their selected initial targets concurrently over the configured duration,
@@ -2441,6 +2461,10 @@ its width; newer Viser versions dock it on the right automatically.</p>
 <p><strong>Run controls</strong> stay in the same place; diagnostic <strong>Run details</strong>
 start collapsed. Switching method or initial pose keeps your selected layout for the same
 task when it remains available. Each task remembers its own selection during this GUI session.</p>
+<p>The method menu lists choices compatible with the running services. The Trials summary
+counts every method for the current task, including those that require a service change.
+Methods that support your selected starting pose use its history. Other methods use
+their own default pose.</p>
 <p>Start/Pause show the requested state until the runtime confirms it. Prepare and Home
 show their current phase and elapsed time. A progress heartbeat means the reporter is alive,
 not that the robot has reached its target. If the heartbeat is lost, the UI marks hardware

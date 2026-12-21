@@ -106,7 +106,7 @@ class PreviewPlanner(PlanningContext):
         )
 
     def replacement_ready(self):
-        return self._timeline.replacement_ready(self._clock.now_ns(), self._min_execute_steps)
+        return self._replacement_ready(self._clock.now_ns())
 
     def accept(self, chunk, response, state):
         if chunk.action_space != self._timeline.action_space:

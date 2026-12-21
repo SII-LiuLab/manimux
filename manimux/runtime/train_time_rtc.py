@@ -26,6 +26,15 @@ class TrainTimeRtcRequest(InferenceRequest):
     condition_weights: np.ndarray | None = None
     prefix_steps: int = 0
     repair_prefix: bool = False
+    horizon_selection: str = "fixed"
+
+
+def validate_prefix_repair(enabled: bool, capabilities: PolicyCapabilities) -> None:
+    if enabled and not capabilities.train_time_rtc_prefix_repair:
+        raise RuntimeError(
+            "train_time_rtc.repair_prefix requires a backend that supports prefix repair. "
+            "Update the model service or disable repair_prefix"
+        )
 
 
 class TrainTimeRtcInferenceStrategy(RtcInferenceStrategy):
@@ -36,6 +45,10 @@ class TrainTimeRtcInferenceStrategy(RtcInferenceStrategy):
         self._delay_estimator = options["delay_estimator"]
         self._fixed_prefix_steps = options["fixed_prefix_steps"]
         self._repair_prefix = options["repair_prefix"]
+        self._adaptive_horizon = None
+        if options["horizon_selection"] != "fixed":
+            from manimux.runtime.train_time_rtc_horizon import TrainTimeRtcHorizon
+            self._adaptive_horizon = TrainTimeRtcHorizon(config)
         identity = (config["policy"].get("expected_backend") or {}).get("model", {})
         continuation_method = identity.get("continuation", {}).get("method")
         if (continuation_method is None and identity.get("policy_family") == "openwam"
@@ -66,6 +79,8 @@ class TrainTimeRtcInferenceStrategy(RtcInferenceStrategy):
 
     def reset(self) -> None:
         super().reset()
+        if self._adaptive_horizon is not None:
+            self._adaptive_horizon.reset()
         self._last_model_latency_ns: int | None = None
         self._prefix_forecasts: dict[int, dict[str, object]] = {}
 
@@ -116,11 +131,9 @@ class TrainTimeRtcInferenceStrategy(RtcInferenceStrategy):
         return frozenset({"default", "train_time_rtc"})
 
     def validate_capabilities(self, capabilities: PolicyCapabilities) -> None:
-        if self._repair_prefix and not capabilities.train_time_rtc_prefix_repair:
-            raise RuntimeError(
-                "train_time_rtc.repair_prefix requires a backend that supports prefix repair. "
-                "Update the model service or disable repair_prefix"
-            )
+        validate_prefix_repair(self._repair_prefix, capabilities)
+        if self._adaptive_horizon is not None:
+            self._adaptive_horizon.validate_capabilities(capabilities)
 
     def _hard_prefix(self, submission: InferenceSubmission) -> InferenceSubmission:
         source = submission.request
@@ -145,6 +158,7 @@ class TrainTimeRtcInferenceStrategy(RtcInferenceStrategy):
             condition_weights=weights,
             prefix_steps=count,
             repair_prefix=self._repair_prefix,
+            horizon_selection=self._config["inference"]["train_time_rtc"]["horizon_selection"],
         )
         return InferenceSubmission(
             request=request,
@@ -180,6 +194,21 @@ class TrainTimeRtcInferenceStrategy(RtcInferenceStrategy):
         self._prefix_forecasts[submission.request.request_seq] = forecast
         return submission
 
+    def execution_horizon(self, horizon, delay):
+        if self._adaptive_horizon is not None and self._adaptive_horizon.selected is not None:
+            return min(max(self._adaptive_horizon.selected, delay), horizon - delay)
+        return super().execution_horizon(horizon, delay)
+
+    def prepare_chunk(self, *, chunk, response, now_ns):
+        chunk = super().prepare_chunk(chunk=chunk, response=response, now_ns=now_ns)
+        if self._adaptive_horizon is not None:
+            self._adaptive_horizon.prepare(chunk, response)
+        return chunk
+
+    def on_command_feedback(self, feedback):
+        if self._adaptive_horizon is not None:
+            self._adaptive_horizon.feedback(feedback)
+
     def on_plan_accepted(self, *, chunk, result, response, now_ns):
         started_ns = self._request_started_ns.get(response.request_seq)
         forecast = self._prefix_forecasts.pop(response.request_seq, {})
@@ -202,10 +231,14 @@ class TrainTimeRtcInferenceStrategy(RtcInferenceStrategy):
             event["request_to_model_ms"] = (
                 None if self._last_model_latency_ns is None else self._last_model_latency_ns / 1e6
             )
+        if self._adaptive_horizon is not None:
+            event.update(self._adaptive_horizon.accept(chunk, result, response, now_ns))
         event.update(forecast)
         return event
 
     def on_response_rejected(self, response) -> None:
+        if self._adaptive_horizon is not None:
+            self._adaptive_horizon.reject(response)
         self._prefix_forecasts.pop(response.request_seq, None)
         super().on_response_rejected(response)
 
@@ -219,6 +252,9 @@ class TrainTimeRtcInferenceStrategy(RtcInferenceStrategy):
 
 def train_time_rtc_parameters(**options) -> dict:
     values = {
+        "horizon_selection": "fixed",
+        "horizon_schedule": "source_progress",
+        "ahs_options": {},
         "repair_prefix": False,
         "delay_estimator": "decode_max",
         "fixed_prefix_steps": 5,
@@ -230,6 +266,18 @@ def train_time_rtc_parameters(**options) -> dict:
     if unknown:
         raise ValueError(f"unsupported train-time RTC fields: {sorted(unknown)}")
     values.update(options)
+    if values['horizon_selection'] not in {'fixed', 'autohorizon', 'ahs'}:
+        raise ValueError('train_time_rtc.horizon_selection must be fixed, autohorizon or ahs')
+    if values['horizon_schedule'] not in {'source_progress', 'fixed_overlap'}:
+        raise ValueError('train_time_rtc.horizon_schedule must be source_progress or fixed_overlap')
+    if values['horizon_schedule'] == 'fixed_overlap' and values['horizon_selection'] == 'fixed':
+        raise ValueError('fixed_overlap requires horizon_selection=ahs or autohorizon')
+    from manimux.runtime.chunktrust.config import ChunkTrustOptions
+    ChunkTrustOptions.from_mapping(values['ahs_options'])
+    if values['horizon_selection'] != 'ahs' and values['ahs_options']:
+        raise ValueError('ahs_options require horizon_selection=ahs')
+    if values['horizon_selection'] != 'fixed' and values['delay_estimator'] != 'fixed':
+        raise ValueError('Adaptive TT-RTC currently requires a fixed trained prefix')
     if type(values["repair_prefix"]) is not bool:
         raise ValueError("train_time_rtc.repair_prefix must be a boolean")
     if values["delay_estimator"] not in {"fixed", "decode_max", "end_to_end_max"}:
@@ -248,3 +296,13 @@ def train_time_rtc_parameters(**options) -> dict:
         if type(value) is not int or value < minimum:
             raise ValueError(f"train_time_rtc.{key} must be an integer >= {minimum}")
     return values
+
+
+def build_train_time_rtc_strategy(config):
+    if config['inference']['train_time_rtc']['horizon_schedule'] == 'fixed_overlap':
+        if config['inference']['train_time_rtc']['horizon_selection'] == 'autohorizon':
+            from manimux.runtime.train_time_rtc_autohorizon import TrainTimeRtcAutoHorizonStrategy
+            return TrainTimeRtcAutoHorizonStrategy(config)
+        from manimux.runtime.train_time_rtc_ahs import TrainTimeRtcAhsStrategy
+        return TrainTimeRtcAhsStrategy(config)
+    return TrainTimeRtcInferenceStrategy(config)

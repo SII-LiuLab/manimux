@@ -2571,13 +2571,6 @@ class PolicyRoboGUI:
             )
             return
         if event == "runtime_shutdown":
-            if metadata.get("run_dir") != self.service_id:
-                return
-            if (not self.preparing_rollout and self._episode_id
-                    and metadata.get("episode_id") != self._episode_id):
-                return
-            if self.episode_finalized:
-                return
             phase = str(metadata.get("phase", ""))
             labels = {
                 "stopping": "Stopping rollout",
@@ -2587,6 +2580,29 @@ class PolicyRoboGUI:
                 "release_blocked": "Actuator release blocked · operator support required",
             }
             if phase not in labels:
+                return
+            incoming_service = str(metadata.get("run_dir") or "")
+            incoming_episode = str(metadata.get("episode_id") or "")
+            if not incoming_service or not incoming_episode:
+                return
+            if not self.service_id:
+                # A restarted display can rejoin a blocked owner without
+                # issuing a command or announcing that hardware is ready.
+                if phase != "release_blocked" or not metadata.get("recovery_token"):
+                    return
+                self.service_id = incoming_service
+                self._episode_id = incoming_episode
+                self.episode_finalized = False
+            elif incoming_service != self.service_id:
+                return
+            elif self.preparing_rollout and incoming_episode != self._episode_id:
+                # Connection can fail before episode_started replaces the
+                # previous completed rollout's identity and evaluation state.
+                self._episode_id = incoming_episode
+                self.episode_finalized = False
+            elif self._episode_id and incoming_episode != self._episode_id:
+                return
+            if self.episode_finalized:
                 return
             self.shutdown_phase = phase
             self.camera_view.freeze_images()

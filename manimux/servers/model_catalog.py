@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 logger = logging.getLogger(__name__)
+MODEL_STARTUP_TIMEOUT_S = 120.0
 
 
 def route_config(config, source):
@@ -49,6 +50,17 @@ def route_config(config, source):
         "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
         "endpoint": urlunsplit(address._replace(path="")),
     }
+    # HELLO waits for a cold model load. Keep the transport deadline outside
+    # the loader's deadline, and the worker deadline outside the transport's.
+    policy = config["policy"]
+    options = policy["options"]
+    options["connect_timeout_s"] = max(
+        options.get("connect_timeout_s", policy["startup_timeout_s"]),
+        MODEL_STARTUP_TIMEOUT_S + 10.0,
+    )
+    policy["startup_timeout_s"] = max(
+        policy["startup_timeout_s"], options["connect_timeout_s"] + 20.0
+    )
     return path
 
 
@@ -81,7 +93,7 @@ def resolve_catalog(path, local=None):
 
 
 class ModelCatalogServer:
-    def __init__(self, catalog, *, startup_timeout_s=120.0):
+    def __init__(self, catalog, *, startup_timeout_s=MODEL_STARTUP_TIMEOUT_S):
         self.catalog = catalog
         self.startup_timeout_s = startup_timeout_s
         self.lock = asyncio.Lock()
