@@ -30,6 +30,9 @@ def condition_overlap_fields(fields: dict, horizon_steps: int) -> dict[str, int]
     if "runtime_overlap_steps" in fields:
         return {"conditioned_overlap_steps": fields["runtime_overlap_steps"],
                 "frozen_steps": fields["forecast_delay"]}
+    if fields.get("horizon_schedule") == "fixed_overlap":
+        prefix = int(fields["prefix_steps"])
+        return {"conditioned_overlap_steps": prefix, "frozen_steps": prefix}
     if "vlash_delay_steps" in fields:
         return {"conditioned_overlap_steps": 0, "frozen_steps": 0}
     if "delay_steps" in fields:
@@ -48,6 +51,19 @@ class PlanningContext:
     _timeline: ActionTimeline
     _position_lead: PositionLead | None
     _control_dt_ns: int
+
+    @property
+    def _buffer_responses(self) -> bool:
+        return (
+            bool(self._min_execute_steps)
+            or getattr(self._strategy, "buffer_responses", False) is True
+        )
+
+    def _replacement_ready(self, now_ns: int) -> bool:
+        if not self._timeline.replacement_ready(now_ns, self._min_execute_steps):
+            return False
+        gate = getattr(self._strategy, "replacement_ready", None)
+        return gate is None or gate(now_ns=now_ns)
 
     def _plan_action_time(self, aligned_time_ns: int, admission_time_ns: int) -> int:
         """Return the action-grid time for the selected chunk."""
@@ -210,7 +226,7 @@ class PlanningContext:
     ) -> str | None:
         # A completed response can wait while a newer request is still in flight.
         # Its own deadline and the last accepted sequence remain authoritative.
-        latest_completed = self._multi_inflight or self._min_execute_steps > 0
+        latest_completed = self._multi_inflight or self._buffer_responses
         if response.error is not None:
             return response.error
         if response.session_id != self._session_id:

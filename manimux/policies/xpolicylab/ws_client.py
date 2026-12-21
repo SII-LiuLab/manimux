@@ -264,6 +264,9 @@ class XPolicyLabWsClient:
             sampling.get("mode") in {"aac", "paint", "autohorizon"}
             or "action_semantics" in payload
             or "denoise_trace" in payload
+            # Adaptive TT-RTC uses mode=train_time_rtc but still needs the
+            # model's attention-selected endpoint for runtime suffix selection.
+            or "autohorizon" in payload
         ):
             return dict(payload)
         return payload["actions"]

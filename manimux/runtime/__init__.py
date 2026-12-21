@@ -113,7 +113,12 @@ def inference_parameters(*, executor: dict, **options) -> dict:
     )
     if options["algorithm"] not in INFERENCE_ALGORITHMS:
         raise ValueError(f"inference.algorithm must be one of {sorted(INFERENCE_ALGORITHMS)}")
-    chunktrust = options["algorithm"] in {"chunktrust_ahs", "chunktrust_ahs_rtc"}
+    chunktrust = options["algorithm"] in {"chunktrust_ahs", "chunktrust_ahs_rtc", "async_ahs"}
+    if options["algorithm"] in {"async_ahs", "async_autohorizon"}:
+        if options.get("chunk_policy_steps") is not None:
+            raise ValueError("Async adaptive overlap selects K; omit inference.chunk_policy_steps")
+        options.setdefault("action_start_mode", "first_step_when_ready")
+        options.setdefault("blend_policy_steps", 0)
     if chunktrust:
         if options.get("chunk_policy_steps") is not None:
             raise ValueError("ChunkTrust selects K; omit inference.chunk_policy_steps")
@@ -195,7 +200,20 @@ def inference_parameters(*, executor: dict, **options) -> dict:
         "bid": {},
         "paint": {},
         "chunktrust": None,
+        "async_horizon": None,
     }, options, 'inference', extra=('history', 'rtc_retime', 'sigmoid_smooth'))
+    if values["algorithm"] in {"async_ahs", "async_autohorizon"}:
+        from manimux.runtime.async_horizon import async_horizon_parameters
+
+        overlap_options = values["async_horizon"]
+        if overlap_options is not None and not isinstance(overlap_options, Mapping):
+            raise ValueError("inference.async_horizon must be a mapping")
+        values["async_horizon"] = async_horizon_parameters(**(overlap_options or {}))
+    elif values["async_horizon"] is not None:
+        raise ValueError("inference.async_horizon requires async_ahs or async_autohorizon")
+    else:
+        # Keep legacy resolved configurations and study fingerprints unchanged.
+        values.pop("async_horizon")
     if chunktrust:
         from manimux.runtime.chunktrust.config import chunktrust_parameters
 
@@ -296,6 +314,15 @@ def validate_runtime_parameters(config: dict) -> None:
     validate_ik_config(config)
     _validate_trajectory_options(config)
     settings = config["inference"]
+    if settings["algorithm"] in {"async_ahs", "async_autohorizon"}:
+        from manimux.runtime.async_horizon import validate_config
+        validate_config(config)
+    if (
+        settings["algorithm"] == "train_time_rtc"
+        and settings["train_time_rtc"]["horizon_selection"] != "fixed"
+    ):
+        from manimux.runtime.train_time_rtc_horizon import validate_config
+        validate_config(config)
     if settings["algorithm"] in {"chunktrust_ahs", "chunktrust_ahs_rtc"}:
         _validate_chunktrust_runtime(config)
     if settings["min_plan_hold_policy_steps"] and config["policy"]["action_decoding"] != "inline":
@@ -602,12 +629,17 @@ def validate_inference_parameters(values: dict, executor: dict, *, provided=froz
         or executor["type"] not in {"smooth", "direct", "mpc"}
     ):
         raise ValueError("max_chunk_policy_steps requires the Serial/Async joint timeline")
+    rtc_start_mode = (
+        "first_step_when_ready"
+        if values["train_time_rtc"]["horizon_schedule"] == "fixed_overlap"
+        else "drop_infer_latency"
+    )
     if values["algorithm"] == "train_time_rtc" and (
         values["blend_policy_steps"] != 0 or values["handoff_skip_steps"] != 0
-        or values["action_start_mode"] != "drop_infer_latency"
+        or values["action_start_mode"] != rtc_start_mode
     ):
         raise ValueError(
-            "train_time_rtc requires drop_infer_latency, blend_policy_steps=0 "
+            f"train_time_rtc requires {rtc_start_mode}, blend_policy_steps=0 "
             "and handoff_skip_steps=0 to preserve the fixed prefix clock"
         )
     if (values["algorithm"] == "aac" or bid_aac) and not values["aac"]["ee_stats_path"]:

@@ -1161,7 +1161,7 @@ class EdgeRuntime(PlanningContext):
                                 )
                                 # Keep inference+decode in flight until both arms finish.
                                 response = None
-                if self._min_execute_steps:
+                if self._buffer_responses:
                     # Buffer raw results so decoding, candidate selection and time
                     # trimming all use the eventual handoff clock. Receipt frees
                     # the inference slot; consuming an older buffered result does not.
@@ -1184,16 +1184,14 @@ class EdgeRuntime(PlanningContext):
                             reject_response(response, reason)
                         response = None
                     now_ns = self._clock.now_ns()
-                    if pending_response is not None and self._timeline.replacement_ready(
-                        now_ns, self._min_execute_steps,
-                    ):
+                    if pending_response is not None and self._replacement_ready(now_ns):
                         response, pending_response = pending_response, None
 
                 if response is not None:
                     evidence = response_log_path(
                         evidence_root, response.session_id, response.request_seq
                     )
-                    if not self._min_execute_steps:
+                    if not self._buffer_responses:
                         request_in_flight = False
                     observation_state = pending_observation_states.pop(
                         response.request_seq, None
@@ -1284,7 +1282,7 @@ class EdgeRuntime(PlanningContext):
                             self._strategy
                             if isinstance(self._strategy, StrategyChunkSelector) else None
                         )
-                        if chunk is not None and selector is None and not self._min_execute_steps:
+                        if chunk is not None and selector is None and not self._buffer_responses:
                             try:
                                 with stage("strategy_prepare_chunk"):
                                     chunk = prepare_strategy_chunk(
@@ -1342,7 +1340,7 @@ class EdgeRuntime(PlanningContext):
                                                 chunk=chunk, now_ns=now_ns,
                                             )
                                             canonical_raw = copy_action_chunk(chunk)
-                                        if selector is not None or self._min_execute_steps:
+                                        if selector is not None or self._buffer_responses:
                                             chunk = prepare_strategy_chunk(
                                                 self._strategy, chunk=chunk,
                                                 response=response, now_ns=now_ns,
