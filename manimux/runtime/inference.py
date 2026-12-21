@@ -51,6 +51,7 @@ class CommitSettings:
     current_command: GroupVector
     blend_steps: int
     anchor_source: str
+    source_starts_at_commit: bool = False
 
 
 @runtime_checkable
@@ -231,10 +232,10 @@ class DefaultChunkStrategy:
         last_command: GroupVector,
     ) -> CommitSettings:
         del response
-        command_blend = self._config["inference"].get("blend_mode") in {
-            "command_cubic",
-            "command_cosine",
-        }
+        command_blend = (
+            self._config["inference"].get("blend_mode") in {"command_cubic", "command_cosine"}
+            or self._config["inference"].get("handoff") == "sigmoid_smooth"
+        )
         return CommitSettings(
             current_command=copy_group_vector(last_command if command_blend else measured),
             blend_steps=self._config["inference"]["blend_policy_steps"],
@@ -287,7 +288,7 @@ _STRATEGY_BUILTINS: dict[str, InferenceStrategyFactory | str] = {
     "async": DefaultChunkStrategy,
     "serial": DefaultChunkStrategy,
     "rtc": "manimux.runtime.rtc.strategy:RtcInferenceStrategy",
-    "train_time_rtc": "manimux.runtime.train_time_rtc:TrainTimeRtcInferenceStrategy",
+    "train_time_rtc": "manimux.runtime.train_time_rtc:build_train_time_rtc_strategy",
     "act_temporal_ensemble": "manimux.runtime.temporal_ensemble:ACTTemporalEnsembleStrategy",
     "aac": "manimux.runtime.aac:AacInferenceStrategy",
     "bid_backward": "manimux.runtime.bid:BidBackwardStrategy",
@@ -295,6 +296,8 @@ _STRATEGY_BUILTINS: dict[str, InferenceStrategyFactory | str] = {
     "autohorizon": "manimux.runtime.autohorizon:AutoHorizonInferenceStrategy",
     "chunktrust_ahs": "manimux.runtime.chunktrust.strategy:ChunkTrustAhsStrategy",
     "chunktrust_ahs_rtc": "manimux.runtime.chunktrust.rtc:ChunkTrustAhsRtcStrategy",
+    "async_ahs": "manimux.runtime.async_horizon:AsyncAhsStrategy",
+    "async_autohorizon": "manimux.runtime.async_horizon:AsyncAutoHorizonStrategy",
 }
 
 INFERENCE_ALGORITHMS = frozenset(_STRATEGY_BUILTINS)
@@ -349,6 +352,11 @@ def prepare_strategy_chunk(
     now_ns: int,
 ) -> ActionChunk:
     """Run an optional chunk transform without breaking older strategy plugins."""
+    if chunk.request_seq != response.request_seq:
+        raise ValueError(
+            f"decoded chunk request_seq={chunk.request_seq} differs from "
+            f"response request_seq={response.request_seq}"
+        )
     method = getattr(strategy, "prepare_chunk", None)
     if not callable(method):
         return chunk

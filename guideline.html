@@ -163,6 +163,25 @@ interfaces, camera serials, endpoints and checkpoint roots. Preserve component n
 <p><code>config:</code> paths resolve relative to the containing YAML; mappings merge and lists replace.
 Experiment <code>run.output_dir</code> is relative to the launch directory. Station-local paths resolve
 relative to the station file. Formal studies use the config list <code>recording.root</code>; station output overrides are rejected.</p>
+<h3 id="realman-rm65-example">Arm Example: RealMan RM65-6FB</h3>
+<p>The single-arm RM65-6FB assembly provides six measured joints and point-to-point
+joint targets in radians. Its nominal kinematic frame ends at the bare flange.
+The example covers offline model loading and read-only device communication.
+Policy streaming, Home, and RoboGUI integration are outside this example.</p>
+<p>From the repository root, first load the model without hardware or the SDK:</p>
+<pre><code>uv run python -m scripts.validation.realman_rm65_probe</code></pre>
+<p>For an operator-authorized read-only check, install the vendor
+<code>Robotic_Arm</code> SDK in the ManiMux environment. Copy the
+<a href="https://github.com/SII-LiuLab/manimux/blob/main/manimux/configs/local/realman_rm65_example.yaml">RealMan station template</a>
+to <code>manimux/configs/local/station.yaml</code> on a new station, or merge its
+arm binding into your existing private file. Fill in the controller address.
+The probe prints measured J1–J6 in radians and disconnects:</p>
+<pre><code>uv run python -m scripts.validation.realman_rm65_probe --local manimux/configs/local/station.yaml --read-state</code></pre>
+<p>The assembly defaults to <code>execute: false</code>. An explicitly authorized
+executing session submits one absolute joint target at a time through
+<code>RobotBase.send_command</code>. Use measured feedback and controller idle
+to establish arrival before submitting the next target.</p>
+
 <h3 id="franka-deployment">Franka FR3: ordinary policy deployment</h3>
 <p>The Franka arm is an independent embodiment. A model worker supplies actions to
 the normal adapter, runtime and executor; the driver uses Franky for joint control.
@@ -407,7 +426,7 @@ An agent should ask when this is unclear, and reuse an existing answer for ongoi
 <p><strong>Current Pi05 / YAM study.</strong> Requires installed hardware/model environments,
 the checkpoint selected by the recipe, and a configured station. Run from the repository
 root in four terminals, using the same config list in cameras, model and runtime.</p>
-<p><strong>YAM fault shutdown:</strong> a camera/model failure stops task execution and requests zero Home only when robot connection and control health checks pass. Measured arrival is checked before opening grippers or closing motor control. If Home or feedback validation fails, the runtime retains control ownership and displays a persistent <strong>Hardware recovery</strong> panel in RoboGUI. Check <strong>Home path is clear</strong> and click <strong>Retry Home and finish</strong>, or physically support all arms and secure payloads, check the support confirmation and click <strong>Confirm support and release motor control</strong>. Release does not Home. There is no terminal input. Disconnection, timeout and stale requests never authorize release; without a GUI recovery channel, the process remains blocked. Do not kill that process or start another runtime while it owns the arms. This requires hardware validation and does not guarantee support after a drive fault or power loss.</p>
+<p><strong>YAM fault shutdown:</strong> a camera/model failure stops task execution and requests zero Home only when robot connection and control health checks pass. Measured arrival is checked before opening grippers or closing motor control. If Home or feedback validation fails, the runtime retains control ownership and displays a persistent <strong>Hardware recovery</strong> panel in RoboGUI. Check <strong>Home path is clear</strong> and click <strong>Retry Home and finish</strong>, or physically support all arms and secure payloads, check the support confirmation and click <strong>Confirm support and release motor control</strong>. Release does not Home. There is no terminal input. If only the dashboard must be restarted, the fresh dashboard can reconnect to the blocked runtime and restore this panel without moving the robot; confirmations must be entered again. Keep the owning runtime running. Disconnection, timeout and stale requests never authorize release; without a GUI recovery channel, the process remains blocked. Do not kill that process or start another runtime while it owns the arms. This requires hardware validation and does not guarantee support after a drive fault or power loss.</p>
 <p>YAM Home keeps the Home target after interpolation and waits without an arrival deadline. Position error and speed must stay within the release limits continuously for <code>home_settle_duration_s: 0.25</code>, configured in <code>configs/embodiment/arm/yam.yaml</code>. While waiting, logs report joint error and speed every five seconds. Hardware feedback checks remain active; loss of control health stops motion rather than being ignored. The retired <code>home_settle_timeout_s</code> setting in old snapshots is ignored with a warning. RoboGUI displays <strong>Returning Home</strong>, <strong>Saving rollout</strong> or <strong>Actuator release blocked</strong> while cleanup owns the robot; its cleanup heartbeat does not certify motor health. Runtime and dashboard changes require restarting both processes after safe release; a browser refresh alone does not load Python changes.</p>
 <h3 id="1-camera-service">1 · Camera service</h3>
 <pre><code class="language-bash">envs/yam/.venv/bin/python -m manimux.servers.camera.server \
@@ -536,6 +555,11 @@ RTC uses a 16-step minimum window, beta 10 and conditions sampled from the
 executing timeline. The EE model re-expresses absolute flange conditions against
 its new request observation before training normalization. Both EE choices use
 100 Hz Direct execution with the same diffIK limits.</p>
+<p>Automatic model deployment is a separate opt-in workflow. Use this example only
+when that workflow is explicitly requested. A request to switch experiments or
+launch once does not imply automatic model replacement. For manual deployment,
+omit <code>policy_switching</code> and use matching explicit
+<code>--experiment-id</code> values for the model and runtime commands.</p>
 <p><code>policy_switching: on_demand</code> enables model changes through the
 list's shared policy service. Launch that service with
 <code>python -m manimux.servers.policy --config-list &lt;list&gt;</code> without
@@ -544,11 +568,18 @@ Select a Method in RoboGUI after Finish, evaluation and recovery are complete.
 Next Prepare loads the selected model if necessary; the same model's Serial/RTC
 choices reuse weights. Activate Warmup before Start; a new model must compile
 its sampler again. Only one model occupies GPU memory at a time.</p>
+<p>On-demand loading has a 120-second model startup limit. The catalog gives
+the client at least 130 seconds for the connection and HELLO handshake, and the
+policy worker at least 150 seconds to report readiness. Longer configured waits
+are retained. These startup budgets do not extend normal inference deadlines.</p>
 <p>Model changes retain strict backend identity checks. Changing an active
 rollout or replacing a model with an open client connection is rejected.
 Robot and camera bindings must match across the catalog. Each method records
 into its own directory under the list's recording root. The complete service
 commands are in the Pi05 Flexiv deployment runbook.</p>
+<p>Enabling model selection preserves compatible historical progress: the generated
+connection route is a transport setting, while checkpoint, sampling and execution
+conditions remain part of the history compatibility check.</p>
 
 <p>Optional collection-compression simulation belongs to the Pi05 Flexiv model
 inputs. Set <code>policy_server.image_processing.type: jpeg_h264_single_frame</code>
@@ -921,7 +952,7 @@ the example plays a complete chunk on receipt, so network latency remains observ
 <tr>
 <td><code>policy.action_dt_s</code></td>
 <td>Required</td>
-<td>Seconds per model action row, unless <code>trajectory_duration_s</code> overrides it. Keep the checkpoint's interval.</td>
+<td>Native seconds per action row. Keep the checkpoint's interval.</td>
 </tr>
 <tr>
 <td><code>policy.horizon_policy_steps</code></td>
@@ -971,7 +1002,8 @@ the example plays a complete chunk on receipt, so network latency remains observ
 <tr>
 <td><code>inference.blend_mode</code></td>
 <td><code>linear</code></td>
-<td><code>command_cubic</code> is an opt-in standalone Async/RTC + Smooth handoff from the last issued command and its nominal-tick velocity to a future source waypoint and tangent. Requires complete group decoding and at least two blend steps; the original source clock remains unchanged. Gripper apertures use a monotone transition. Longer transitions change the path and delay following a new prediction; this is not a velocity or acceleration cap.</td>
+<td><code>command_cosine</code> blends arm joints from the last command toward the new targets, with a clamped continuation of the outgoing trajectory. Gripper targets pass through unchanged. Use a positive blend length and an explicit arm/gripper layout with Async, Serial or RTC joint plans.<br>
+<code>command_cubic</code> is an opt-in standalone Async/RTC + Smooth handoff from the last issued command and its nominal-tick velocity to a future source waypoint and tangent. Requires complete group decoding and at least two blend steps; the original source clock remains unchanged. Gripper apertures use a monotone transition. Longer transitions change the path and delay following a new prediction; this is not a velocity or acceleration cap.</td>
 </tr>
 <tr>
 <td><code>inference.handoff_skip_steps</code></td>
@@ -984,20 +1016,121 @@ the example plays a complete chunk on receipt, so network latency remains observ
 and decoding. Outside refill mode, only the default <code>0.4</code> is tolerated and ignored;
 other explicit values, including <code>null</code>, are rejected. If a preset supplies another
 value, use a different preset or override it to <code>0.4</code> when changing triggers.</p>
-<p><code>first_step_when_ready</code> starts row zero when the result is accepted. Use it for the
+<p><code>first_step_when_ready</code> starts playback when the result is accepted. Use it for the
 serial examples below. <code>drop_infer_latency</code> keeps the observation-based action
 clock and discards source rows whose times have passed before acceptance. Use it
 for the asynchronous examples. Neither setting changes the recorded observation
 timestamp. A late reply can have too few usable rows and be rejected.</p>
+<h3 id="retimed-rtc">Playback timing, RTC progress and recovery</h3>
+<p>Start from <code>manimux/configs/experiments/example-tianji-pi05/pack_plate/rtc.yaml</code>.
+Compare <code>rtc_sigmoid.yaml</code>, <code>rtc_retime_sigmoid.yaml</code> and
+<code>rtc_retime_sigmoid_lead.yaml</code> in that directory. All three inherit the
+32-row recipe with actuation disabled. These are configuration examples.
+For a synthetic check with no device or model, run
+<code>python -m scripts.validation.retimed_rtc_probe</code> from the repository root.</p>
+<p>Keep the model horizon and native interval fixed. Optional
+<code>policy.playback_hz</code> sets the base playback rate independently of the
+servo frequency. Omit <code>policy.trajectory_duration_s</code> when setting this rate.
+At 30 Hz, 32 rows span about 1.033 s before retiming. Increasing playback speed
+leaves less time for inference. Check the available overlap and
+<code>rtc_retime.min_future_s</code> again after changing the rate.</p>
+<p>The <code>inference/rtc_retime.yaml</code> preset selects
+<code>RetimedRtcStrategy</code> with single-inflight RTC, latency trimming and
+timeline conditions. Each arm needs forward kinematics and one normalized aperture.
+For TCP actions, the Pi05 pack-plate adapter solves dense differential IK on a
+shared clock before selecting the start phase. Joint actions can derive TCP motion
+from forward kinematics. Other TCP adapters need to implement timed decoding.</p>
+<p>Each interval uses the largest arm distance
+<code>sqrt(translation_m² + (rotation_radius_m × angle_rad)²)</code>.
+<code>strength</code> mixes uniform durations with durations proportional to distance.
+<code>min_interval_ratio</code> sets a floor relative to the playback interval.
+Stationary intervals, the hard RTC prefix and protected gripper motion retain base timing.
+A protection taper can change total duration. Check the recorded
+<code>rtc_retime.source_knots_s</code> for the actual clock.</p>
+<p>Progress matching selects one phase across arms using measured pose, the current
+reference, direction, aperture and remaining time. RTC samples the accepted nominal
+trajectory on the next observation clock. Unavailable rows get zero condition weights.
+A rejected handoff leaves the old reference in place until it expires.</p>
+<ol>
+<li>After expiry, hold the last command. Match against measured and issued positions.
+When recovering across an old observation, allow phase changes only through quiet
+motion. A new observation taken entirely in the gap starts at row zero.</li>
+<li>Try a bounded join from the held command. Check both references against configured
+position and motion limits, including gripper closing speed. The example allows
+up to 200 ms for this join.</li>
+<li>If matching or the join fails, keep holding. Wait for an observation newer than
+the failed attempt, request a fresh unconditioned chunk and start at phase zero.
+Allow enough time to reach its first target within the configured rates, then ramp
+playback speed and lead together. Normal RTC resumes on acceptance.
+<code>max_plan_age_s</code> still applies to this restart.</li>
+</ol>
+<h3 id="sigmoid-handoff">Sigmoid handoff</h3>
+<p>For complete Serial, Async or RTC chunks, choose <code>inference.handoff: sigmoid_smooth</code>
+and set <code>blend_policy_steps</code> and <code>handoff_skip_steps</code> to zero.
+The <code>inference/sigmoid_smooth.yaml</code> preset uses a four-row window and
+a half-row sigma, about 133.3 ms and 16.7 ms at 30 Hz. The new weight is
+<code>1 / (1 + exp((window / 2 - elapsed) / sigma))</code>. Both references are sampled
+at the same time. The window ends at the first coverage gap, protected interval
+or incoming endpoint, whichever comes first. Sigma stays fixed when the window shrinks.
+Serial uses the held command. The first plan has no outgoing reference.
+The finite sigmoid does not guarantee exact endpoint position or velocity continuity.
+Read <code>sigmoid_smooth.status</code> and <code>effective_window_ns</code> in plan events.</p>
+<h3 id="position-lead">Independent joint position lead</h3>
+<p>Position lead is optional and off by default. Add the block from
+<code>manimux/configs/executor/position_lead.yaml</code> under <code>executor</code>
+in an existing experiment. Keep the existing motion limits and command bounds.
+It works with complete joint chunks and the direct or smooth executor, including
+plain Serial without retiming or sigmoid. It requires a known arm layout and
+radian coordinates. Step IK, partial group updates, multi-inflight requests,
+waypoint handoffs and executor-based RTC conditions are unsupported.</p>
+<p>For each arm joint, use successive nominal targets on the original solved grid,
+including the prefix later removed by phase selection. Its sample period
+<code>dt</code> can differ from both the model interval and the servo period.
+With no dense trajectory the joint row interval supplies <code>dt</code>.</p>
+<pre><code>v[i] = (q[i+1] - q[i]) / dt
+alpha = 1 - exp(-dt / tau)
+filtered[i] = (1 - alpha) * filtered[i-1] + alpha * v[i]
+offset[i] = clip(lead_seconds * filtered[i], -cap_rad, cap_rad)
+executor_target[i] = clip(q[i] + offset[i], lower_rad, upper_rad)</code></pre>
+<p>The filter starts from rest for each independent solve. A zero time constant
+passes the raw velocity. The terminal hold has zero lead. Only the arm reference
+fed into the executor changes. Tool coordinates, model targets and the nominal RTC
+reference stay independent. Both references use the same sigmoid weights.</p>
+<table>
+<thead><tr><th>Required when enabled</th><th>How to choose it</th></tr></thead>
+<tbody>
+<tr><td><code>lead_ms</code></td><td>Estimate the repeatable joint tracking delay from
+time-aligned commands and measured positions during motion. Separate smoothing,
+transport and sensor timestamp delays. Inference latency belongs to the scheduler.</td></tr>
+<tr><td><code>velocity_filter_tau_ms</code></td><td>Inspect velocity noise and direction changes.
+A longer filter suppresses noise but delays reversals and decay near stops.</td></tr>
+<tr><td><code>max_offset_deg</code></td><td>Set a positive per-joint cap inside the controller's
+usable position and rate margins. The runtime converts degrees to radians and intersects
+the command profile with resolved device bounds.</td></tr>
+</tbody></table>
+<p>The example uses 50 ms, 20 ms and 5° for offline comparison only.
+At 1 rad/s steady speed a 50 ms lead adds 0.05 rad (about 2.86°) before clipping.
+Calibrate for the actual controller, payload, sample rate and executor. Start with
+lead disabled and compare identical trajectories. Align <code>ticks/scheduled</code>,
+<code>pre_executor_target</code> when enabled, <code>command</code>, available
+<code>sent_command</code> timestamps and <code>state</code>. Exclude missing samples
+and holds. Check lag, RMS error, cap hits, overshoot at stops and reversal behavior
+in both directions. Frequent clipping or increasing overshoot calls for less lead
+or a review of the timing estimate. Keep device-specific protections in the
+deployment profile. This feedforward term does not replace them.</p>
 <h3 id="meaning-of-chunk_policy_steps">Meaning of <code>chunk_policy_steps</code></h3>
 <p>Step counts are <strong>model action rows</strong>, not control-loop ticks. The row interval dt
 is normally <code>policy.action_dt_s</code>. If <code>policy.trajectory_duration_s</code> is set, it
-overrides dt with <code>trajectory_duration_s / (H - 1)</code>.</p>
+overrides dt with <code>trajectory_duration_s / (H - 1)</code>. Alternatively,
+<code>policy.playback_hz</code> gives <code>dt = 1 / playback_hz</code>.
+For <a href="#retimed-rtc">retimed RTC</a>, these are base intervals before
+redistributing motion time.</p>
 <p>K rows span <code>(K - 1) * dt</code> between their first and last targets. Ordinary serial,
-serial ACT and BID additionally hold the last row for one interval, giving K * dt
-for K usable rows. AAC/AutoHorizon do not add that interval. Thus 12 rows at 30 Hz
-span about 0.367 s, or 0.4 s with the last-row hold; the control-loop rate does not
-change these times.</p>
+serial ACT, BID, AAC and AutoHorizon additionally hold the last row for one policy
+interval, giving <code>K * dt</code> from the first target through the final hold.
+For example, 12 usable rows at 30 Hz cover 0.4 s. If a dense IK trajectory includes
+substeps leading to the first target, serial playback starts those substeps at
+acceptance and adds their duration to that window.</p>
 <table>
 <thead>
 <tr>
@@ -1322,7 +1455,8 @@ handoff or handoff skip is supported. Cross-chunk blending remains separate.</p>
 </code></pre>
 <p><code>coefficient</code> must be non-negative: zero weights overlapping predictions equally;
 positive values favor older contributing predictions. The default is <code>0.01</code>.
-No <code>temporal_ensemble.enabled</code> flag is needed for this algorithm.</p>
+No <code>temporal_ensemble.enabled</code> flag is needed for this algorithm.
+Only accepted predictions set the time origin and contribute to later averages.</p>
 <p>Standalone asynchronous ACT permits a positive <code>blend_policy_steps</code>, which adds a
 separate handoff blend. Keep it zero to use only temporal ensembling.</p>
 <h3 id="serial-act-with-a-configurable-execution-horizon">Serial ACT with a configurable execution horizon</h3>
@@ -1379,6 +1513,9 @@ continue from the previous IK solution. This leaves measured model observations 
 and does not impose a joint-step limit or guarantee IK branch continuity.</p>
 </section>
 <section aria-labelledby="train-time-rtc" class="guide-page" data-page-id="train-time-rtc" data-title="Train-time RTC" hidden=""><h2 id="train-time-rtc">Train-time RTC</h2>
+<p>Pi05 TT-RTC can select its next inference boundary with <code>train_time_rtc.horizon_selection: autohorizon</code> or <code>ahs</code>; the default is <code>fixed</code>. These combinations require a fixed trained prefix, single-inflight inline joint decoding and a backend advertising the matching adaptive capability. The default <code>horizon_schedule: source_progress</code> uses K as a source-progress request threshold while the previous chunk continues during inference.</p>
+<p>AHS also supports <code>horizon_schedule: fixed_overlap</code>: K counts executable suffix actions. Request at K-d, condition on the segment's final d actions, wait until K before accepting an early response, and hold at K if late. Crop d rows from both new actions and velocity trace before selecting the next K. The first chunk has no prefix to crop. This requires <code>first_step_when_ready</code>, zero blending/skip, <code>min_execute_policy_steps: null</code>, and candidates satisfying d &lt; min(K) and max(K) &le; H-d. It is a local fixed-boundary composition; physical task performance is unvalidated. See the <a href="skills/manimux-inference/references/inference.md#train-time-rtc">TT-RTC contract</a> for indexing, recovery and recorded timing fields.</p>
+<p>AutoHorizon supports the same <code>fixed_overlap</code> schedule while retaining its full-prediction attention selector. Convert its source endpoint N to <code>K = max(d+1, N-offset)</code>, with offset d for a conditioned response and zero for the first or recovery chunk. The d+1 floor allows progress before the next overlap request; original N, requested suffix length, effective K and floor use are recorded separately. This is a local scheduling adaptation, and AHS latency measurements do not establish AutoHorizon latency.</p>
 <p>VLASH-trained Pi05 uses the separate <code>Pi_05_VLASH</code> backend and <code>inference.algorithm: vlash</code>. Set <code>inference.vlash.delay_policy_steps</code> within the checkpoint's trained range and <code>inference.vlash.min_execute_policy_steps</code> for the observation-relative request window. It conditions on the outgoing action immediately before takeover, while keeping the current images; it does not freeze a denoising prefix. Use inline joint decoding, Direct, and zero blending/rate mapping. See the <a href="skills/manimux-inference/references/deployment/pi05-yam.md#vlash-trained-joint-checkpoints">VLASH deployment contract</a>.</p>
 <p>Pi05 and OpenWAM support <code>inference.train_time_rtc.repair_prefix: true</code> (default: <code>false</code>). After sampling and output transforms, it exactly restores the request-aligned old-chunk prefix before latency trimming. New suffix actions and scheduling are unchanged. This option requires a Pi05 or OpenWAM train-time RTC backend with prefix-repair support. The startup handshake checks this capability. Use a new experiment variant ID for repaired trials.</p>
 <p>Prefix-trained UMI-DP checkpoints use <code>algorithm: train_time_rtc</code> and <code>inference_schedule: single_inflight</code>. They advertise the separate <code>train_time_rtc</code> sampling capability; ordinary RTC guidance checkpoints do not support this mode.</p>
@@ -1408,7 +1545,11 @@ The checkpoint, 30-step horizon, action frames and direct executor are unchanged
 Unlike RTC, PAINT does not accept <code>null</code> for its initial delay. Its delay estimate
 must cover observation age, queueing, transport, inference and decoding; higher
 observed delays can make the window infeasible. Select K and d for the actual model
-horizon and measured latency.</p>
+horizon and measured latency. The forecast sets the conditioning prefix length.
+Even if a reply arrives later, the timeline skips the elapsed rows and can use
+the remaining actions. The delay history records one sample per conditioned
+reply. For accepted plans it counts only rows skipped due to latency, excluding
+any configured handoff skip. Expired plans and stale references remain invalid.</p>
 <p>Warmup uses the selected configuration's scheduler, sampling algorithm, decoder,
 IK and executor on an isolated preview timeline. Serial waits for its configured prefix;
 asynchronous and conditioned methods use the same progress triggers as rollout.
@@ -1466,7 +1607,10 @@ example or use an absolute path.</p>
 </tr>
 </tbody>
 </table>
-<p>AAC's <code>"backward"</code> selector is distinct from <code>algorithm: bid_backward</code>.</p>
+<p>AAC requires <code>policy.action_decoding: inline</code> even with serial scheduling.
+Its <code>"backward"</code> selector uses the last accepted prediction. Rejection preserves
+that history. Pause, Home and rollout reset clear it and discard pending replies.
+The separate <code>algorithm: bid_backward</code> has its own selection rules.</p>
 </section>
 <section aria-labelledby="autohorizon" class="guide-page" data-page-id="autohorizon" data-title="AutoHorizon" hidden=""><h2 id="autohorizon">AutoHorizon</h2>
 <pre><code class="language-yaml">inference:
@@ -1570,6 +1714,9 @@ Asynchronous scoring compares overlapping future action times; its K counts futu
 rows remaining after latency alignment, not already-expired source rows.</p>
 </section>
 <section aria-labelledby="optional-algorithm-composition" class="guide-page" data-page-id="optional-algorithm-composition" data-title="Supported combinations" hidden=""><h2 id="optional-algorithm-composition">Supported combinations</h2>
+<h3>Async with adaptive execution length</h3>
+<p><code>async_ahs</code> and <code>async_autohorizon</code> combine ordinary Pi05 predictions with a fixed overlap schedule. Set <code>async_horizon.overlap_policy_steps: 4</code>, <code>inference_schedule: single_inflight</code>, <code>request_trigger: algorithm</code> and <code>action_start_mode: first_step_when_ready</code>. For a selected K-row segment, request at K−4, wait until K before switching, and hold the final target if the response is late. Discard four new source rows before playing the selected suffix; bootstrap and missed-trigger recovery discard none. No old actions are supplied to the model.</p>
+<p>AHS selects from the remaining action/velocity suffix; its candidates must fit H−4 and exceed four. AutoHorizon keeps the model's attention decision N and executes <code>K=max(5,N-offset)</code>, recording any floor separately. This local composition requires Pi05 JAX joint14/H50, inline decoding, Direct execution and zero blending/skip. With request-controlled traces, one compatible Pi05 backend can serve both profiles. Otherwise use separate manual launches. See the <a href="skills/manimux-inference/references/inference.md#ordinary-pi05-with-adaptive-fixed-overlap">timing and recording contract</a>; offline checks do not establish real-model latency or task success.</p>
 <p>Choose one base <code>algorithm</code>. Add ACT with <code>temporal_ensemble.enabled</code>, or select
 AAC's execution horizon through <code>bid.execution_horizon</code>. Merely adding an <code>rtc</code>,
 <code>paint</code> or <code>aac</code> parameter block does not activate a second algorithm.</p>
@@ -1700,8 +1847,9 @@ RTC + ACT + multi-inflight:</p>
 Keep its algorithm and method parameters. Streaming PAINT requires
 <code>drop_infer_latency</code> and zero blending/skip. Add ACT to RTC/PAINT as shown above.</p>
 <p>RTC/PAINT replies can be rejected when the plan they were conditioned on has already
-been replaced. PAINT also rejects replies that arrive beyond the usable conditioned
-prefix. A higher upload rate can increase such rejections; it does not remove model
+been replaced. PAINT accepts a shorter remaining trajectory when it outlasts
+the forecast and still passes the usual validity checks. A higher upload rate
+can increase stale-reference rejections. It does not remove model
 latency or guarantee uninterrupted execution.</p>
 <h3 id="minimum-execution-horizon">Minimum plan hold time for continuous inference</h3>
 <p><strong>Primary use: continuous multi-inflight inference</strong>, where completed
@@ -1976,7 +2124,9 @@ Selection is available only after rollout cleanup, evaluation and recovery are c
 Within a task, changing methods preserves an operator-selected pose when available; changing tasks
 restores the new task's default. Nondefault poses record under <code>&lt;variant&gt;__pose_&lt;pose-id&gt;</code>,
 with separate progress and a frozen initial target. Selecting the default again returns to the original
-variant's records. No extra experiment YAML is required.</p>
+variant's records. The Trials summary reads each method's corresponding pose directory:
+an untested pose starts at zero, and revisiting a pose restores its scored progress.
+Existing recordings are preserved. No extra experiment YAML is required.</p>
 <p>YAM startup motion requires <code>robot.options.execute: true</code> and
 <code>move_to_start_on_connect: true</code>. After all arms connect and pass health checks,
 both arms move to their selected initial targets concurrently over the configured duration,
@@ -2205,7 +2355,9 @@ oversized requests are rejected before dispatch rather than clipped.</p>
 <p>Motion and policy calls share one bounded mailbox, timeline, executor, pause and Finish.
 Only one state-changing call runs at a time. Identical request retries return saved receipts;
 changed arguments or overlapping calls are rejected. A timeout or cancellation waits for
-an acknowledged hold. Planning is drained before another call is admitted. RoboGUI Start
+an acknowledged hold. Cancellation blocks new task commands once the runtime
+accepts it. A command already submitted to the controller cannot be recalled.
+Planning is drained before another call is admitted. RoboGUI Start
 and Pause remain authoritative. Backend history is shared between calls and resets per rollout.</p>
 <p>Primitive planning and execution use the tool call timeout. The inference setting
 <code>max_plan_age_s</code> applies to VLA predictions. The Franka primitive example
@@ -2407,6 +2559,10 @@ its width; newer Viser versions dock it on the right automatically.</p>
 <p><strong>Run controls</strong> stay in the same place; diagnostic <strong>Run details</strong>
 start collapsed. Switching method or initial pose keeps your selected layout for the same
 task when it remains available. Each task remembers its own selection during this GUI session.</p>
+<p>The method menu lists choices compatible with the running services. The Trials summary
+counts every method for the current task, including those that require a service change.
+Methods that support your selected starting pose use its history. Other methods use
+their own default pose.</p>
 <p>Start/Pause show the requested state until the runtime confirms it. Prepare and Home
 show their current phase and elapsed time. A progress heartbeat means the reporter is alive,
 not that the robot has reached its target. If the heartbeat is lost, the UI marks hardware
@@ -2415,6 +2571,10 @@ state unknown and keeps another Prepare blocked until the runtime reports comple
 Pause holds the position measured when pausing; Home replaces it with the reached Home pose.
 These targets stay fixed until the next transition, rather than following hand movement
 or drift. Pause / Hold is position control, not a manual-drag mode.</p>
+<p>AAC, AutoHorizon, ACT and PAINT discard their current plan and pending replies
+on Pause. Resume requests a prediction from fresh feedback. The runtime rechecks
+local controls before sending a command. Pause and Finish cannot undo a command
+already sent to the controller.</p>
 <ol>
 <li>Use <strong>Prepare Run</strong> for a free trial. For a scored trial, reset the scene, select <strong>Layout</strong>, then click <strong>Prepare Experiment</strong>; its Top reference is attached automatically.</li>
 <li>Press <kbd>T</kbd> or click the Top layout reference's expand icon to fill this browser window. Press <kbd>T</kbd>, <kbd>Esc</kbd> or the close button to return.</li>
@@ -2648,6 +2808,12 @@ The failed attempt is excluded from successful tick data.</p>
 <tr><td><code>config.executor.smooth.gripper.open_confirm_s</code></td><td>Required open-intent confirmation interval in Smooth gripper logic.</td></tr>
 <tr><td><code>config.executor.smooth.gripper.open_threshold</code></td><td>Threshold for entering the gripper-open state.</td></tr>
 <tr><td><code>config.executor.smooth.gripper.open_value</code></td><td>Normalized gripper target representing open.</td></tr>
+<tr><td><code>config.executor.smooth.gripper.plunge_close_sync_tol_rad</code></td><td>With <code>close_latch</code>, set a nonnegative arm joint error tolerance to enable Close Sync. Omit or set to null to disable.</td></tr>
+<tr><td><code>config.executor.smooth.gripper.plunge_close_sync_source</code></td><td>Compare the target to the bounded arm command (<code>command</code>, default) or joint feedback (<code>measured</code>).</td></tr>
+<tr><td><code>config.executor.smooth.gripper.plunge_close_max_hold_s</code></td><td>Maximum wait before a continuing close request latches even if the arm still lags. Defaults to 0.54 seconds when sync is enabled. Set to null to wait without a timeout.</td></tr>
+<tr><td><code>config.executor.smooth.gripper.stationary_release_dwell_s</code></td><td>With <code>close_latch</code>, require continuous low arm command speed before opening. Default 0 disables this check.</td></tr>
+<tr><td><code>config.executor.smooth.gripper.stationary_release_max_speed_rad_s</code></td><td>Maximum absolute joint command speed during release dwell. Defaults to 0.25 rad/s.</td></tr>
+<tr><td><code>config.executor.smooth.gripper.stale_open_hold_s</code></td><td>With <code>close_latch</code>, keep the gripper open for plans observed at or before the open decision, up to this many seconds. Default 0 disables this check.</td></tr>
 <tr><td><code>config.executor.smooth.max_acceleration</code></td><td>Acceleration limit in the relevant coordinate convention; null/empty disables that particular configured limit.</td></tr>
 <tr><td><code>config.executor.smooth.max_step_dt_s</code></td><td>Cap on integration/update dt used by the selected motion limiter; null means no extra cap.</td></tr>
 <tr><td><code>config.executor.smooth.max_velocity</code></td><td>Velocity limit in the relevant coordinate convention; null/empty disables that particular configured limit.</td></tr>

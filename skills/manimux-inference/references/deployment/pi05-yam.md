@@ -103,6 +103,18 @@ See [inference settings](../inference.md) and the
 [model matrix](../inference-matrix.md) for algorithm selection; do not infer support
 from the menu alone.
 
+For native-joint Pi05 Serial/AHS studies, the opt-in model setting
+`denoise_trace_request_control: true` with `return_denoise_trace: true` lets one
+loaded model serve both methods. Require the live `denoise_trace.request_control`
+capability: the shared client requests traces for AHS and explicitly disables
+them for ordinary Serial/Async. The same request-controlled JAX server also
+advertises AutoHorizon with at least three denoising steps; attention requests use
+the existing trace-free attention sampler. AHS and Async+AHS request traces only
+on their default-sampling calls. These methods keep their original sampler paths. This changes
+request output selection, never model loading or deployment ownership. Legacy
+deployments retain their startup-selected behavior. Validate plain/trace/plain
+requests offline; real-weight latency and robot behavior require separate evidence.
+
 ## Evidence
 
 Use the selected experiment's `run.output_dir`, then the saved per-rollout identities

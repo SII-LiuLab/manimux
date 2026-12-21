@@ -187,13 +187,20 @@ Do not copy the synthetic demo's workspace into a physical deployment.
 
 ## Ownership and action contracts
 
-`runtime/dispatch.py` is the single bounded-call mailbox and strategy, and
-`dispatch/server.py` is its HTTP transport. Only EdgeRuntime writes hardware.
+`runtime/dispatch.py` owns the bounded-call mailbox. `runtime/dispatch_strategy.py`
+adapts the inference strategy and `dispatch/server.py` provides HTTP transport.
+Only EdgeRuntime writes hardware.
 Both motion and policy calls share admission, session/request IDs, cancellation,
 deadlines, operator pause and Finish. Policy calls and motion calls are mutually
 exclusive within one rollout, including while IK is still planning. Cancellation
 waits for planning to drain and an acknowledged hold plus a subsequent observation;
 a late planning result cannot revive a cancelled command.
+The mailbox rechecks the running call, deadline and request identity at timeline
+commit. After safety validation, it serializes the command write and receipt
+with cancel and Finish. An in-progress write can finish before cancellation is
+acknowledged. The runtime suppresses later task writes and reacquires feedback
+for hold or shutdown. Decoding, recording and executor preparation run outside
+the write guard.
 Local primitive planning uses that call's deadline, not the VLA observation-age
 limit. Original observation timestamps remain in the recording. VLA admission
 continues to enforce the experiment's max_plan_age_s. The Franka motion example

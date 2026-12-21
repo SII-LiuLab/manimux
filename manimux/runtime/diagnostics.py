@@ -1,6 +1,54 @@
 from __future__ import annotations
 
+import numpy as np
+
 from manimux.types import ActionChunk, ActionHorizon, GroupVector
+
+
+def exception_detail(exc: BaseException, *, depth: int = 3) -> str:
+    """Render grouped/chained failures and their component context in one line."""
+    text = f"{type(exc).__name__}: {exc}"
+    origin = getattr(exc, "manimux_failure", None)
+    if origin:
+        location = " / ".join(
+            str(origin[key]) for key in ("source", "stage", "target") if origin.get(key)
+        )
+        text = f"[{location}] {text}"
+    if depth <= 0:
+        return text
+    if isinstance(exc, BaseExceptionGroup):
+        inner = "; ".join(exception_detail(item, depth=depth - 1) for item in exc.exceptions)
+        return f"{type(exc).__name__}: {exc.message} [{inner}]"
+    cause = exc.__cause__
+    if cause is None and not exc.__suppress_context__:
+        cause = exc.__context__
+    return text if cause is None else f"{text} <- {exception_detail(cause, depth=depth - 1)}"
+
+
+def build_command_rejection_payload(
+    command, state, *, step, failure_stage, request_seq, limits, error, robot,
+):
+    """Describe an unsuccessful submission; diagnostic failures never replace its cause."""
+    fields = dict(
+        step=step, monotonic_ns=command.monotonic_ns, stage=failure_stage,
+        plan_id=command.plan_id, request_seq=request_seq,
+        attempted_command={name: np.asarray(q).tolist() for name, q in command.groups.items()},
+        measured_state={name: np.asarray(q).tolist() for name, q in state.groups.items()},
+        measured_time_ns=state.monotonic_ns, limits=limits, error=exception_detail(error),
+        dispatch={"dispatch_attempted": False} if failure_stage == "safety_validation" else {},
+    )
+    try:
+        dispatch = dict(getattr(robot, "command_status", lambda: {})() or {})
+        fields["channels"] = dispatch.pop("group_channels", {})
+        if failure_stage == "robot_dispatch":
+            fields.update(stage=dispatch.get("stage", failure_stage), dispatch=dispatch)
+        fields["coordinates"] = {
+            name: [{"name": c.name, "unit": c.unit} for c in model.coordinates]
+            for name, model in getattr(robot.kinematics, "models", {}).items()
+        }
+    except Exception as diagnostic_error:
+        fields["diagnostic_error"] = exception_detail(diagnostic_error)
+    return fields
 
 
 def _vector_payload(groups: GroupVector | None) -> dict[str, list[float]] | None:

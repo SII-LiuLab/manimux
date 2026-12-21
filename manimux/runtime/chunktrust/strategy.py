@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from copy import deepcopy
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import Any, cast
 
 import numpy as np
@@ -88,12 +88,17 @@ def json_value(value: Any) -> Any:
     return value
 
 
+@dataclass(slots=True)
+class ChunkTrustAhsRequest(InferenceRequest):
+    return_denoise_trace: bool = field(default=True, init=False)
+
+
 class ChunkTrustAhsStrategy(SynchronousChunkStrategy):
     """Synchronous PI-family AHS, with a separately owned immutable configuration."""
 
     name = "chunktrust_ahs"
     label = "ChunkTrust AHS"
-    request_type = InferenceRequest
+    request_type = ChunkTrustAhsRequest
     hold_last_step = True
     warmup_required_calls = {"ordinary": 2}
     is_rtc = False
@@ -115,6 +120,10 @@ class ChunkTrustAhsStrategy(SynchronousChunkStrategy):
     @property
     def required_sampling_modes(self) -> frozenset[str]:
         return frozenset({"default"})
+
+    @property
+    def timing_profile(self) -> str:
+        return "manimux_policy_grid_online" if self.is_rtc else "manimux_serial"
 
     @property
     def discard_plans_while_paused(self) -> bool:
@@ -226,7 +235,7 @@ class ChunkTrustAhsStrategy(SynchronousChunkStrategy):
             "reference_plan_id": mark.reference_plan,
             "source_offset": offset, "full_horizon": self._horizon,
             "history_revision": self._history_revision,
-            "timing_profile": "manimux_policy_grid_online" if self.is_rtc else "manimux_serial",
+            "timing_profile": self.timing_profile,
         }
         decision = self._selector.prepare(
             velocity[:, offset:], full_actions[offset:], self._history.copy(),

@@ -128,20 +128,32 @@ class ActionContext:
     handoff_reference: ActionHorizon | None = None
     # Timestamped accepted joint trajectory; independent of measured model input.
     decode_reference: ActionHorizon | None = None
+    tcp_retime_options: dict[str, Any] | None = None
+    rtc_prefix_steps: int = 0
 
 
 @dataclass(slots=True)
 class RuntimeTrajectory:
-    """Adapter-prepared samples used only by the runtime command timeline."""
+    """Dense samples in the owning ActionChunk's action_space, on an execution clock."""
 
     start_time_ns: int
     dt_ns: int
     groups: GroupTrajectory
+    # Optional executor-only targets on exactly the same grid as groups.
+    executor_groups: GroupTrajectory | None = None
 
     def __post_init__(self) -> None:
         if self.dt_ns <= 0:
             raise ValueError("runtime trajectory dt_ns must be positive")
         self.groups = _trajectory_groups(self.groups, label="runtime trajectory")
+        if self.executor_groups is not None:
+            self.executor_groups = _trajectory_groups(
+                self.executor_groups, label="executor trajectory"
+            )
+            if self.executor_groups.keys() != self.groups.keys() or any(
+                self.executor_groups[g].shape != rows.shape for g, rows in self.groups.items()
+            ):
+                raise ValueError("Executor trajectory must match the runtime joint grid")
 
     @property
     def horizon_steps(self) -> int:
@@ -173,13 +185,29 @@ class ActionChunk:
     # remain the model-side contract used by scheduling, RTC and visualization.
     runtime_trajectory: RuntimeTrajectory | None = None
     handoff: AppliedHandoff | None = None  # Set when the chunk starts from a waypoint handoff.
+    # Original pre-IK absolute TCP rows [xyz, qwxyz, gripper], in each group base.
+    # Row zero is observation_time_ns; spacing is the original chunk dt_ns.
+    # Retain the original grid for timing, matching and recording.
+    policy_targets: GroupTrajectory | None = None
+    # Runtime handoff may not modify references at/after this protected event.
+    handoff_protect_from_ns: int | None = None
 
     def __post_init__(self) -> None:
         if self.dt_ns <= 0:
             raise ValueError("action chunk dt_ns must be positive")
         if self.source_offset_steps < 0:
             raise ValueError("action chunk source_offset_steps must be non-negative")
+        if self.handoff_protect_from_ns is not None and (
+            type(self.handoff_protect_from_ns) is not int or self.handoff_protect_from_ns < 0
+        ):
+            raise ValueError("handoff_protect_from_ns must be a non-negative integer or null")
         self.groups = _trajectory_groups(self.groups, label="action chunk")
+        if self.policy_targets is not None:
+            self.policy_targets = _trajectory_groups(self.policy_targets, label="policy targets")
+            if set(self.policy_targets) != set(self.groups) or any(
+                rows.shape[1] != 8 for rows in self.policy_targets.values()
+            ):
+                raise ValueError("policy targets require one absolute TCP pose/gripper per group")
         if self.runtime_trajectory is not None and set(self.runtime_trajectory.groups) != set(
             self.groups
         ):
@@ -217,6 +245,8 @@ class ActionHorizon:
     tracking_groups: GroupVector | None = None
     observation_time_ns: int | None = None
     action_space: str = "joint_position"
+    # Original observation, independent of any shift applied to the action grid.
+    observation_capture_time_ns: int | None = None
 
     def __post_init__(self) -> None:
         if self.dt_ns <= 0:
@@ -253,7 +283,18 @@ def copy_action_chunk(chunk: ActionChunk) -> ActionChunk:
                 groups={
                     name: values.copy() for name, values in chunk.runtime_trajectory.groups.items()
                 },
+                executor_groups=(
+                    None
+                    if chunk.runtime_trajectory.executor_groups is None
+                    else copy_group_vector(chunk.runtime_trajectory.executor_groups)
+                ),
             )
         ),
         handoff=chunk.handoff,
+        handoff_protect_from_ns=chunk.handoff_protect_from_ns,
+        policy_targets=(
+            None
+            if chunk.policy_targets is None
+            else {name: rows.copy() for name, rows in chunk.policy_targets.items()}
+        ),
     )

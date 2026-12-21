@@ -238,6 +238,9 @@ class RuntimeSessionService:
         self._selection_dir_factory = selection_dir_factory
         self._pose_dir_factory = pose_dir_factory
         self._pose_base_config = deepcopy(config)
+        self._ready_choices_config = None
+        self._ready_choices: list[dict] = []
+        self._study_choices: list[dict] = []
         if experiment_list is not None and selection_dir_factory is None:
             raise ValueError("Experiment switching requires a recording directory factory")
         self._selection_id = experiment_list.default_id if experiment_list else ""
@@ -258,26 +261,46 @@ class RuntimeSessionService:
             recovery = _IdleRecovery(config)
             self._recovery = recovery if recovery.available else None
 
+    def _preserved_pose_id(self, selected: dict) -> str | None:
+        """Apply the same pose rule to method selection and progress metadata."""
+        pose_id = initial_pose_metadata(self._config)["id"]
+        if (self._config["run"]["task_prompt"] == selected["run"]["task_prompt"]
+                and pose_id != initial_pose_metadata(self._pose_base_config)["id"]
+                and any(p["id"] == pose_id for p in selected["run"].get("initial_pose_options", []))):
+            return pose_id
+        return None
+
     def _ready_metadata(self) -> dict[str, object]:
         from manimux.agents.execution import execution_choices
-        from manimux.collections import service_contract
+        from manimux.collections import pose_configuration, service_contract
 
-        # Advertise only selections the idle switch handler can accept. A catalog
-        # may contain several model-service profiles; changing an external service
-        # still requires a restart, rather than a selectable but broken GUI option.
-        contract = service_contract(self._config)
-        choices = (
-            [choice.metadata() for choice in self._experiment_list.choices.values()
-             if service_contract(choice.config) == contract]
-            if self._experiment_list else []
-        )
+        # Resolve pose-specific history once per selection for the full study.
+        # Only service-compatible entries can appear in the switching menu.
+        if self._ready_choices_config is not self._config:
+            contract = service_contract(self._config)
+            choices = []
+            study_choices = []
+            for choice in self._experiment_list.choices.values() if self._experiment_list else ():
+                study_config = choice.config
+                pose_id = self._preserved_pose_id(study_config)
+                if choice.id == self._selection_id:
+                    study_config = self._config
+                elif pose_id is not None:
+                    study_config = pose_configuration(study_config, pose_id, validate_records=False)
+                metadata = choice.metadata(study_config=study_config)
+                study_choices.append(metadata)
+                if service_contract(choice.config) == contract:
+                    choices.append(metadata)
+            self._ready_choices = choices
+            self._study_choices = study_choices
+            self._ready_choices_config = self._config
         return {
             "execution_choices": execution_choices(self._config),
             "execution_mode": self._config["run"].get("execution_mode", "vla"),
             "run_dir": str(self._run_dir.resolve()),
             "history_sessions": self._config["run"].get("history_sessions", []),
-            "experiment_choices": choices,
-            "study_choices": self._experiment_list.metadata() if self._experiment_list else [],
+            "experiment_choices": self._ready_choices,
+            "study_choices": self._study_choices,
             "experiment_id": self._selection_id,
             "selection_error": self._selection_error,
             "initial_pose": initial_pose_metadata(self._config),
@@ -417,10 +440,8 @@ class RuntimeSessionService:
             if service_contract(choice.config) != service_contract(self._config):
                 raise ValueError("Service configuration differs. Restart affected services and runtime with --experiment-id " + requested)
             selected = deepcopy(choice.config)
-            pose_id = initial_pose_metadata(self._config)["id"]
-            if (self._config["run"]["task_prompt"] == selected["run"]["task_prompt"]
-                    and pose_id != initial_pose_metadata(self._pose_base_config)["id"]
-                    and any(p["id"] == pose_id for p in selected["run"].get("initial_pose_options", []))):
+            pose_id = self._preserved_pose_id(selected)
+            if pose_id is not None:
                 selected = pose_configuration(selected, pose_id)
                 run_dir = self._pose_dir_factory(selected)
             else:

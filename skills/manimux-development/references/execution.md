@@ -118,6 +118,8 @@ or velocity feedforward can enter an invalid segment. Smooth braking decelerates
 that arm from its last commanded velocity using the existing acceleration limit;
 its gripper immediately holds its last command. The other arm continues. A new
 feasible chunk clears the hold and resumes from the existing executor state.
+If the first retained source row is already invalid, the hold applies from
+dense sample zero, including any substeps leading to the first source target.
 Holding is not instantaneous stopping or a classifier for task completion.
 
 The process client stops waiting after the IK budget plus 40 ms of scheduling/IPC

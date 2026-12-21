@@ -1,6 +1,7 @@
 """Selected-prefix execution with serial defaults and optional async scheduling."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 
 from manimux.runtime.inference import CommitSettings, EnsembleScope, InferenceSubmission
 from manimux.runtime.safety import RuntimeState
@@ -19,6 +20,7 @@ class SynchronousChunkStrategy:
     request_type: type[InferenceRequest]
     horizon_metadata: str | None = None
     label: str
+    hold_last_step = True
 
     @property
     def ensemble_scope(self) -> EnsembleScope:
@@ -119,15 +121,9 @@ class SynchronousChunkStrategy:
                     f"1 <= e <= {chunk.horizon_steps}, got {execution_steps!r}"
                 )
         # Select the execution prefix without changing the real observation timestamp.
-        return ActionChunk(
-            plan_id=chunk.plan_id,
-            request_seq=chunk.request_seq,
-            observation_time_ns=chunk.observation_time_ns,
-            created_time_ns=chunk.created_time_ns,
-            action_space=chunk.action_space,
-            dt_ns=chunk.dt_ns,
+        return replace(
+            chunk,
             groups={name: values[:execution_steps].copy() for name, values in chunk.groups.items()},
-            source_offset_steps=chunk.source_offset_steps,
             metadata=dict(chunk.metadata),
             hold_from_step={
                 name: step for name, step in chunk.hold_from_step.items() if step < execution_steps

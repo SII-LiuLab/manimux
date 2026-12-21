@@ -7,7 +7,10 @@ import math
 from manimux.runtime.safety import RuntimeState
 
 _CHUNK_STRATEGIES = {"async", "serial", "bid_backward"}
-_SINGLE = {"vlash", "train_time_rtc", "rtc", "paint", "act_temporal_ensemble", "chunktrust_ahs_rtc"}
+_SINGLE = {
+    "vlash", "train_time_rtc", "rtc", "paint", "act_temporal_ensemble",
+    "chunktrust_ahs_rtc", "async_ahs", "async_autohorizon",
+}
 _ADAPTIVE = {"aac", "autohorizon", "chunktrust_ahs"}
 _STREAMING = {
     "async", "rtc", "act_temporal_ensemble", "bid_backward",
@@ -66,13 +69,13 @@ def validate_request_schedule(values: dict, *, provided=frozenset()) -> None:
             algorithm != "async" or schedule != "single_inflight"
             or values["strategy"] is not None
             or values["action_start_mode"] not in {"drop_infer_latency", "first_step_when_ready"}
-            or values["handoff"] != "blend"
+            or values["handoff"] not in {"blend", "sigmoid_smooth"}
             or values["max_chunk_policy_steps"] is not None
         ):
             raise ValueError(
                 "progress trigger requires built-in single_inflight Async, "
                 "drop_infer_latency or first_step_when_ready, "
-                "blend handoff and no source-prefix cap"
+                "blend or sigmoid handoff and no source-prefix cap"
             )
         steps = values["chunk_policy_steps"]
         if type(steps) is not int or steps < 1:

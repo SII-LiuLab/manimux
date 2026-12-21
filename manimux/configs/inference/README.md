@@ -8,6 +8,8 @@ executed window.
 
 | Preset | Algorithm and schedule | Key values |
 | --- | --- | --- |
+| [`rtc_retime.yaml`](rtc_retime.yaml) | Single-inflight RTC with timeline conditions | Shared TCP timing, progress matching and gap recovery |
+| [`sigmoid_smooth.yaml`](sigmoid_smooth.yaml) | Complete Serial, Async or RTC chunks | Four-row overlap, half-row sigma, no secondary blend |
 | [`yam_rtc.yaml`](yam_rtc.yaml) | RTC parameters only; the experiment sets `algorithm: rtc` | 12-step window, delay 4, beta 9.1, 4-row blend |
 | [`yam_rtc_multi_inflight.yaml`](yam_rtc_multi_inflight.yaml) | RTC, multi-inflight at 30 Hz observations | min 12 executed, delay 4, beta 9.1 |
 | [`yam_chunktrust_ahs.yaml`](yam_chunktrust_ahs.yaml) | ChunkTrust adaptive horizon, Serial | candidates 10–50 rows |

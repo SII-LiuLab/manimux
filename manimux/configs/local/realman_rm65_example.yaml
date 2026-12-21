@@ -1,0 +1,6 @@
+# Copy to a private station file and set the controller address.
+robot:
+  components:
+    arm:
+      host: 192.0.2.1  # Documentation address. Replace on your station.
+      port: 8080

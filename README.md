@@ -78,6 +78,7 @@ RoboGUI provides the operator workspace.
           <li><a href="https://sii-liulab.github.io/manimux/guideline.html#configuration">Tianji</a> ✅</li>
           <li><a href="manimux/embodiments/arm/franka/README.md">Franka FR3</a> ✅</li>
           <li><a href="manimux/embodiments/arm/arx_x5/README.md">ARX X5</a></li>
+          <li><a href="manimux/embodiments/arm/realman/README.md">RealMan RM65-6FB</a> (point-to-point example)</li>
           <li><a href="manimux/embodiments/arm/piper/README.md">PiPER</a></li>
         </ul>
         <strong>Gripper</strong>
@@ -141,8 +142,21 @@ RoboGUI provides the operator workspace.
 Unmarked hardware entries are experimental. See the [support catalog](https://sii-liulab.github.io/manimux/guideline.html#support)
 and [supported combinations](https://sii-liulab.github.io/manimux/guideline.html#optional-algorithm-composition) for compatibility and validation scope.
 
+[AAC](https://sii-liulab.github.io/manimux/guideline.html#aac) requires inline decoding even
+with serial scheduling. AAC, AutoHorizon, ACT and PAINT discard pending plans on
+Pause and resume from a fresh observation. For dense IK playback,
+allow for [substeps before the first target](https://sii-liulab.github.io/manimux/guideline.html#meaning-of-chunk_policy_steps)
+when comparing execution times.
+
 Optional [Train-time RTC prefix repair](https://sii-liulab.github.io/manimux/guideline.html#train-time-rtc)
 requires a compatible model service. ManiMux checks support during the startup handshake.
+
+[Retimed RTC](https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc) shares
+one playback clock across arms and recovers from expired plans. Complete chunks
+can also use [sigmoid handoffs](https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff)
+or [joint position lead](https://sii-liulab.github.io/manimux/guideline.html#position-lead)
+independently. Run `python -m scripts.validation.retimed_rtc_probe` for a synthetic
+check without a robot or model service.
 
 ## Quick start
 

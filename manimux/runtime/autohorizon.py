@@ -24,6 +24,7 @@ class AutoHorizonInferenceStrategy(SynchronousChunkStrategy):
     request_type = AutoHorizonInferenceRequest
     label = "AutoHorizon"
     horizon_metadata = "autohorizon"
+    discard_plans_while_paused = True
 
     def on_plan_accepted(
         self,

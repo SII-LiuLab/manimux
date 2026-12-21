@@ -38,8 +38,9 @@ and complete, untrimmed absolute-joint rows. See the
   Serial scoring shifts it by the executed prefix, matching the supplied reference.
   Async scoring interpolates overlapping future timestamps without extrapolation or
   expired leading rows. K counts future rows; optional AAC length instead caps source rows.
-- ACT retains the original exponential weighting. Composed paths interpolate at exact
-  action times and discard rejected history. RTC/PAINT receive the accepted fused plan
+- ACT retains the original exponential weighting. Rejection restores the previous
+  time origin, interval, contribution counts and prediction history. Composed paths
+  interpolate at exact action times. RTC/PAINT receive the accepted fused plan
   for subsequent conditioning. BID's own reference remains unfused.
 - Serial ACT retains its explicit `act_temporal_ensemble` strategy identity. It fuses
   full predictions before cropping K rows and holds the last row for one interval.
@@ -47,12 +48,23 @@ and complete, untrimmed absolute-joint rows. See the
 - Async AAC/AutoHorizon and BID + AAC retain the selected source prefix; latency
   consumes that prefix instead of extending its end. An entirely expired prefix is
   rejected. AAC's async backward selector uses aligned accepted candidate history;
-  plain serial AAC retains its original client selection path.
+  plain serial AAC uses inline decoding and client selection with accepted history
+  supplied by the runtime. Failed decoding, stale plans and other rejections
+  cannot advance that history. AAC and AutoHorizon hold their terminal selected row
+  for a complete policy interval, including when an adapter supplies dense samples.
 - RTC + ACT and PAINT streaming/composition sample conditions on the observation's
   exact time grid. Missing required prefixes fall back to unconditioned sampling;
   replies based on replaced plans are rejected. Existing standalone paths remain intact.
+  A PAINT forecast sets the conditioning prefix length. All schedules let the
+  timeline discard elapsed rows even when more rows elapsed than forecast.
+  A valid suffix can take over. Each accepted conditioned reply contributes its
+  latency crop once, excluding intentional handoff skips.
 
 Pause, Home and rollout/reset transitions clear strategy and ensemble history.
+Standalone ACT, PAINT and serial AutoHorizon invalidate pre-pause requests and
+wait for fresh input on Resume. Warmup maps negative transport sequences back
+to preview IDs on both the response and any embedded canonical action chunk.
+The decoded sequence must match the response before ensemble preparation.
 Prepare alone does not run warmup: the current GUI requires Activate Warmup.
 Start drains warmup and waits for acknowledged backend reset before formal requests.
 Warmup previews never seed accepted-plan history.
@@ -67,6 +79,85 @@ local adaptations and real-model/robot evidence. Runtime compatibility and offli
 checks alone do not establish hardware performance.
 
 ### Train-time RTC
+
+Pi05 continuation can opt into `train_time_rtc.horizon_selection: autohorizon`
+or `ahs` (default `fixed`). This composition uses a fixed trained prefix and
+single-inflight, inline joint14 H50 Direct execution. The live backend must
+advertise the selected method in `model.adaptive_horizons`. The wire mode remains
+`train_time_rtc`: AutoHorizon reads the third denoising step's attention on the
+conditioned prediction; AHS reads its raw network velocity trace and decoded
+absolute joints. No inference-time RTC guidance is added.
+
+With the default `train_time_rtc.horizon_schedule: source_progress`, both selectors
+inspect the complete source prediction, including the hard-prefix
+rows. K replaces the fixed source-progress request threshold; it does not crop
+the action buffer. Progress includes latency-trimmed rows, and the previous
+prediction continues during inference. The request boundary is clamped to
+`[prefix_steps, H - prefix_steps]` to preserve the prefix overlap. Record
+`selected_horizon_steps`, `request_boundary_policy_steps` and
+`horizon_boundary_clipped`; these are distinct from actual executed steps.
+AHS uses its existing frozen selector and defaults, optionally configured through
+`train_time_rtc.ahs_options`. Only accepted responses commit its posterior;
+only submitted source rows enter its history. Reset clears both. Ordinary fixed
+TT-RTC is unchanged. This is a local composition, not a claim of an official
+TT-RTC + adaptive-horizon method or real-robot qualification.
+
+`horizon_schedule: fixed_overlap` supports AHS and AutoHorizon. K counts
+executable suffix rows. For prefix d, request after K-d policy intervals and
+condition on exactly the last d rows of that execution segment. Buffer an early
+response until K; if late, hold the final old target without executing the old tail.
+For AHS, crop d rows from both the new actions and velocity trace, then select the next K.
+The first prediction and recovery after a missed request boundary are unconditioned
+and use offset zero. A missed boundary finishes the current budget before recovery;
+it never reuses already executed actions as a fresh prefix.
+
+This mode requires `action_start_mode: first_step_when_ready`, zero blending/skip,
+`min_execute_policy_steps: null` and a positive trained prefix with d+1 <= H-d.
+AHS additionally requires d smaller than the minimum candidate and candidates no
+larger than H-d. Timeline playback retimes the
+selected suffix at acceptance; the request's observation timestamp is preserved.
+The shared rollout/warmup response gate enforces the K boundary. Only accepted
+plans advance the selector posterior; holds do not add history rows. Record
+`horizon_schedule`, `discarded_prefix_steps`, `request_boundary_policy_steps`,
+`planned_handoff_time_ns`, `late_handoff_ms` and `missed_overlap_trigger`.
+This fixed-boundary variant differs from original ChunkTrust's first-ready handoff.
+
+AutoHorizon retains its model-side full-prediction attention selector. Its source
+endpoint N is converted to `K = max(d+1, N-offset)`, where offset is d on a
+conditioned response and zero on bootstrap/recovery. This is a scheduler floor,
+not another attention selection or a suffix-attention reproduction. Both the
+unchanged source decision and effective budget are recorded as
+`source_horizon_steps`, `requested_suffix_steps`, `minimum_overlap_budget_steps`
+and `horizon_floor_applied`. With d=4, the minimum execution budget is five rows;
+even a short selection advances one row before requesting its next four-row overlap.
+
+
+### Ordinary Pi05 with adaptive fixed overlap
+
+`algorithm: async_ahs` and `algorithm: async_autohorizon` use the same fixed
+execution boundary as the TT-RTC compositions above, with ordinary Pi05 weights
+and no old-action conditioning. Select `single_inflight`, `request_trigger:
+algorithm`, `first_step_when_ready`, Direct execution and zero blending/skip.
+`async_horizon.overlap_policy_steps` sets d (default 4). These are local scheduling
+compositions, distinct from serial AHS/AutoHorizon and refill-triggered Async.
+
+For an accepted K-row segment, request at K-d and keep executing to K. Buffer an
+early response; if late, hold the terminal old target. Discard the new prediction's
+first d rows and retime its selected suffix at acceptance. Bootstrap and recovery
+after a missed trigger use offset zero. Late results discard the fixed overlap,
+not extra wall-clock latency; record the resulting hold duration explicitly.
+
+AHS evaluates the suffix of both decoded actions and raw velocity trace, using
+only submitted old source rows as history. Require d < min(candidates) and
+max(candidates) <= H-d. AutoHorizon keeps its full-prediction attention decision N
+and executes K=max(d+1,N-offset). Record N, K, the floor, overlap, discarded rows,
+planned boundary and actual late handoff. `prefix_steps=0` and `conditioned=false`
+on every request distinguish this temporal overlap from TT-RTC conditioning.
+
+The supported profile is ordinary Pi05 JAX joint14/H50 with inline decoding.
+Sharing a server across AHS and AutoHorizon requires request-controlled traces
+and a backend that advertises AutoHorizon. Otherwise launch the model and runtime
+separately for each profile. Check HELLO capabilities before selection.
 
 `inference.train_time_rtc.repair_prefix` defaults to `false`. For the Pi05
 train-time RTC backend, `true` restores the binary conditioned prefix after

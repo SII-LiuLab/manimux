@@ -42,7 +42,11 @@ ManiMux 位于策略服务与机器人硬件之间，负责观测/动作适配�
 完整功能矩阵（本体 / 策略 / 推理）见 [英文 README](README.md#feature-matrix)。
 其中包括 [Poke-Aurora API](https://sii-liulab.github.io/manimux/guideline.html#poke-api)（需完成工位标定）和 [ChunkTrust AHS](https://sii-liulab.github.io/manimux/guideline.html#chunktrust)：串行 AHS 需要支持 denoising trace 的后端；RTC+AHS 已集成运行时，但 RTC+trace 真实后端仍待验证。
 
+[AAC](https://sii-liulab.github.io/manimux/guideline.html#aac) 在串行调度下也需要使用 `inline` 解码。AAC、AutoHorizon、ACT 和 PAINT 在暂停时会丢弃待执行计划，恢复后使用新观测重新推理。比较密集 IK 轨迹的执行时间时，请计入[到达首个目标前的插值子步](https://sii-liulab.github.io/manimux/guideline.html#meaning-of-chunk_policy_steps)。
+
 启用 [Train-time RTC 前缀修复](https://sii-liulab.github.io/manimux/guideline.html#train-time-rtc) 时，ManiMux 会在启动握手阶段检查模型服务是否支持该选项。
+
+[Retimed RTC](https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc) 为多臂轨迹分配统一的播放时间，并支持断档恢复。完整动作块还可单独启用 [Sigmoid 衔接](https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff)或[关节速度前馈补偿](https://sii-liulab.github.io/manimux/guideline.html#position-lead)。运行 `python -m scripts.validation.retimed_rtc_probe` 即可使用合成数据验证，无需连接机器人或模型服务。
 
 ## 快速开始
 
@@ -89,6 +93,11 @@ uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml
 
 RoboGUI 页面获得焦点时，可使用按钮文字后的[快捷键](https://sii-liulab.github.io/manimux/guideline.html#robogui-shortcuts)。
 `P` 暂停；`F` 结束本轮，机器人可能继续回 Home，不是急停。
+
+### 机械臂示例
+
+[RealMan RM65-6FB](manimux/embodiments/arm/realman/README.md) 提供六轴状态读取和单次关节点位控制。
+[使用指南](https://sii-liulab.github.io/manimux/guideline.html#realman-rm65-example)包含离线检查和只读工位示例。
 
 ### 第一次上真机前
 

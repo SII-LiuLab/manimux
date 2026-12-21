@@ -1,0 +1,16 @@
+# Offline comparison only. Recalibrate the position lead for each controller.
+_base_: rtc_retime_sigmoid.yaml
+robogui:
+  policy_label: Pi05 pack-plate - Retimed RTC with sigmoid and position lead
+robot:
+  options:
+    execute: false
+    end_effector_control: false
+executor:
+  position_lead:
+    enabled: true
+    lead_ms: 50
+    velocity_filter_tau_ms: 20
+    max_offset_deg: 5
+experiment:
+  variant: rtc_retime_sigmoid_lead
