@@ -2,81 +2,177 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111610">
-  <meta name="description" content="ManiMux is an open-source harness for real-world manipulation inference and experiment management. Explore RoboGUI, model deployment, and reproducible robot experiments.">
-  <title>ManiMux — From policy to possibility.</title>
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="assets/Manrope.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="styles.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e12">
+  <title>ManiMux — Everyone’s Real-Robot Deployment Platform</title>
+  <meta name="description" content="Watch real robot deployments, explore the hardware, and see how ManiMux connects policies and agents to a shared runtime and RoboGUI.">
+  <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+  <link rel="stylesheet" href="styles.css?v=real-1">
   <script src="guide-redirect.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=real-1" defer></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="nav">
-    <a class="wordmark" href="#" aria-label="ManiMux home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 25V7l13 12L29 7v18M3 7l13 12L29 7"/></svg>ManiMux<span class="wordmark-dot">.</span></a>
-    <nav aria-label="Main navigation"><a href="#architecture">Architecture</a><a href="#workflow">Workflow</a><a href="#recordings">Recordings</a><a href="guideline.html">Guide</a></nav>
-    <a class="nav-code" href="https://github.com/SII-LiuLab/manimux" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
-  </header>
-  <main id="main">
-    <section class="hero cinema-hero" aria-labelledby="hero-title" id="hero-stage">
-      <video id="hero-video" muted loop playsinline preload="none" poster="assets/hero-poster.jpg" aria-label="Continuous RoboGUI orbit from a synthetic preview. No hardware execution."><source data-src="assets/hero-robogui.mp4" type="video/mp4"></video>
-      <div class="cinema-shade" aria-hidden="true"></div>
-      <div class="cinema-top wrap"><p class="eyebrow"><span class="status-dot"></span> From policy to possibility</p><button id="motion-toggle" class="motion-toggle" aria-pressed="false">Pause motion Ⅱ</button></div>
-      <div class="cinema-copy wrap"><h1 id="hero-title">Real robot experiments.<br><span>One inference harness.</span></h1><p>Deploy policies, explore supported inference strategies,<br>and turn real-world runs into reproducible experiments.</p></div>
-      <div class="cinema-bottom wrap">
-        <div class="actions"><button class="button light" data-film="product"><span aria-hidden="true">▶</span> Watch the film <span class="duration">1:32</span></button><a class="text-link" href="#architecture">Explore ManiMux ↓</a></div>
-        <p class="cinema-disclosure">Product animation · Synthetic RoboGUI footage<br>Recorded UI preview · No hardware execution</p>
+<a class="skip" href="#project">Skip to the project</a>
+<main>
+  <section id="opening" aria-label="Human versus robot in a real-time FPS challenge">
+    <div class="screen">
+      <div id="wall" class="wall">
+        <video id="mosaic" aria-hidden="true" muted loop playsinline preload="none" tabindex="-1"></video>
       </div>
-    </section>
-
-    <section class="architecture paper" id="architecture" aria-labelledby="architecture-title">
-      <div class="wrap">
-        <div class="section-top"><p class="eyebrow">01 / Built to connect</p><span class="section-note">Policy × Runtime × Embodiment</span></div>
-        <div class="section-heading"><h2 id="architecture-title">Your stack.<br><span class="ink-green">Without the silos.</span></h2><p>Connect supported embodiments, policies, and inference strategies in one experiment workflow.</p></div>
-        <div class="axes" id="axes">
-          <article class="axis" style="--axis-index:0"><div class="axis-top"><span class="axis-number">01</span><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40h32M17 40V29l12-10-6-9M16 8l10-3 6 10-10 9M29 19l7 5 5-5M10 35h14"/><circle cx="17" cy="29" r="4"/></svg></div><h3>Embodiment</h3><p>The physical connection.</p><div class="chips" aria-label="Explore embodiments"><button data-axis="embodiment" data-value="yam" aria-pressed="true">YAM</button><button data-axis="embodiment" data-value="tianji" aria-pressed="false">Tianji–TacCap</button><button data-axis="embodiment" data-value="arx" aria-pressed="false">ARX X5 <small>EXP.</small></button><button data-axis="embodiment" data-value="piper" aria-pressed="false">PiPER <small>EXP.</small></button></div><p class="axis-detail" id="embodiment-detail" aria-live="polite">Dual-arm integration with deployment recipes and RoboGUI visualization.</p></article>
-          <article class="axis" style="--axis-index:1"><div class="axis-top"><span class="axis-number">02</span><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m24 5 18 10-18 10L6 15 18-10ZM6 24l18 10 18-10M6 33l18 10 18-10"/></svg></div><h3>Policy</h3><p>The model behind the motion.</p><div class="chips" aria-label="Explore policies"><button data-axis="policy" data-value="pi05" aria-pressed="true">π₀.₅</button><button data-axis="policy" data-value="xr1" aria-pressed="false">XR-1</button><button data-axis="policy" data-value="lingbot" aria-pressed="false">LingBot-VLA2</button><button data-axis="policy" data-value="dp" aria-pressed="false">Diffusion Policy</button><button data-axis="policy" data-value="openwam" aria-pressed="false">OpenWAM</button><button data-axis="policy" data-value="abc" aria-pressed="false">ABC-DiT</button></div><p class="axis-detail" id="policy-detail" aria-live="polite">Pi05 deployment recipes, with model serving separate from robot execution.</p></article>
-          <article class="axis" style="--axis-index:2"><div class="axis-top"><span class="axis-number">03</span><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 36h8l6-24 9 28 7-20h8M5 8h6M38 40h5"/></svg></div><h3>Inference</h3><p>The rhythm of execution.</p><div class="chips" aria-label="Explore inference strategies"><button data-axis="inference" data-value="async" aria-pressed="true">Async</button><button data-axis="inference" data-value="rtc" aria-pressed="false">RTC</button><button data-axis="inference" data-value="paint" aria-pressed="false">PAINT</button><button data-axis="inference" data-value="aac" aria-pressed="false">AAC</button><button data-axis="inference" data-value="autohorizon" aria-pressed="false">AutoHorizon</button><button data-axis="inference" data-value="bid" aria-pressed="false">BID</button></div><p class="axis-detail" id="inference-detail" aria-live="polite">Overlap inference and execution with asynchronous action chunking.</p></article>
+      <div class="player" id="spotlight">
+        <video id="duel" aria-label="One full FPS Grid Shot match, at original speed. A person on the left and a robot on the right each use a mouse. On phones the person appears above the robot." muted playsinline loop preload="auto"></video>
+      </div>
+      <div class="shade"></div>
+      <div class="signature" aria-hidden="true">
+        <img src="assets/brand.svg" alt="" width="1374" height="326">
+        <p>Everyone’s Real-Robot Deployment Platform</p>
+      </div>
+      <a class="advance" href="#gallery" aria-label="Reveal the robot video wall">
+        <svg viewBox="0 0 32 40" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M16 4v30m-10-10 10 10 10-10"/></svg>
+      </a>
+      <button id="playback" type="button" aria-label="Play video">
+        <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="#101924" fill-opacity=".25" stroke="white" stroke-opacity=".4"/><circle class="progress" cx="22" cy="22" r="20" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90 22 22)" fill="none" stroke="white" stroke-width="1.5"/><path fill="white" class="pause" d="M16 15h4v14h-4zm8 0h4v14h-4z"/><path fill="white" class="play" d="M17 14v16l13-8z"/></svg>
+      </button>
+      <noscript><video aria-label="FPS Grid Shot at original speed" src="assets/media/duel.mp4" controls playsinline muted></video></noscript>
+    </div>
+    <div id="gallery" aria-hidden="true"></div>
+  </section>
+  <nav class="bar" aria-label="Page navigation">
+    <div class="wrap">
+      <a href="#opening" class="navlogo" aria-label="ManiMux, back to the match"><img src="assets/wordmark.svg" alt="ManiMux" width="1374" height="326"></a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="sections">Sections <span>⌄</span></button>
+      <div class="menu" id="sections">
+        <a href="#demos">Demos</a><a href="#deployment">Deployment</a><a href="#hardware">Hardware</a><a href="#robogui">RoboGUI</a><a href="#authors">Authors</a><a href="guideline.html">Guide</a>
+      </div>
+      <a class="navcta" href="guideline.html#install">Get started <span>↗</span></a>
+    </div>
+  </nav>
+  <section class="wrap intro" id="project">
+    <h1><img src="assets/wordmark.svg" alt="ManiMux" width="1374" height="326">Everyone’s Real-Robot Deployment Platform</h1>
+    <p>Run a policy directly or let an agent call it as a skill. Keep the same cameras, robot controls and scoring rules when you change models.</p>
+    <div class="actions">
+      <a class="primary" href="https://github.com/SII-LiuLab/manimux"><svg class="git" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.8 11.8 0 0 0-3.74 23c.59.1.81-.25.81-.57v-2.2c-3.28.71-3.98-1.39-3.98-1.39-.53-1.37-1.3-1.73-1.3-1.73-1.07-.73.08-.72.08-.72 1.18.08 1.8 1.22 1.8 1.22 1.05 1.8 2.76 1.28 3.44.98.1-.77.41-1.29.75-1.59-2.62-.3-5.38-1.31-5.38-5.83 0-1.29.46-2.34 1.21-3.17-.12-.3-.52-1.5.12-3.12 0 0 .99-.31 3.25 1.21a11.3 11.3 0 0 1 5.93 0c2.26-1.52 3.24-1.21 3.24-1.21.65 1.62.25 2.82.12 3.12.76.83 1.22 1.88 1.22 3.17 0 4.53-2.77 5.52-5.4 5.82.43.37.8 1.09.8 2.2v3.25c0 .32.22.68.81.57A11.8 11.8 0 0 0 12 .5Z"/></svg>GitHub</a>
+      <a href="ManiMux.pdf" target="_blank" rel="noopener" aria-label="Technical report"><span class="long">Technical report</span><span class="short">Report</span> ↗</a>
+      <a href="guideline.html" aria-label="Documentation"><span class="long">Documentation</span><span class="short">Docs</span> ↗</a>
+    </div>
+    <a class="byline" href="#authors">ManiMux team &nbsp;·&nbsp; 28 authors from 16 institutions &nbsp;↓</a>
+  </section>
+  <section class="wrap chapter" id="demos">
+    <div class="heading">
+      <h2>Real-world demos</h2>
+      <p>Watch the full match again or follow the robot through a longer task. All seven recordings play at original speed.</p>
+    </div>
+    <div class="demo-layout">
+      <div class="feature">
+        <div class="film"><video id="sample" aria-label="Breakfast preparation" poster="assets/media/breakfast.jpg" muted controls playsinline preload="none"></video></div>
+        <div class="caption"><strong id="sample-name">Breakfast preparation</strong><span>1× &nbsp;·&nbsp; Original speed</span></div>
+        <p id="sample-note">Two arms serve toast, an egg, fruit and milk in one continuous run with TT-RTC and AHS.</p>
+      </div>
+      <div id="choices" role="group" aria-label="Choose a recording"></div>
+    </div>
+  </section>
+  <section class="wrap chapter" id="deployment">
+    <div class="heading">
+      <h2>One station, different models</h2>
+      <p>Take the same bottle task on a dual-arm YAM. The cameras and grippers stay in place. Choose how the robot decides what to do next.</p>
+    </div>
+    <div class="numbers">
+      <div><b>65+</b><strong>Models</strong><p>Local checkpoints and hosted APIs</p></div>
+      <div><b>3</b><strong>MLLM engines</strong><p>vLLM, SGLang and TensorRT-LLM</p></div>
+      <div><b>12+</b><strong>Inference strategies</strong><p>RTC, TT-RTC, PAINT and more</p></div>
+    </div>
+    <div class="paths" role="group" aria-label="Compare deployment examples">
+      <button type="button" data-mode="local" aria-pressed="true">π₀.₅</button>
+      <button type="button" data-mode="hosted" aria-pressed="false">Dream-1</button>
+      <button type="button" data-mode="agent" aria-pressed="false">RPent + π₀.₅</button>
+      <button type="button" data-mode="ora" aria-pressed="false">Ora</button>
+    </div>
+    <div class="decision" aria-live="polite">
+      <div class="diagram">
+        <figure><img src="assets/media/bottle.jpg" loading="lazy" alt="A YAM station with bottles and a blue bin"><figcaption>Camera input</figcaption></figure>
+        <i aria-hidden="true"></i>
+        <div class="model"><small id="model-type">Local policy</small><b id="model-name">π₀.₅</b></div>
+        <i aria-hidden="true"></i>
+        <figure><img src="assets/robots/yam.png" loading="lazy" alt="YAM arm"><figcaption>YAM</figcaption></figure>
+      </div>
+      <div class="decision-text"><h3 id="decision-label">Run a local policy</h3><p id="decision-info">Each prediction supplies 50 actions. In this configuration, the robot completes the sequence before asking for the next one.</p><a class="link" id="decision-link" href="ManiMux.pdf#page=3">See the four configurations ↗</a></div>
+    </div>
+    <div class="timing">
+      <div>
+        <h3>When does the next plan take over?</h3>
+        <p>At 30 Hz, a policy schedules one action every 33 milliseconds. Adjust the inference delay to see how ManiMux skips targets whose time has passed.</p>
+        <a class="link" href="guideline.html#algorithms">Explore inference strategies ↗</a>
+      </div>
+      <div class="timing-controls">
+        <label for="delay">Inference delay <output for="delay" id="delay-value">80 ms</output></label>
+        <input id="delay" type="range" min="0" max="250" step="10" value="80">
+        <div class="time-rows" aria-hidden="true">
+          <span>Current plan</span><div id="earlier"></div>
+          <span>New plan</span><div id="later"></div>
         </div>
-        <div class="harness-line" aria-hidden="true"><span></span><b>ManiMux runtime</b><span></span></div>
-        <div class="architecture-foot"><p>Explore each integration above. Availability depends on the model, adapter, and local station; selections do not certify a compatible combination. Experimental hardware awaits physical validation.</p><a class="text-link" href="guideline.html#support">View support catalog ↗</a></div>
+        <p id="handoff" aria-live="polite"></p>
       </div>
-    </section>
-
-    <section class="workflow" id="workflow" aria-labelledby="workflow-title">
-      <div class="wrap"><div class="section-top"><p class="eyebrow">02 / Close the loop</p><span class="section-note">From intention to a saved experiment</span></div>
-        <div class="section-heading"><h2 id="workflow-title">A run is just<br>the beginning.</h2><p>Bring deployment, robot execution, and human judgment into the same experiment workflow.</p></div>
-        <div class="workflow-layout">
-          <div class="step-list" role="tablist" aria-label="Experiment workflow" aria-orientation="vertical">
-            <button id="tab-deploy" role="tab" aria-selected="true" aria-controls="workflow-panel" data-step="deploy"><span>01</span><strong>Deploy</strong><small>Choose a policy. Connect your station.</small><b aria-hidden="true">↗</b></button>
-            <button id="tab-run" role="tab" aria-selected="false" aria-controls="workflow-panel" tabindex="-1" data-step="run"><span>02</span><strong>Run</strong><small>Watch inference become motion.</small><b aria-hidden="true">↗</b></button>
-            <button id="tab-review" role="tab" aria-selected="false" aria-controls="workflow-panel" tabindex="-1" data-step="review"><span>03</span><strong>Review</strong><small>Inspect the recorded trajectory.</small><b aria-hidden="true">↗</b></button>
-            <button id="tab-score" role="tab" aria-selected="false" aria-controls="workflow-panel" tabindex="-1" data-step="score"><span>04</span><strong>Score & save</strong><small>Keep the outcome with the evidence.</small><b aria-hidden="true">↗</b></button>
-          </div>
-          <div class="workflow-panel" id="workflow-panel" role="tabpanel" aria-labelledby="tab-deploy" tabindex="0">
-            <div class="panel-top"><span id="panel-label">AGENT-ASSISTED DEPLOYMENT</span><span class="panel-dots" aria-hidden="true">● ● ●</span></div>
-            <div id="step-content"></div>
-            <div class="panel-footer"><span>Illustrative workflow</span><a href="guideline.html#experiments">Read the workflow ↗</a></div>
-          </div>
+    </div>
+  </section>
+  <section class="wrap chapter" id="hardware">
+    <div class="heading">
+      <h2>Robot hardware</h2>
+      <p>Explore the ten hardware designs in the report. Select an arm to see its driver status and connection details.</p>
+    </div>
+    <div class="lineup" role="group" aria-label="Select a robot"></div>
+    <div class="hardware-detail" aria-live="polite">
+      <h3 id="arm-name">YAM</h3><p id="arm-info"></p><a class="link" id="arm-doc" href="https://github.com/SII-LiuLab/manimux/tree/main/manimux/embodiments">Driver details ↗</a>
+    </div>
+  </section>
+  <section class="wrap chapter" id="robogui">
+    <div class="heading">
+      <h2>Inside RoboGUI</h2>
+      <p>Follow an experiment from the first camera frame to the saved trial. Select a step to inspect the console.</p>
+    </div>
+    <div class="console">
+      <figure id="gui-view">
+        <img class="dashboard" src="assets/media/robogui.png" loading="lazy" alt="RoboGUI showing live camera views, the robot pose and the operator controls">
+        <div class="review" hidden>
+          <div><img src="assets/media/coin-result.jpg" loading="lazy" alt="The wrist camera sees the coin at the slot"><small>Coin deposit · Offline replay</small></div>
+          <img src="assets/media/scoring.png" loading="lazy" alt="Saved human rating of 1.00 for a coin deposited in the target">
         </div>
+      </figure>
+      <div class="stages" role="group" aria-label="Inspect RoboGUI">
+        <button aria-pressed="true" data-view="0"><b>01</b><span>Set up the trial<small>Choose a configuration, layout and trial number. Align the scene with a reference image.</small></span></button>
+        <button aria-pressed="false" data-view="1"><b>02</b><span>Monitor the cameras<small>Watch the overhead and wrist views together to see what the policy sees.</small></span></button>
+        <button aria-pressed="false" data-view="2"><b>03</b><span>Inspect motion<small>Check the planned trajectory against the robot’s pose in the 3D view.</small></span></button>
+        <button aria-pressed="false" data-view="3"><b>04</b><span>Score and save<small>Review the wrist camera and record the outcome. This replay shows a human score of 1.00 for a successful deposit.</small></span></button>
       </div>
-    </section>
-
-    <section class="recordings paper" id="recordings" aria-labelledby="recordings-title"><div class="wrap">
-      <div class="section-top"><p class="eyebrow">03 / See it in context</p><span class="section-note">Visible robots. Visible execution.</span></div>
-      <div class="section-heading"><h2 id="recordings-title">The interface<br>meets the world.</h2><p>Physical camera views, robot visualization, and execution information, brought together in RoboGUI.</p></div>
-      <div class="recording-grid">
-        <button class="recording-card" data-film="archive"><div class="recording-image"><img src="assets/execution-poster.jpg" loading="lazy" width="1280" height="720" alt="Archived RoboGUI showing physical robot cameras and the robot visualization"><span class="play-icon" aria-hidden="true">↗</span><span class="media-badge">ARCHIVED RECORDING</span></div><div class="recording-meta"><h3>RoboGUI in the real world</h3><span>00:12</span></div><p>Excerpt from the repository’s real-robot demo. Full model and inference provenance was not supplied with this archive.</p></button>
-        <button class="recording-card" data-film="product"><div class="recording-image"><img src="assets/product-poster.jpg" loading="lazy" width="1280" height="720" alt="ManiMux title over the execution-wall product animation"><span class="play-icon" aria-hidden="true">↗</span><span class="media-badge">PRODUCT WALKTHROUGH</span></div><div class="recording-meta"><h3>From a request to an experiment</h3><span>01:32</span></div><p>The complete product film. Includes synthetic RoboGUI footage and an illustrative evaluation sequence.</p></button>
-      </div>
-      <div class="contribute"><div><span class="status-dot"></span><strong>Different stations. Shared evidence.</strong><p>We’re collecting continuous recordings with the physical robot, model identity, and live inference visible together.</p></div><a class="button outline" href="https://github.com/SII-LiuLab/manimux" target="_blank" rel="noreferrer">Explore the project ↗</a></div>
-    </div></section>
-
-    <section class="research" id="research" aria-labelledby="research-title"><div class="wrap"><p class="eyebrow">Open source. Open possibilities.</p><h2 id="research-title">Let’s make<br><span>the next move.</span></h2><div class="research-bottom"><div><h3>ManiMux</h3><p>An open-source harness for real-world<br>manipulation inference and experiment management</p><span class="paper-status">Paper link forthcoming</span></div><div class="actions"><a class="button dark" href="https://github.com/SII-LiuLab/manimux" target="_blank" rel="noreferrer">Explore GitHub ↗</a><a class="button outline" href="guideline.html">Documentation ↗</a></div></div></div></section>
-  </main>
-  <footer class="wrap"><a class="wordmark" href="#">ManiMux<span class="wordmark-dot">.</span></a><span>Built for real-world manipulation.</span><a href="https://github.com/SII-LiuLab/manimux/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT licensed ↗</a></footer>
-  <dialog id="film-dialog" aria-labelledby="film-title"><div class="dialog-top"><h2 id="film-title">ManiMux product film</h2><button id="close-film" aria-label="Close video">✕</button></div><video id="film-video" controls playsinline preload="none"></video><p id="film-caption"></p></dialog>
+    </div>
+    <a class="link" href="guideline.html#2-robogui">Open the RoboGUI guide ↗</a>
+  </section>
+  <section class="wrap chapter" id="authors">
+    <h2>Authors</h2>
+    <div class="roster"><span>Ziyang Gong<sup>1,2</sup></span>, <span>Kaifeng Zheng<sup>1,2</sup></span>, <span>Jiaguo Tian<sup>1,2</sup></span>, <span>Junkai Yang<sup>1,2</sup></span>, <span>Haoxuan Wang<sup>3</sup></span>, <span>Yun Hong<sup>2,4</sup></span>, <span>Haoming Gu<sup>1</sup></span>, <span>Changxu Wei<sup>5</sup></span>, <span>Jingyuan Liu<sup>4</sup></span>, <span>Haolan Kang<sup>6</sup></span>, <span>Weiye Xu<sup>7</sup></span>, <span>Yupeng Deng<sup>8</sup></span>, <span>Guantian Huang<sup>2,9</sup></span>, <span>Wendi Chen<sup>1,2</sup></span>, <span>Yiyang Jin<sup>1,2</sup></span>, <span>Yue Chen<sup>10</sup></span>, <span>Kun Lei<sup>1,11</sup></span>, <span>Ziyi Xia<sup>1,2</sup></span>, <span>Zhangliang Gao<sup>2</sup></span>, <span>Yingrui Huang<sup>1,2</sup></span>, <span>Haonan Duan<sup>12</sup></span>, <span>Zhongxi Chen<sup>1,2</sup></span>, <span>Fanding Huang<sup>5</sup></span>, <span>Zhenjie Yang<sup>6,13</sup></span>, <span>Weinan Zhang<sup>1,14</sup></span>, <span>Junchi Yan<sup>1</sup></span>, <span>Xue Yang<sup>1,15*</sup></span>, <span>Minghuan Liu<sup>2,16*</sup></span></div>
+    <p class="correspondence">* Corresponding authors</p>
+    <details><summary>Affiliations</summary><ol class="institutions"><li>Shanghai Jiao Tong University</li>
+<li>Shanghai Innovation Institute</li>
+<li>University of Illinois Chicago</li>
+<li>Fudan University</li>
+<li>Tsinghua University</li>
+<li>The University of Hong Kong</li>
+<li>University of Science and Technology of China</li>
+<li>Sun Yat-sen University</li>
+<li>Tongji University</li>
+<li>Peking University</li>
+<li>Shanghai Qi Zhi Institute</li>
+<li>Chinese Academy of Sciences</li>
+<li>Archon Robotics Co., Ltd.</li>
+<li>Shanghai Artificial Intelligence Laboratory</li>
+<li>COWARobot Co., Ltd.</li>
+<li>WorldLeap Co., Ltd.</li></ol></details>
+  </section>
+</main>
+<footer class="wrap">
+  <a class="navlogo" href="#opening"><img src="assets/wordmark.svg" width="1374" height="326" alt="ManiMux"></a>
+  <a href="assets/robots/NOTICES.txt">Model credits</a>
+  <a href="https://github.com/SII-LiuLab/manimux">GitHub ↗</a>
+  <a href="#opening">Back to top ↑</a>
+</footer>
 </body>
 </html>

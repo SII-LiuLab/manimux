@@ -1,134 +1,261 @@
-const $ = (selector, root = document) => root.querySelector(selector);
-const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const hero = $('#hero-video');
-const stage = $('#hero-stage');
-const motionToggle = $('#motion-toggle');
-const dialog = $('#film-dialog');
-const film = $('#film-video');
-let paused = reducedMotion.matches || Boolean(navigator.connection?.saveData);
-let heroVisible = false;
-let typingTimer;
+'use strict';
+const $ = selector => document.querySelector(selector);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const portrait = matchMedia('(max-aspect-ratio: 9/10)');
+const screenEl = $('.screen');
+const player = $('#spotlight');
+const wall = $('#wall');
+const duel = $('#duel');
+const mosaic = $('#mosaic');
+const playback = $('#playback');
+const advance = $('.advance');
+const sample = $('#sample');
+const lean = navigator.connection?.saveData || reduced.matches;
+const clean = new URLSearchParams(location.search).get('wall') === 'clean';
+if (clean) screenEl.classList.add('plain');
+let paused = lean;
+let visible = false;
+let showingGrid = false;
+let framePending = false;
+let viewWidth = 0, viewHeight = 0, targetWidth = 0, targetHeight = 0;
+let cropRatio = 1;
+const clamp = x => Math.max(0, Math.min(1, x));
+const ease = x => x*x*(3-2*x);
+const url = key => 'assets/media/' + key + '.mp4';
 
+function setClip(el, key, keepPosition=false) {
+  const t = keepPosition ? el.currentTime : 0;
+  el.poster = 'assets/media/' + key + '.jpg';
+  el.src = url(key);
+  el.muted = true;
+  el.defaultPlaybackRate = 1;
+  el.playbackRate = 1;
+  if (t > 0) el.currentTime = t;
+}
+function refreshClips() {
+  const suffix = portrait.matches ? '-portrait' : '';
+  setClip(duel, 'duel' + suffix, true);
+  setClip(mosaic, 'wall' + suffix, true);
+  if (!lean) mosaic.preload = 'metadata';
+  syncPlayback();
+}
+function showPlaying() {
+  const on = !duel.paused || !mosaic.paused;
+  playback.classList.toggle('playing', on);
+  playback.setAttribute('aria-label', on ? 'Pause videos' : 'Play videos');
+}
+function setPlaying(el, play) {
+  if (!play) el.pause();
+  else if (el.paused) el.play().catch(showPlaying);
+}
 function syncPlayback() {
-  document.body.classList.toggle('motion-paused', paused);
-  motionToggle.setAttribute('aria-pressed', String(paused));
-  motionToggle.textContent = paused ? 'Play motion ▷' : 'Pause motion Ⅱ';
-  if (paused || !heroVisible || document.hidden || dialog.open) { hero.pause(); return; }
-  const source = $('source', hero);
-  if (!source.src) { source.src = source.dataset.src; hero.load(); }
-  hero.play().catch(() => { paused = true; syncPlayback(); });
+  const play = visible && !paused && !document.hidden;
+  setPlaying(duel, play);
+  setPlaying(mosaic, play && showingGrid);
 }
-motionToggle.addEventListener('click', () => { paused = !paused; syncPlayback(); });
-new IntersectionObserver(([entry]) => { heroVisible = entry.isIntersecting; syncPlayback(); }, {threshold: .1}).observe(stage);
-document.addEventListener('visibilitychange', () => { if (document.hidden) film.pause(); syncPlayback(); });
-reducedMotion.addEventListener('change', () => { paused = reducedMotion.matches; syncPlayback(); });
-
-const descriptions = {
-  embodiment: {
-    yam: 'Dual-arm integration with deployment recipes and RoboGUI visualization.',
-    tianji: 'Tianji–TacCap deployment recipes with embodiment-specific observation and action adapters.',
-    arx: 'Experimental ARX X5 SDK integration and station templates. Physical deployment remains unvalidated.',
-    piper: 'Experimental PiPER SDK integration, plus offline visualization assets. Physical deployment remains unvalidated.'
-  },
-  policy: {
-    pi05: 'Pi05 deployment recipes, with model serving separate from robot execution.',
-    xr1: 'Xiaomi XR-1 recipes include embodiment-specific action conversion. Check the recipe for station requirements.',
-    lingbot: 'LingBot-VLA2 recipes and sampling hooks. RTC support is currently withdrawn; inspect the support matrix.',
-    dp: 'Diffusion Policy recipes with model-specific observation and action contracts.',
-    openwam: 'OpenWAM recipes and sampling integrations. Specialized modes require compatible backend settings.',
-    abc: 'ABC-DiT deployment recipes with model-specific chunk conditioning and action adaptation.'
-  },
-  inference: {
-    async: 'Overlap inference and execution with asynchronous action chunking.',
-    rtc: 'Condition compatible model sampling on a committed action prefix for chunk handoff continuity.',
-    paint: 'Adjust sampling noise using the preceding prediction. Requires a compatible model-side hook.',
-    aac: 'Adapt the execution horizon using candidate uncertainty and motion statistics.',
-    autohorizon: 'Select an execution horizon using action attention from compatible model backends.',
-    bid: 'Use backward-only candidate selection to encourage consistency between action chunks.'
-  }
-};
-$$('.chips').forEach(group => $$('button', group).forEach((button, index) => {
-  button.style.setProperty('--chip-index', index);
-  button.addEventListener('click', () => {
-    $$('button', group).forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-    $(`#${button.dataset.axis}-detail`).textContent = descriptions[button.dataset.axis][button.dataset.value];
-  });
-}));
-const axesObserver = new IntersectionObserver(([entry]) => {
-  if (entry.isIntersecting) { $('#axes').classList.add('arrive'); axesObserver.disconnect(); }
-}, {threshold:.15});
-axesObserver.observe($('#axes'));
-
-const steps = {
-  deploy: {label:'AGENT-ASSISTED DEPLOYMENT', html:'<p class="panel-kicker">A FRESH SESSION. A CLEAR INTENTION.</p><p class="prompt-line"><span id="typed-prompt"></span><span class="cursor" aria-hidden="true"></span></p><div class="terminal-checks"><span>Resolve the local deployment recipe</span><span>Check station and model prerequisites</span><span>Open RoboGUI for the operator</span></div>'},
-  run: {label:'ROBOGUI / OPERATOR IN CONTROL', html:'<img class="workflow-still" src="assets/execution-poster.jpg" alt="Archived RoboGUI interface with camera and robot views"><p class="panel-copy">Prepare the run, activate warmup when configured, then start execution. The operator controls the physical robot.</p>'},
-  review: {label:'REVIEW / RECORDED EVIDENCE', html:'<p class="panel-kicker">THE RUN FINISHES. THE EVIDENCE REMAINS.</p><h3 class="panel-title">Look back at<br>what actually happened.</h3><div class="review-track" aria-hidden="true">' + Array.from({length:24}, (_,i) => `<i style="--bar-height:${12 + (i * 13 % 39)}px"></i>`).join('') + '</div><p class="panel-copy">Inspect recorded trajectories and camera observations in hardware-free replay. The graphic above illustrates a timeline; it is not measured telemetry.</p>'},
-  score: {label:'EVALUATE / KEEP THE OUTCOME', html:'<p class="panel-kicker">TRY THE REVIEW INTERACTION</p><h3 class="panel-title">How did the task go?</h3><p class="panel-copy">Actual score options come from the task’s evaluation rules. This example stays in this browser session.</p><div class="score-options" role="group" aria-label="Illustrative task score"><button aria-pressed="false" data-score="Success">Success</button><button aria-pressed="false" data-score="Partial">Partial</button><button aria-pressed="false" data-score="Failure">Failure</button></div><button class="save-score" disabled>Save example</button><p class="save-status" role="status"></p>'}
-};
-let savedExample = null;
-function selectStep(name, animate = true) {
-  clearTimeout(typingTimer);
-  $$('.step-list button').forEach(button => { const active = button.dataset.step === name; button.setAttribute('aria-selected', String(active)); button.tabIndex = active ? 0 : -1; });
-  $('#workflow-panel').setAttribute('aria-labelledby', `tab-${name}`);
-  $('#panel-label').textContent = steps[name].label;
-  $('#step-content').innerHTML = steps[name].html;
-  if (name === 'deploy') {
-    const message = 'Deploy my policy on this station\nand open RoboGUI.';
-    const target = $('#typed-prompt');
-    let position = 0;
-    function type() { target.textContent = message.slice(0, ++position); if (position < message.length) typingTimer = setTimeout(type, 20); }
-    if (reducedMotion.matches || paused || !animate) target.textContent = message;
-    else type();
-  }
-  if (name === 'score') {
-    let selected = savedExample?.score ?? null;
-    const updateScore = () => {
-      $$('[data-score]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.score === selected)));
-      $('.save-score').disabled = !selected;
-    };
-    $$('[data-score]').forEach(button => button.addEventListener('click', () => { selected = button.dataset.score; updateScore(); $('.save-status').textContent = ''; }));
-    $('.save-score').addEventListener('click', () => {
-      savedExample = {score:selected, savedAt:new Date().toISOString(), illustrative:true};
-      $('.save-status').textContent = `${selected} saved for this page session. No robot experiment was changed.`;
-    });
-    updateScore();
-    if (savedExample) $('.save-status').textContent = `Saved example: ${savedExample.score}. Retained until this page is reloaded.`;
-  }
+for (const el of [duel,mosaic]) {
+  el.addEventListener('playing', showPlaying);
+  el.addEventListener('pause', showPlaying);
 }
-const stepButtons = $$('.step-list button');
-stepButtons.forEach((button,index) => {
-  button.addEventListener('click', () => selectStep(button.dataset.step));
-  button.addEventListener('keydown', event => {
-    let next;
-    if (event.key === 'ArrowDown') next = (index + 1) % stepButtons.length;
-    if (event.key === 'ArrowUp') next = (index + stepButtons.length - 1) % stepButtons.length;
-    if (event.key === 'Home') next = 0;
-    if (event.key === 'End') next = stepButtons.length - 1;
-    if (next !== undefined) { event.preventDefault(); stepButtons[next].focus(); selectStep(stepButtons[next].dataset.step); }
-  });
+duel.addEventListener('timeupdate', () => {
+  const progress = duel.duration ? duel.currentTime / duel.duration : 0;
+  $('.progress').style.strokeDashoffset = 1 - progress;
 });
-selectStep('deploy', false);
-const workflowObserver = new IntersectionObserver(([entry]) => {
-  if (entry.isIntersecting) { if ($('#tab-deploy').getAttribute('aria-selected') === 'true') selectStep('deploy'); workflowObserver.disconnect(); }
-}, {threshold:.4});
-workflowObserver.observe($('#workflow-panel'));
-
-const films = {
-  product: {src:'assets/product-demo-hook.mp4',title:'ManiMux — The product film',caption:'92 seconds · 2560 × 1440 · 30 fps. Includes synthetic RoboGUI footage, repeated wall tiles, and an illustrative human-evaluation workflow. Not a recording of a complete physical experiment.'},
-  archive: {src:'assets/execution.mp4',title:'RoboGUI — Archived real-robot demo',caption:'12-second excerpt at original speed from the repository’s real-robot demo. The archive does not include a verified model/checkpoint and inference manifest.'}
+playback.onclick = () => {
+  paused = !duel.paused || !mosaic.paused;
+  syncPlayback();
 };
-$$('[data-film]').forEach(button => button.addEventListener('click', () => {
-  const selected = films[button.dataset.film];
-  $('#film-title').textContent = selected.title;
-  $('#film-caption').textContent = selected.caption;
-  hero.pause();
-  film.src = selected.src;
-  dialog.showModal();
-  document.body.classList.add('modal-open');
-  film.play().catch(() => {});
-}));
-$('#close-film').addEventListener('click', () => dialog.close());
-dialog.addEventListener('click', event => { if (event.target === dialog) { const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close(); } });
-dialog.addEventListener('close', () => { film.pause(); film.removeAttribute('src'); film.load(); document.body.classList.remove('modal-open'); syncPlayback(); });
-syncPlayback();
+
+// The same video element plays throughout the pullback. Only its viewport changes.
+// The remaining tiles share one video clock and one decoder.
+function measure() {
+  viewWidth = screenEl.clientWidth;
+  viewHeight = screenEl.clientHeight;
+  cropRatio = portrait.matches ? 3 : 5;
+  const ratio = portrait.matches ? 960/1620 : 16/9;
+  targetWidth = Math.max(viewWidth,viewHeight*ratio);
+  targetHeight = targetWidth / ratio;
+  paint();
+}
+function paint() {
+  framePending = false;
+  const y = -screenEl.parentElement.getBoundingClientRect().top;
+  const travel = clamp(y / Math.max(1,viewHeight));
+  const active = y > -viewHeight && y < screenEl.parentElement.offsetHeight-viewHeight*.1;
+  const inGrid = travel > .001;
+  if (active !== visible || inGrid !== showingGrid) {
+    visible = active;
+    showingGrid = inGrid;
+    if (visible) sample.pause();
+    syncPlayback();
+  }
+  if (!visible) return;
+  const p = reduced.matches ? (travel >= .45 ? 1 : 0) : ease(clamp(travel/.91));
+  const title = reduced.matches ? p : ease(clamp((travel-.62)/.32));
+  screenEl.style.setProperty('--label',title);
+  const toProject = travel >= .65;
+  const next = toProject ? '#project' : '#gallery';
+  if (advance.getAttribute('href') !== next) {
+    advance.href = next;
+    advance.setAttribute('aria-label',toProject ? 'Explore the project' : 'Reveal the robot video wall');
+  }
+  // Keep the full game legible on square displays as well as widescreen monitors.
+  const fullW = Math.min(viewWidth,viewHeight*(portrait.matches ? .515 : 2.45));
+  const fullH = Math.min(viewHeight,viewWidth/(portrait.matches ? .46 : 1.62));
+  const w = fullW * Math.pow(targetWidth/(cropRatio*fullW),p);
+  const h = fullH * Math.pow(targetHeight/(cropRatio*fullH),p);
+  wall.classList.toggle('active',p>0);
+  if (p>0) {
+    wall.style.width = (w*cropRatio)+'px';
+    wall.style.height = (h*cropRatio)+'px';
+  }
+  player.style.width = (w+1)+'px';
+  player.style.height = (h+1)+'px';
+  player.style.backgroundColor = '#07090b';
+}
+function repaint() {
+  if (!framePending) {
+    framePending = true;
+    requestAnimationFrame(paint);
+  }
+}
+window.addEventListener('scroll',repaint,{passive:true});
+new ResizeObserver(measure).observe(screenEl);
+window.addEventListener('pageshow',measure);
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) sample.pause();
+  syncPlayback();
+});
+portrait.addEventListener('change',refreshClips);
+reduced.addEventListener('change',()=>{paused=reduced.matches;syncPlayback();measure();});
+refreshClips();
+measure();
+
+const demos = [
+  ['breakfast','Breakfast preparation','1:12','Two arms serve toast, an egg, fruit and milk in one continuous run with TT-RTC and AHS.'],
+  ['duel','Human vs. robot','0:32','One 30-second Grid Shot match. The human on the left and the robot on the right each aim by moving a physical mouse.'],
+  ['convey','Conveyor pickup','0:09','The gripper intercepts a moving block on a conveyor and transfers it to the table.'],
+  ['stack','Block stacking','0:24','The arms stack three blocks and release the top block.'],
+  ['coin','Coin insertion','0:19','One gripper passes a coin to the other for insertion into the slot.'],
+  ['bottle','Bottle transfer','0:24','The arms pick up the bottles and drop them into the blue bin.'],
+  ['clock','Clock button','0:04','The gripper reaches for the button on a rotating clock.']
+];
+function select(group, button) {
+  group.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===button));
+}
+function selectDemo(index,play) {
+  const [key,label,,note] = demos[index];
+  const button = $('#choices').children[index];
+  select($('#choices'),button);
+  $('#sample-name').textContent = label;
+  $('#sample-note').textContent = note+(index>1 ? ' YAM · π₀.₅ · TT-RTC + AHS.' : '');
+  sample.setAttribute('aria-label',label);
+  setClip(sample,key);
+  if (play) sample.play().catch(()=>{ /* Native controls remain available. */ });
+}
+demos.forEach(([key,label,duration],i)=>{
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.innerHTML = '<img loading="lazy" src="assets/media/'+key+'.jpg" alt=""><span>'+label+'<small>'+duration+'</small></span>';
+  button.onclick = () => selectDemo(i,true);
+  $('#choices').append(button);
+});
+selectDemo(0,false);
+sample.addEventListener('play',()=>{
+  duel.pause(); mosaic.pause();
+});
+new IntersectionObserver(entries=>{
+  if (!entries[0].isIntersecting && !document.fullscreenElement && !sample.webkitDisplayingFullscreen) sample.pause();
+}).observe(sample);
+
+const configurations = {
+  local:['Local policy','π₀.₅','Run a local policy','Each prediction supplies 50 actions. In this configuration, the robot completes the sequence before asking for the next one.'],
+  hosted:['Hosted API','Dream-1','Call a hosted model','The client sends camera images to Dream-1. The runtime plays the 48 actions returned by the API on the same robot.'],
+  agent:['Agent + skill','RPent + π₀.₅','Give a policy to an agent','RPent picks a subtask and calls the policy for a limited number of actions. It then checks a fresh image before deciding what to do next.'],
+  ora:['Omni-action','Ora','Schedule short predictions','Ora returns five actions at a time. Its first action is due five policy steps after the observation. The runtime accounts for that delay once.']
+};
+$('.paths').addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if (!b) return;
+  select($('.paths'),b);
+  const config=configurations[b.dataset.mode];
+  ['model-type','model-name','decision-label','decision-info'].forEach((id,i)=>$('#'+id).textContent=config[i]);
+});
+
+const robots = [
+  ['yam','YAM','The CAN driver supports single-arm and dual-arm stations.','yam'],
+  ['franka','Franka FR3','The Franka driver uses FCI through Franky. A Robotiq gripper can be configured separately.','franka'],
+  ['tianji','Tianji M6','The Tianji driver supports a dual-arm setup. The illustration shows Wuji hands. The documented station uses TacCap grippers.','tianji'],
+  ['flexiv','Flexiv Rizon','The Flexiv RDK driver supports a dual-arm Rizon 4s station.','flexiv'],
+  ['arx','ARX X5','The ARX X5 adapter is experimental and connects over CAN.','arx_x5'],
+  ['piper','PiPER','The PiPER adapter is experimental and connects over CAN.','piper'],
+  ['realman','RealMan RM65','The RM65 example uses point-to-point joint control for a six-axis arm.','realman'],
+  ['ur5e','UR5e'],['xarm7','xArm 7'],['so101','SO-101']
+];
+function chooseRobot(i) {
+  const [,label,info,driver] = robots[i];
+  select($('.lineup'),$('.lineup').children[i]);
+  $('#arm-name').textContent=label;
+  $('#arm-info').textContent=info || 'An example of a different arm design. This model needs a separate adapter before it can run with ManiMux.';
+  const link=$('#arm-doc');
+  link.href=driver?'https://github.com/SII-LiuLab/manimux/tree/main/manimux/embodiments/arm/'+driver:'ManiMux.pdf#page=3';
+  link.textContent=driver?'View driver ↗':'See report ↗';
+}
+robots.forEach(([key,label],i)=>{
+  const b=document.createElement('button');
+  b.type='button';
+  b.innerHTML='<img loading="lazy" src="assets/robots/'+key+'.png" alt="">'+label;
+  b.onclick=()=>chooseRobot(i);
+  $('.lineup').append(b);
+});
+chooseRobot(0);
+
+const zoom=['none','scale(3.62)','translate(-50%, -23%) scale(2)','none'];
+$('.stages').addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if (!b) return;
+  select($('.stages'),b);
+  $('.review').hidden = b.dataset.view !== '3';
+  $('.dashboard').style.opacity = b.dataset.view === '3' ? 0 : 1;
+  $('#gui-view').style.setProperty('--focus',zoom[b.dataset.view]);
+});
+const menu = $('.menu-toggle');
+function toggleMenu(open) {
+  menu.setAttribute('aria-expanded', open);
+  $('.menu').classList.toggle('open',open);
+}
+menu.onclick = () => toggleMenu(menu.getAttribute('aria-expanded')!=='true');
+document.addEventListener('click',e=>{ if (!menu.contains(e.target)) toggleMenu(false); });
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && menu.getAttribute('aria-expanded')==='true') {
+    toggleMenu(false);
+    menu.focus();
+  }
+});
+
+// The 30 Hz example from the report, using exact deadlines before rounding the text.
+const delay = $('#delay');
+for(const row of [$('#earlier'),$('#later')]){
+  for(let t=0;t<10;t++) row.append(document.createElement('span'));
+}
+function updateHandoff() {
+  const ms=delay.valueAsNumber;
+  const expired=Math.ceil(ms*30/1000);
+  const deadline=Math.round(expired*1000/30);
+  $('#delay-value').textContent=ms+' ms';
+  delay.setAttribute('aria-valuetext',ms+' milliseconds');
+  Array.from($('#earlier').children).forEach((slot,i)=>slot.classList.toggle('used',i<expired));
+  Array.from($('#later').children).forEach((slot,i)=>slot.classList.toggle('used',i>=expired));
+  $('#handoff').textContent = expired===0 ?
+    'The first new action can run immediately.' :
+    'Skip '+expired+' expired '+(expired===1?'target':'targets')+'. Switch to the new plan at '+deadline+' ms.';
+}
+delay.addEventListener('input',updateHandoff);
+updateHandoff();
+const links = Array.from(document.querySelectorAll('.menu a[href^="#"]'));
+const observer = new IntersectionObserver(entries=>{
+  for (const item of entries) {
+    if (item.isIntersecting) links.forEach(a=>a.classList.toggle('here',a.hash==='#'+item.target.id));
+  }
+},{rootMargin:'-12% 0px -55% 0px'});
+links.forEach(a=>observer.observe($(a.hash)));

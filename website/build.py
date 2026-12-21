@@ -2,6 +2,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+import hashlib
 import json
 import re
 import shutil
@@ -50,9 +51,18 @@ if __name__ == '__main__':
     if DEST.exists():
         shutil.rmtree(DEST)
     DEST.mkdir()
-    for name in ('index.html', 'styles.css', 'app.js'):
+    for name in ('index.html', 'styles.css', 'app.js', 'ManiMux.pdf'):
         shutil.copy2(ROOT / name, DEST / name)
     shutil.copytree(ROOT / 'assets', DEST / 'assets')
+
+    # The player loads clips and their posters dynamically, outside the HTML link check.
+    media = DEST / 'assets/media'
+    for filename, metadata in json.loads((media / 'manifest.json').read_text())['files'].items():
+        clip = media / filename
+        if not clip.with_suffix('.jpg').is_file():
+            raise ValueError(f'Missing poster for {filename}')
+        if hashlib.sha256(clip.read_bytes()).hexdigest() != metadata['sha256']:
+            raise ValueError(f'Unexpected video contents for {filename}')
 
     # Serve the README's original video directly, without GitHub's file-size preview limit.
     readme_video = Path('assets/dream1-task-1440p30.mp4')
@@ -71,11 +81,18 @@ if __name__ == '__main__':
 
     home = parse((DEST / 'index.html').read_text())
     # Preserve old documentation deep links except hashes now owned by the home.
-    anchors = sorted(guide_page.ids - home.ids)
-    redirect = ('const guideAnchors = new Set(' + json.dumps(anchors) + ');\n'
+    previous = {'main': 'opening', 'hero-stage': 'opening', 'architecture': 'deployment',
+                'workflow': 'robogui', 'recordings': 'demos', 'research': 'project'}
+    if not set(previous.values()) <= home.ids:
+        raise ValueError('Missing destination for a previous homepage anchor')
+    anchors = sorted(guide_page.ids - home.ids - previous.keys())
+    redirect = ('const previousSections = new Map(' + json.dumps(list(previous.items())) + ');\n'
+                'const guideAnchors = new Set(' + json.dumps(anchors) + ');\n'
                 'function redirectGuide() {\n'
                 '  const id = location.hash.slice(1);\n'
-                '  if (guideAnchors.has(id) || id === "manimux")\n'
+                '  if (previousSections.has(id))\n'
+                '    location.replace("#" + previousSections.get(id));\n'
+                '  else if (guideAnchors.has(id) || id === "manimux")\n'
                 '    location.replace("guideline.html#" + (id === "manimux" ? "overview" : id));\n'
                 '}\nredirectGuide();\naddEventListener("hashchange", redirectGuide);\n')
     (DEST / 'guide-redirect.js').write_text(redirect)
