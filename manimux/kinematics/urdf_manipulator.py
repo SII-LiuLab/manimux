@@ -1,4 +1,4 @@
-"""Offline URDF kinematics for six joints and an integrated scalar gripper."""
+"""Offline URDF kinematics for six joints and an optional scalar gripper."""
 
 from __future__ import annotations
 
@@ -42,7 +42,13 @@ class URDFManipulatorKinematics(ManipulatorKinematicsBase):
         gripper_closed: ArrayLike = (),
         gripper_open: ArrayLike = (),
         joint_limits: ArrayLike | None = None,
+        gripper_coordinate: bool = True,
     ) -> None:
+        self._has_gripper = gripper_coordinate
+        if not gripper_coordinate:
+            if gripper_joints:
+                raise ValueError("visual gripper joints require a gripper coordinate")
+            self.coordinates = tuple(KinematicCoordinate(name, "rad") for name in joint_names)
         self._base_frame = base_frame
         self._tcp_frame = tcp_frame
         self._urdf = URDF.load(str(path), load_meshes=False)
@@ -69,8 +75,8 @@ class URDFManipulatorKinematics(ManipulatorKinematicsBase):
             or np.any(bounds[:, 0] >= bounds[:, 1])
         ):
             raise ValueError("joint_limits must contain six finite lower/upper pairs")
-        self._lower = np.r_[bounds[:, 0], 0.0]
-        self._upper = np.r_[bounds[:, 1], 1.0]
+        self._lower = np.r_[bounds[:, 0], 0.0] if gripper_coordinate else bounds[:, 0]
+        self._upper = np.r_[bounds[:, 1], 1.0] if gripper_coordinate else bounds[:, 1]
         self._urdf.get_transform(tcp_frame, base_frame)
         self._lock = threading.RLock()
 
@@ -82,26 +88,35 @@ class URDFManipulatorKinematics(ManipulatorKinematicsBase):
     def tcp_frame(self) -> str:
         return self._tcp_frame
 
-    @staticmethod
-    def _configuration(value: ArrayLike) -> FloatArray:
+    @property
+    def joint_bounds(self) -> FloatArray:
+        return np.column_stack((self._lower[:6], self._upper[:6]))
+
+    def _configuration(self, value: ArrayLike) -> FloatArray:
         q = np.asarray(value, dtype=np.float64)
-        if q.shape != (7,) or not np.isfinite(q).all():
-            raise ValueError("configuration must contain six radians and a gripper opening")
-        if not 0.0 <= q[6] <= 1.0:
+        if q.shape != (self.num_coordinates,) or not np.isfinite(q).all():
+            raise ValueError(
+                f"configuration must contain {self.num_coordinates} finite coordinates"
+            )
+        if self._has_gripper and not 0.0 <= q[6] <= 1.0:
             raise ValueError("gripper opening must be in [0, 1]")
         return q
 
     def visual_configuration(self, configuration: ArrayLike) -> FloatArray:
         q = self._configuration(configuration)
-        return np.r_[
-            q[:6], self._gripper_closed + q[6] * (self._gripper_open - self._gripper_closed)
-        ]
+        if not self._has_gripper:
+            return q.copy()
+        return np.concatenate(
+            (q[:6], self._gripper_closed + q[6] * (self._gripper_open - self._gripper_closed))
+        )
 
     def fk(self, configuration: FloatArray) -> FloatArray:
         q = self.visual_configuration(configuration)
         with self._lock:
             self._urdf.update_cfg(q)
-            return self._urdf.get_transform(self.tcp_frame, self.base_frame).copy()
+            return np.array(
+                self._urdf.get_transform(self.tcp_frame, self.base_frame), dtype=np.float64
+            )
 
     def ik(
         self,
@@ -126,10 +141,12 @@ class URDFManipulatorKinematics(ManipulatorKinematicsBase):
         def residual(values: FloatArray) -> FloatArray:
             q[free] = values
             pose = self.fk(q)
-            return np.r_[
-                pose[:3, 3] - target[:3, 3],
-                Rotation.from_matrix(target[:3, :3].T @ pose[:3, :3]).as_rotvec(),
-            ]
+            return np.concatenate(
+                (
+                    pose[:3, 3] - target[:3, 3],
+                    Rotation.from_matrix(target[:3, :3].T @ pose[:3, :3]).as_rotvec(),
+                )
+            )
 
         with self._lock:
             if free:

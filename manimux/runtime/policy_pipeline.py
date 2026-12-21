@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 class PolicyPipeline(PlanningContext):
-    """Own request/decode state and the timeline shared with local motion goals.
+    """Manage policy requests and admit plans to the shared action timeline.
 
     The caller supplies observations and command history. No robot, sensor,
     lifecycle operation or hardware command sink is reachable through this API.
@@ -30,12 +30,13 @@ class PolicyPipeline(PlanningContext):
 
     def __init__(
         self, config, *, worker, strategy, adapter, execution, decoder, scheduler,
-        session_id, clock, dispatch=None,
+        session_id, clock, timeline, position_lead, dispatch=None,
     ):
         super().__init__(
             config, strategy=strategy, adapter=adapter, decoder=decoder,
-            session_id=session_id, clock=clock,
+            session_id=session_id, clock=clock, timeline=timeline,
         )
+        self._position_lead = position_lead
         self.worker = worker
         self._dispatch = dispatch
         self.execution = execution
@@ -58,7 +59,7 @@ class PolicyPipeline(PlanningContext):
     @property
     def requires_pause_fence(self):
         return bool(
-            self._decoder is not None or self._multi_inflight or self._min_execute_steps
+            self._decoder is not None or self._multi_inflight or self._buffer_responses
             or getattr(self._strategy, "discard_plans_while_paused", False)
         )
 
@@ -79,9 +80,6 @@ class PolicyPipeline(PlanningContext):
         self.discard_through = max(self.discard_through, self.request_seq)
         self.pending_observations.clear()
         self.pending_visuals.clear()
-
-    def reset_timeline(self):
-        self._timeline = self._build_timeline()
 
     def rejection_reason(self, response):
         return self._response_rejection_reason(
@@ -147,14 +145,12 @@ class PolicyPipeline(PlanningContext):
                     response = replace(response, error="deadline_exceeded_before_decode")
                 else:
                     response = self._submit_decode(response, state)
-        if self._min_execute_steps:
+        if self._buffer_responses:
             if response is not None:
                 self._buffer_response(response, step)
             response = None
             now_ns = self._clock.now_ns()
-            if self.pending_response is not None and self._timeline.replacement_ready(
-                now_ns, self._min_execute_steps,
-            ):
+            if self.pending_response is not None and self._replacement_ready(now_ns):
                 response, self.pending_response = self.pending_response, None
         return response, chunk, now_ns
 
@@ -187,7 +183,7 @@ class PolicyPipeline(PlanningContext):
     def _accept_response(
         self, response, decoded, state, now_ns, step, last_command, previous_command,
     ):
-        if not self._min_execute_steps:
+        if not self._buffer_responses:
             self.in_flight = False
         observation = self.pending_observations.pop(response.request_seq, None)
         visual_fields = self.pending_visuals.get(response.request_seq, {})
@@ -249,12 +245,8 @@ class PolicyPipeline(PlanningContext):
             if self._selector is None else None
         )
         now_ns = admission_ns = self._clock.now_ns()
-        source_end = chunk.observation_time_ns + (
-            chunk.source_offset_steps + chunk.horizon_steps - 1
-        ) * chunk.dt_ns
-        if (self._decoder is not None
-                and self._config["inference"]["action_start_mode"] == "drop_infer_latency"
-                and now_ns > source_end):
+        handoff_diagnostics = {}
+        if self._source_expired(chunk, now_ns, commit):
             result = CommitResult(False, "no_future_horizon")
         else:
             with stage("timeline_commit"):
@@ -266,7 +258,12 @@ class PolicyPipeline(PlanningContext):
                         chunk = prepare_strategy_chunk(
                             self._strategy, chunk=chunk, response=response, now_ns=now_ns,
                         )
+                    chunk = self._prepare_handoff(
+                        chunk, now_ns, state, commit, last_command, previous_command,
+                    )
                 except (TypeError, ValueError) as exc:
+                    if hasattr(exc, "diagnostics"):
+                        handoff_diagnostics["handoff_match"] = exc.diagnostics
                     result = CommitResult(
                         False, f"invalid_strategy_chunk:{type(exc).__name__}:{exc}",
                     )
@@ -286,7 +283,7 @@ class PolicyPipeline(PlanningContext):
                         else self._dispatch.commit_plan(chunk, now_ns, admit)
                     )
         if not result.accepted:
-            self._reject_commit(response, chunk, result, step)
+            self._reject_commit(response, chunk, result, step, handoff_diagnostics)
             return now_ns
         self.accepted_plans += 1
         self.last_inference_ms = response.inference_ms
@@ -297,6 +294,8 @@ class PolicyPipeline(PlanningContext):
             time_trimmed_steps=result.time_trimmed_steps,
             handoff_skipped_steps=result.handoff_skipped_steps,
         )
+        if result.sigmoid_smooth is not None:
+            chunk.metadata["sigmoid_smooth"] = result.sigmoid_smooth
         canonical_raw.metadata["observation_to_commit_ms"] = latency_ms
         committed = self._timeline.active_horizon()
         self.reporter.record_plan(canonical_raw, chunk, committed, result)
@@ -313,8 +312,8 @@ class PolicyPipeline(PlanningContext):
         self.pending_visuals.pop(response.request_seq, None)
         return now_ns
 
-    def _reject_commit(self, response, chunk, result, step):
-        detail, diagnostics = result.reason, {}
+    def _reject_commit(self, response, chunk, result, step, diagnostics):
+        detail = result.reason
         if result.reason == "plan_too_old":
             diagnostics = {
                 "observation_to_commit_ms": result.timeline_latency_ns / 1e6,

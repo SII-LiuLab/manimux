@@ -5,7 +5,7 @@ import uuid
 import numpy as np
 
 from manimux.kinematics.poses import matrix_pose
-from manimux.types import ActionChunk
+from manimux.types import ActionChunk, FloatArray, GroupTrajectory
 
 POSE_SPACE = "absolute_tcp_pose"
 
@@ -55,14 +55,14 @@ def pose_chunk(context, groups, dt_ns, *, observation_time_ns=None, metadata=Non
     )
 
 
-def target_rows(targets):
+def target_rows(targets: dict[str, list[tuple[FloatArray, float]]]) -> GroupTrajectory:
     return {
         name: np.stack([np.r_[matrix_pose(pose), grip] for pose, grip in rows])
         for name, rows in targets.items()
     }
 
 
-def interpolate_pose(a, b, weight):
+def interpolate_pose(a: FloatArray, b: FloatArray, weight: float) -> FloatArray:
     """Linear xyz/gripper, shortest-arc unit quaternion interpolation (wxyz)."""
     result = (1 - weight) * a + weight * b
     qa, qb = a[3:7], b[3:7]

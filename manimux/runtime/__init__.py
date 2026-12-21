@@ -61,9 +61,15 @@ def executor_parameters(**options) -> dict:
         "smooth": {},
         "mpc": {},
         "command_safety": {},
-    }, options, 'executor', extra=())
+    }, options, 'executor', extra=('position_lead',))
     if values["type"] not in {"direct", "smooth", "mpc"}:
         raise ValueError(f"unknown executor type: {values['type']!r}")
+    if values.get("position_lead") is not None:
+        from manimux.runtime.position_lead import position_lead_parameters
+
+        if not isinstance(values["position_lead"], Mapping):
+            raise ValueError("executor.position_lead must be a mapping")
+        values["position_lead"] = position_lead_parameters(**values["position_lead"])
     if values.get("motion_limits") is not None:
         values["motion_limits"] = motion_limits_parameters(**values["motion_limits"])
     if values.get("smooth") is not None:
@@ -107,7 +113,12 @@ def inference_parameters(*, executor: dict, **options) -> dict:
     )
     if options["algorithm"] not in INFERENCE_ALGORITHMS:
         raise ValueError(f"inference.algorithm must be one of {sorted(INFERENCE_ALGORITHMS)}")
-    chunktrust = options["algorithm"] in {"chunktrust_ahs", "chunktrust_ahs_rtc"}
+    chunktrust = options["algorithm"] in {"chunktrust_ahs", "chunktrust_ahs_rtc", "async_ahs"}
+    if options["algorithm"] in {"async_ahs", "async_autohorizon"}:
+        if options.get("chunk_policy_steps") is not None:
+            raise ValueError("Async adaptive overlap selects K; omit inference.chunk_policy_steps")
+        options.setdefault("action_start_mode", "first_step_when_ready")
+        options.setdefault("blend_policy_steps", 0)
     if chunktrust:
         if options.get("chunk_policy_steps") is not None:
             raise ValueError("ChunkTrust selects K; omit inference.chunk_policy_steps")
@@ -191,7 +202,20 @@ def inference_parameters(*, executor: dict, **options) -> dict:
         "bid": {},
         "paint": {},
         "chunktrust": None,
-    }, options, 'inference', extra=('history',))
+        "async_horizon": None,
+    }, options, 'inference', extra=('history', 'rtc_retime', 'sigmoid_smooth'))
+    if values["algorithm"] in {"async_ahs", "async_autohorizon"}:
+        from manimux.runtime.async_horizon import async_horizon_parameters
+
+        overlap_options = values["async_horizon"]
+        if overlap_options is not None and not isinstance(overlap_options, Mapping):
+            raise ValueError("inference.async_horizon must be a mapping")
+        values["async_horizon"] = async_horizon_parameters(**(overlap_options or {}))
+    elif values["async_horizon"] is not None:
+        raise ValueError("inference.async_horizon requires async_ahs or async_autohorizon")
+    else:
+        # Keep legacy resolved configurations and study fingerprints unchanged.
+        values.pop("async_horizon")
     if chunktrust:
         from manimux.runtime.chunktrust.config import chunktrust_parameters
 
@@ -205,6 +229,24 @@ def inference_parameters(*, executor: dict, **options) -> dict:
         values["chunktrust"] = chunktrust_parameters(**settings)
     if values.get("rtc") is not None:
         values["rtc"] = rtc_parameters(**values["rtc"])
+    if values["handoff"] == "sigmoid_smooth":
+        from manimux.runtime.sigmoid_smooth import sigmoid_smooth_parameters
+
+        smoothing = values.get("sigmoid_smooth")
+        if smoothing is not None and not isinstance(smoothing, Mapping):
+            raise ValueError("inference.sigmoid_smooth must be a mapping")
+        values["sigmoid_smooth"] = sigmoid_smooth_parameters(**(smoothing or {}))
+    elif values.get("sigmoid_smooth") is not None:
+        raise ValueError("inference.sigmoid_smooth requires handoff: sigmoid_smooth")
+    if values["strategy"] == "manimux.runtime.rtc.retimed:RetimedRtcStrategy":
+        from manimux.runtime.rtc.retimed import retimed_parameters
+
+        retime = values.get("rtc_retime")
+        if retime is not None and not isinstance(retime, Mapping):
+            raise ValueError("inference.rtc_retime must be a mapping")
+        values["rtc_retime"] = retimed_parameters(retime or {})
+    elif values.get("rtc_retime") is not None:
+        raise ValueError("inference.rtc_retime requires RetimedRtcStrategy")
     values["train_time_rtc"] = train_time_rtc_parameters(**values["train_time_rtc"])
     values["vlash"] = vlash_parameters(**values["vlash"])
     if values.get("temporal_ensemble") is not None:
@@ -231,11 +273,58 @@ def inference_parameters(*, executor: dict, **options) -> dict:
     return values
 
 
+def _validate_trajectory_options(config: dict[str, Any]) -> None:
+    from manimux.policies.base import action_interval_ns
+    from manimux.runtime.ik import step_ik_enabled
+
+    settings, executor = config["inference"], config["executor"]
+    lead = (executor.get("position_lead") or {}).get("enabled")
+    retime = settings.get("rtc_retime")
+    if not lead and retime is None:
+        return
+    if step_ik_enabled(config):
+        raise ValueError("position_lead and retimed RTC require chunk joint execution")
+    layouts = config["robot"].get("group_layouts")
+    if not layouts:
+        raise ValueError("position_lead and retimed RTC require explicit robot group layouts")
+    if lead:
+        if executor["type"] not in {"direct", "smooth"}:
+            raise ValueError("position_lead requires a direct or smooth executor")
+        safety = executor["command_safety"] or {}
+        if not executor["motion_limits"] or not safety.get("max_velocity"):
+            raise ValueError("position_lead requires motion limits and command safety rates")
+    if retime is not None:
+        policy = config["policy"]
+        if any(layout["gripper_dofs"] != 1 for layout in layouts.values()):
+            raise ValueError("retimed RTC needs one normalized aperture per arm")
+        if action_interval_ns(policy) < retime["runtime_substeps"]:
+            raise ValueError("retimed RTC sampling interval rounded to zero")
+        if (policy["horizon_policy_steps"] - 1) * action_interval_ns(policy) < (
+            retime["min_future_s"] * 1e9
+        ):
+            raise ValueError("rtc_retime.min_future_s exceeds available source time")
+        adapter = policy["adapter"]
+        if adapter.get("ik_backend") and not (
+            adapter["ik_backend"] == "diff" and adapter.get("execute_diff_ik_substeps")
+        ):
+            raise ValueError("Retimed TCP decoding requires dense differential IK")
+
+
 def validate_runtime_parameters(config: dict) -> None:
     """Preserve constraints between scheduling, action decoding and execution limits."""
     from manimux.runtime.ik import validate_ik_config
     validate_ik_config(config)
+    _validate_trajectory_options(config)
     settings = config["inference"]
+    if settings["algorithm"] in {"async_ahs", "async_autohorizon"}:
+        from manimux.runtime.async_horizon import validate_config
+        validate_config(config)
+    if (
+        settings["algorithm"] == "train_time_rtc"
+        and settings["train_time_rtc"]["horizon_selection"] != "fixed"
+    ):
+        from manimux.runtime.train_time_rtc_horizon import validate_config
+        validate_config(config)
     if settings["algorithm"] in {"chunktrust_ahs", "chunktrust_ahs_rtc"}:
         _validate_chunktrust_runtime(config)
     if settings["min_plan_hold_policy_steps"] and config["policy"]["action_decoding"] != "inline":
@@ -481,8 +570,32 @@ def validate_inference_parameters(values: dict, executor: dict, *, provided=froz
         )
     if values["decode_forecast_mode"] not in FORECAST_MODES:
         raise ValueError(f"inference.decode_forecast_mode must be one of {FORECAST_MODES}")
-    if values["handoff"] not in {"blend", "waypoint"}:
-        raise ValueError("inference.handoff must be blend or waypoint")
+    if values["handoff"] not in {"blend", "waypoint", "sigmoid_smooth"}:
+        raise ValueError("inference.handoff must be blend, waypoint or sigmoid_smooth")
+    sigmoid = values["handoff"] == "sigmoid_smooth"
+    retime = values.get("rtc_retime") is not None
+    lead = (executor.get("position_lead") or {}).get("enabled")
+    if (sigmoid or retime or lead) and (
+        values["algorithm"] not in {"async", "serial", "rtc"}
+        or values["inference_schedule"] == "multi_inflight"
+        or (values.get("strategy") is not None and not retime)
+        or values["independent_group_decoding"] or values["handoff_skip_steps"]
+        or values["handoff"] == "waypoint" or values["blend_mode"] != "linear"
+        or (values.get("temporal_ensemble") or {}).get("enabled")
+        or (values.get("rtc") or {}).get("condition_source") == "executor"
+    ):
+        raise ValueError("Trajectory shaping requires complete standalone Async, Serial or RTC "
+                         "chunks without skips, waypoints, streaming or executor conditions")
+    if (sigmoid or retime) and values["blend_policy_steps"]:
+        raise ValueError("sigmoid_smooth and retimed RTC require blend_policy_steps=0")
+    if retime and (
+        values["algorithm"] != "rtc" or values["inference_schedule"] != "single_inflight"
+        or values["action_start_mode"] != "drop_infer_latency"
+        or values["max_chunk_policy_steps"] is not None or values["min_plan_hold_policy_steps"]
+        or values["rtc"]["condition_source"] != "timeline"
+    ):
+        raise ValueError("retimed RTC requires single_inflight, drop_infer_latency, "
+                         "timeline conditions and no source cap or buffering")
     if values["blend_mode"] not in {"linear", "command_cubic"}:
         raise ValueError("inference.blend_mode must be linear or command_cubic")
     if values["blend_mode"] == "command_cubic" and (
@@ -525,12 +638,17 @@ def validate_inference_parameters(values: dict, executor: dict, *, provided=froz
         or executor["type"] not in {"smooth", "direct", "mpc"}
     ):
         raise ValueError("max_chunk_policy_steps requires the Serial/Async joint timeline")
+    rtc_start_mode = (
+        "first_step_when_ready"
+        if values["train_time_rtc"]["horizon_schedule"] == "fixed_overlap"
+        else "drop_infer_latency"
+    )
     if values["algorithm"] == "train_time_rtc" and (
         values["blend_policy_steps"] != 0 or values["handoff_skip_steps"] != 0
-        or values["action_start_mode"] != "drop_infer_latency"
+        or values["action_start_mode"] != rtc_start_mode
     ):
         raise ValueError(
-            "train_time_rtc requires drop_infer_latency, blend_policy_steps=0 "
+            f"train_time_rtc requires {rtc_start_mode}, blend_policy_steps=0 "
             "and handoff_skip_steps=0 to preserve the fixed prefix clock"
         )
     if (values["algorithm"] == "aac" or bid_aac) and not values["aac"]["ee_stats_path"]:

@@ -41,6 +41,7 @@ class _ActivePlan:
     command_blend: _CommandBlend | None = None
     action_space: str = "joint_position"
     source_plan: _ActivePlan | None = None
+    executor_groups: GroupTrajectory | None = None
 
     def cursor(self, now_ns: int) -> int:
         position = (now_ns - self.start_time_ns) // self.dt_ns
@@ -63,7 +64,9 @@ class _ActivePlan:
         return self.start_time_ns + intervals * self.dt_ns
 
 
-def _sample_plan(plan: _ActivePlan, time_ns: int) -> GroupVector | None:
+def _sample_plan(
+    plan: _ActivePlan, time_ns: int, *, for_executor: bool = False,
+) -> GroupVector | None:
     if plan.retain_terminal_target and time_ns >= plan.end_time_ns:
         return {name: values[-1].copy() for name, values in plan.groups.items()}
     blend = plan.command_blend
@@ -93,6 +96,9 @@ def _sample_plan(plan: _ActivePlan, time_ns: int) -> GroupVector | None:
         return None
     if plan.hold_last_step and time_ns >= plan.end_time_ns:
         return None
+    groups = (
+        plan.executor_groups if for_executor and plan.executor_groups is not None else plan.groups
+    )
     position = (time_ns - plan.start_time_ns) / plan.dt_ns
     lower = min(int(np.floor(position)), plan.horizon_steps - 1)
     upper = min(lower + 1, plan.horizon_steps - 1)
@@ -101,7 +107,7 @@ def _sample_plan(plan: _ActivePlan, time_ns: int) -> GroupVector | None:
         name: (interpolate_pose(values[lower], values[upper], alpha)
                if plan.action_space == POSE_SPACE else
                (1.0 - alpha) * values[lower] + alpha * values[upper])
-        for name, values in plan.groups.items()
+        for name, values in groups.items()
     }
 
 
@@ -271,6 +277,16 @@ def build_runtime_plan(
     unblended_runtime_groups = {
         name: values.copy() for name, values in runtime_groups.items()
     }
+    executor_groups = None if runtime.executor_groups is None else {
+        name: rows[runtime_start_index:runtime_end_index].copy()
+        for name, rows in runtime.executor_groups.items()
+    }
+    # A capped or serial trajectory may hold an interior row indefinitely.
+    if executor_groups is not None and (
+        new_plan.hold_last_step or runtime_end_index < runtime.horizon_steps
+    ):
+        for name in executor_groups:
+            executor_groups[name][-1] = runtime_groups[name][-1]
     if actual_blend_steps:
         blend_duration_ns = actual_blend_steps * chunk.dt_ns
         current = copy_group_vector(current_command)
@@ -285,6 +301,9 @@ def build_runtime_plan(
                 if alpha >= 1.0:
                     break
                 values[index] = (1.0 - alpha) * current[name] + alpha * values[index]
+                if executor_groups is not None:
+                    rows = executor_groups[name]
+                    rows[index] = (1.0 - alpha) * current[name] + alpha * rows[index]
 
     runtime_hold_from_step = {}
     for name, step in chunk.hold_from_step.items():
@@ -318,5 +337,6 @@ def build_runtime_plan(
         hold_last_step=new_plan.hold_last_step,
         action_space=chunk.action_space,
         source_plan=new_plan,
+        executor_groups=executor_groups,
     )
     return runtime_plan

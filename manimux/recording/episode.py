@@ -29,6 +29,7 @@ class _TickRecord:
     monotonic_ns: int
     state: GroupVector
     scheduled: GroupVector
+    pre_executor_target: GroupVector | None
     command: GroupVector
     plan_id: str | None
     inference_ms: float | None
@@ -145,11 +146,16 @@ class EpisodeRecorder:
         camera_times_ns: dict[str, int],
         frames: dict[str, SensorFrame] | None = None,
         sent_commands: dict[str, dict] | None = None,
+        pre_executor_target: GroupVector | None = None,
     ) -> None:
         self._ticks.append(
             _TickRecord(
                 monotonic_ns=monotonic_ns,
                 state={name: value.copy() for name, value in state.groups.items()},
+                pre_executor_target=(
+                    None if pre_executor_target is None else
+                    {name: row.copy() for name, row in pre_executor_target.items()}
+                ),
                 scheduled={name: value.copy() for name, value in scheduled.items()},
                 command={name: value.copy() for name, value in command.items()},
                 plan_id=plan_id,
@@ -183,10 +189,16 @@ class EpisodeRecorder:
         )
         plan_ids = ["" if record.plan_id is None else record.plan_id for record in self._ticks]
         ticks.create_dataset("plan_id", data=np.asarray(plan_ids, dtype="U64"))
-        for stage in ("state", "scheduled", "command"):
+        stages = ["state", "scheduled", "command"]
+        if any(record.pre_executor_target is not None for record in self._ticks):
+            stages.append("pre_executor_target")
+        for stage in stages:
             stage_group = ticks.create_group(stage)
             for name, dim in self._group_dims.items():
-                stage_values = [getattr(record, stage)[name] for record in self._ticks]
+                stage_values = [
+                    getattr(record, stage)[name] if getattr(record, stage) is not None
+                    else np.full(dim, np.nan) for record in self._ticks
+                ]
                 array = (
                     np.stack(stage_values) if stage_values else np.empty((0, dim), dtype=np.float64)
                 )
@@ -262,6 +274,32 @@ class EpisodeRecorder:
                 )
                 for name, plan_values in chunk.groups.items():
                     stage.create_dataset(name, data=plan_values)
+                if stage_name == "canonical_raw" and chunk.policy_targets is not None:
+                    targets = stage.create_group("policy_targets")
+                    targets.attrs.update({
+                        "schema": "absolute-tcp-targets-v1",
+                        "frame": "per_group_base", "columns": "xyz_qwxyz_gripper",
+                        "observation_time_ns": chunk.observation_time_ns,
+                        "dt_ns": chunk.dt_ns,
+                    })
+                    for name, rows in chunk.policy_targets.items():
+                        targets.create_dataset(name, data=rows)
+                if chunk.runtime_trajectory is not None and any(
+                    key in record.infra_output.metadata
+                    for key in ("rtc_retime", "sigmoid_smooth", "position_lead_dt_ns")
+                ):
+                    trajectory = chunk.runtime_trajectory
+                    dense = stage.create_group("runtime_trajectory")
+                    dense.attrs.update({
+                        "start_time_ns": trajectory.start_time_ns,
+                        "dt_ns": trajectory.dt_ns,
+                    })
+                    for name, plan_values in trajectory.groups.items():
+                        dense.create_dataset(name, data=plan_values)
+                    if trajectory.executor_groups is not None:
+                        executor = dense.create_group("executor_groups")
+                        for name, rows in trajectory.executor_groups.items():
+                            executor.create_dataset(name, data=rows)
             committed = plan.create_group("committed")
             committed.attrs.update(
                 {

@@ -1,0 +1,23 @@
+_base_: rtc.yaml
+robogui:
+  policy_label: Pi05 pack-plate - Retimed RTC with sigmoid handoff
+policy:
+  playback_hz: 30
+  adapter:
+    execute_diff_ik_substeps: true
+execution:
+  ik:
+    mode: chunk
+inference:
+  config: ../../../inference/rtc_retime.yaml
+  chunk_policy_steps: 24
+  handoff: sigmoid_smooth
+  blend_policy_steps: 0
+  sigmoid_smooth:
+    window_policy_steps: 4
+    sigma_policy_steps: 0.5
+  rtc:
+    initial_delay_policy_steps: 4
+    condition_source: timeline
+experiment:
+  variant: rtc_retime_sigmoid

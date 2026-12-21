@@ -305,9 +305,7 @@ class LifecycleChecks(unittest.TestCase):
                     object() if outcome == "legacy"
                     else SimpleNamespace(on_command_feedback=seen.append)
                 )
-                runtime._pipeline = SimpleNamespace(
-                    _timeline=SimpleNamespace(accepted_request_seq=0),
-                )
+                runtime._timeline = SimpleNamespace(accepted_request_seq=0)
                 runtime._safety = SafetyGuard({name: 7 for name in groups}, 4.0)
                 runtime._robot = Mock(kinematics=SimpleNamespace(models={}))
                 runtime._robot.command_status.return_value = {"partially_submitted": True}

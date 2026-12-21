@@ -1,0 +1,6 @@
+name: realman_rm65
+components:
+  arm:
+    config: ../arm/realman_rm65.yaml
+groups:
+  arm: {arm: arm, end_effector: null}

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from copy import deepcopy
-from typing import Protocol
+from typing import Any, Protocol
 
 from manimux.policies.capabilities import PolicyCapabilities
 from manimux.types import ActionChunk, InferenceRequest
@@ -70,13 +71,33 @@ def policy_parameters(*, action_dt_s: float, horizon_policy_steps: int, **option
         "action_decoding": "inline",
         "expected_backend": None,
         "options": {},
-    }, options, 'policy', extra=('worker', 'adapter', 'service', 'inference_delay_s'))
+    }, options, 'policy', extra=('worker', 'adapter', 'service', 'inference_delay_s',
+                                    'playback_hz'))
+    hz = values.get("playback_hz")
+    if hz is not None:
+        if (
+            type(hz) not in (int, float) or not math.isfinite(hz)
+            or not 1e9 / (2**63 - 1) < hz <= 1e9
+        ):
+            raise ValueError("policy.playback_hz requires an interval representable in int64 ns")
+        if values["trajectory_duration_s"] is not None:
+            raise ValueError("policy.playback_hz conflicts with trajectory_duration_s")
     if values.get("expected_backend") is not None:
         values["expected_backend"] = expected_backend_parameters(**values["expected_backend"])
     return values
 
 
 def action_interval(policy: dict) -> float:
+    """Effective row spacing. The model identity still uses the native interval."""
+    hz = policy.get("playback_hz")
+    return native_action_interval(policy) if hz is None else 1.0 / hz
+
+
+def action_interval_ns(policy: dict[str, Any]) -> int:
+    return round(action_interval(policy) * 1e9)
+
+
+def native_action_interval(policy: dict[str, Any]) -> float:
     """Preserve action timing: when total duration is specified, divide it by the number of intervals between points."""
     duration = policy.get("trajectory_duration_s")
     return (

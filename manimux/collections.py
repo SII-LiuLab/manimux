@@ -12,6 +12,7 @@ import tempfile
 from copy import deepcopy
 from datetime import UTC
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -46,12 +47,17 @@ def _assembly_source_hash(config: dict) -> str | None:
     return (config.get("config_sources") or {}).get(str(path)) if path else None
 
 
-def _used_component_names(config: dict, digest: str) -> set[str] | None:
+def _verified_assembly(config: dict, digest: str) -> bytes | None:
     try:
         data = Path(config["robot"]["config"]).read_bytes()
     except OSError:
         return None
-    if hashlib.sha256(data).hexdigest() != digest:
+    return data if hashlib.sha256(data).hexdigest() == digest else None
+
+
+def _used_component_names(config: dict, digest: str) -> set[str] | None:
+    data = _verified_assembly(config, digest)
+    if data is None:
         return None
     assembly = yaml.safe_load(data)
     if not isinstance(assembly, dict) or not isinstance(assembly.get("components"), dict):
@@ -95,13 +101,47 @@ def fingerprint(config: dict) -> str:
             bindings = {name: value for name, value in bindings.items() if name in components}
     if bindings:
         options["component_hardware"] = bindings
-    # Display-only cold-start wait does not change rollout inference deadlines,
-    # actions or scoring. Preserve its value in manifests, not scientific identity.
+    elif not options:
+        robot.pop("options", None)
+    # Startup/handshake and display-only warmup waits do not change executable
+    # inference deadlines, actions or scoring. Keep them in manifests only.
     if isinstance(fields.get("policy"), dict):
+        fields["policy"].pop("startup_timeout_s", None)
+        fields["policy"].get("options", {}).pop("connect_timeout_s", None)
         fields["policy"].get("options", {}).pop("warmup_request_timeout_s", None)
         # Adding another catalog entry does not change this variant's model or
         # execution conditions. Its routed recipe and expected identity remain.
-        fields["policy"].get("options", {}).pop("model_catalog", None)
+        options = fields["policy"].get("options", {})
+        catalog = options.pop("model_catalog", None)
+        if isinstance(catalog, dict) and isinstance(options.get("server"), str):
+            address = urlsplit(options["server"])
+            recipe_digest = hashlib.sha256(
+                json.dumps(fields["policy_server"], sort_keys=True, default=str).encode()
+            ).hexdigest()
+            # The verified recipe route changes transport only. Keep recipe,
+            # expected backend and any unrelated/custom endpoint in the identity.
+            if (address.path == "/models/" + recipe_digest
+                    and address._replace(path="").geturl() == catalog.get("endpoint")):
+                options["server"] = catalog["endpoint"]
+    # Pi05's opt-in shared server selects the original plain/trace callable per
+    # request. Server availability is not extra trace work for Serial; AHS still
+    # requests the same trace as its legacy deployment. Normalize only these
+    # supported paths, retaining actual trace settings on all other models.
+    recipe = fields.get("policy_server") or {}
+    algorithm = config.get("inference", {}).get("algorithm")
+    if (recipe.get("policy_name") == "Pi_05"
+            and recipe.get("return_denoise_trace") is True
+            and recipe.get("denoise_trace_request_control") is True
+            and algorithm in {"serial", "async", "chunktrust_ahs", "async_ahs",
+                              "autohorizon", "async_autohorizon"}):
+        recipe.pop("denoise_trace_request_control")
+        expected = fields.get("policy", {}).get("expected_backend", {}).get("model", {})
+        expected.get("denoise_trace", {}).pop("request_control", None)
+        if algorithm in {"serial", "async", "autohorizon", "async_autohorizon"}:
+            recipe.pop("return_denoise_trace", None)
+            expected.pop("denoise_trace", None)
+            if expected.get("execution") == {"backend": "jax"}:
+                expected.pop("execution")
     # Xiaomi's mask is consumed only by RTC guidance. Enabling it on a shared
     # server must not hide completed ordinary/PAINT trials from the same study.
     if ((fields.get("policy_server") or {}).get("policy_name") == "Xiaomi_Robotics_1"
@@ -152,8 +192,12 @@ def service_contract(config: dict) -> dict:
     return contract
 
 
-def pose_configuration(base: dict, pose_id: str) -> dict:
-    """Keep the default destination; isolate recordings of an operator-selected pose."""
+def pose_configuration(base: dict, pose_id: str, *, validate_records: bool = True) -> dict:
+    """Resolve pose storage/history; validate existing records before selection.
+
+    Progress metadata may omit destination validation for unselected methods.
+    Selecting one still validates its records before creating a session.
+    """
     from manimux.configuration import select_initial_pose
     from manimux.experiment import prepare_experiment
 
@@ -173,13 +217,38 @@ def pose_configuration(base: dict, pose_id: str) -> dict:
         sessions, rejected = checked_history(config, roots)
         config["run"]["history_sessions"] = sessions
         config["collection"]["history_rejected"] = rejected
-    for manifest in config["run"]["output_dir"].glob("session-*/session-manifest.json"):
+    manifests = config["run"]["output_dir"].glob("session-*/session-manifest.json") if validate_records else ()
+    for manifest in manifests:
         if not _has_rollout_records(manifest.parent):
             continue
         saved = json.loads(manifest.read_text())
         if not compatible_history(prepare_experiment(**saved["config"]), config):
             raise ValueError(f"Conditions changed in selected-pose records: {manifest.parent}")
     return config
+
+
+def _added_pose_catalog(saved: dict, current: dict, old_digest: str, new_digest: str) -> bool:
+    """Prove a pose catalog reference was the only assembly change."""
+    old_robot, robot = saved["robot"], current["robot"]
+    if str(old_robot["config"]) != str(robot["config"]):
+        return False
+    joints = old_robot.get("options", {}).get("start_joints")
+    if not joints or joints != robot.get("options", {}).get("start_joints"):
+        return False
+    data = _verified_assembly(current, new_digest)
+    if data is None:
+        return False
+    lines = data.splitlines(keepends=True)
+    refs = [line for line in lines if line.startswith(b"initial_poses: ")]
+    if len(refs) != 1:
+        return False
+    previous = data.replace(refs[0], b"", 1)
+    if hashlib.sha256(previous).hexdigest() != old_digest:
+        return False
+    assembly = yaml.safe_load(data)
+    if not isinstance(assembly, dict) or not isinstance(assembly.pop("initial_poses", None), str):
+        return False
+    return yaml.safe_load(previous) == assembly
 
 
 def compatible_history(saved: dict, current: dict) -> bool:
@@ -194,6 +263,11 @@ def compatible_history(saved: dict, current: dict) -> bool:
     current = deepcopy(current)
     saved_digest = _assembly_source_hash(saved)
     current_digest = _assembly_source_hash(current)
+    if (saved_digest and current_digest and saved_digest != current_digest
+            and _added_pose_catalog(saved, current, saved_digest, current_digest)):
+        # Compare copies using the verified component list. The complete resolved
+        # robot options (including pose and duration) still participate below.
+        saved["config_sources"][str(saved["robot"]["config"])] = current_digest
     if saved_digest is None and current_digest is not None:
         # Preserve every recorded binding. Only station additions that the
         # verified current assembly and camera recipe cannot use are ignored.

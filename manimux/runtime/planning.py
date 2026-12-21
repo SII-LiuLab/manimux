@@ -4,7 +4,10 @@ Both callers supply the same resolved configuration and isolated planning state.
 No device, recorder or dispatch operation belongs in this layer.
 """
 
+from __future__ import annotations
+
 from dataclasses import replace
+from typing import TYPE_CHECKING, Any
 
 from manimux.policies.base import action_interval
 from manimux.policy_adapter.pose_output import POSE_SPACE
@@ -12,7 +15,12 @@ from manimux.runtime.decode_forecast import DecodeForecast
 from manimux.runtime.ik import step_ik_enabled
 from manimux.runtime.inference import StrategyChunkSelector
 from manimux.runtime.timeline import ActionTimeline
-from manimux.types import ActionContext, RobotState
+from manimux.types import ActionChunk, ActionContext, GroupVector, RobotState
+
+if TYPE_CHECKING:
+    from manimux.policies.decoder import ActionDecoderClient
+    from manimux.runtime.inference import CommitSettings, InferenceStrategy
+    from manimux.runtime.position_lead import PositionLead
 
 
 def condition_overlap_fields(fields: dict, horizon_steps: int) -> dict[str, int]:
@@ -22,6 +30,12 @@ def condition_overlap_fields(fields: dict, horizon_steps: int) -> dict[str, int]
     (ChunkTrust RTC reports that budget as frozen_budget). PAINT conditions only
     on its delay prefix.
     """
+    if "runtime_overlap_steps" in fields:
+        return {"conditioned_overlap_steps": fields["runtime_overlap_steps"],
+                "frozen_steps": fields["forecast_delay"]}
+    if fields.get("horizon_schedule") == "fixed_overlap":
+        prefix = int(fields["prefix_steps"])
+        return {"conditioned_overlap_steps": prefix, "frozen_steps": prefix}
     if "vlash_delay_steps" in fields:
         return {"conditioned_overlap_steps": 0, "frozen_steps": 0}
     if "delay_steps" in fields:
@@ -66,8 +80,55 @@ def validate_adapter_contract(config, adapter):
             raise ValueError("waypoint handoff requires an execution_reference IK seed")
 
 
+def build_timeline(config, strategy) -> ActionTimeline:
+    step_ik = step_ik_enabled(config)
+    return ActionTimeline(
+        ({name: 8 for name in config["robot"]["group_dims"]}
+         if step_ik else config["robot"]["group_dims"]),
+        action_space=POSE_SPACE if step_ik else "joint_position",
+        max_source_steps=config["inference"]["max_chunk_policy_steps"],
+        blend_mode=config["inference"].get("blend_mode", "linear"),
+        sigmoid_smooth=config["inference"].get("sigmoid_smooth"),
+        gripper_indices=((config["executor"].get("smooth") or {}).get(
+            "gripper") or {}).get("group_indices", {}),
+        action_start_mode=config["inference"]["action_start_mode"],
+        start_first_plan_at_commit=(
+            config["inference"]["request_trigger"] == "progress"
+            or getattr(strategy, "start_first_plan_at_commit", False)
+        ),
+        allow_retimed_suffix=getattr(strategy, "allow_retimed_suffix", False),
+        hold_last_step=(
+            (
+                config["inference"]["inference_schedule"] == "serial"
+                and config["inference"]["algorithm"] in {"async", "serial"}
+            )
+            or getattr(strategy, "hold_last_step", False)
+        ),
+    )
+
+
 class PlanningContext:
-    def __init__(self, config, *, strategy, adapter, decoder, session_id, clock):
+    _config: dict[str, Any]
+    _strategy: InferenceStrategy
+    _decoder: ActionDecoderClient | None
+    _timeline: ActionTimeline
+    _position_lead: PositionLead | None
+    _control_dt_ns: int
+
+    @property
+    def _buffer_responses(self) -> bool:
+        return (
+            bool(self._min_execute_steps)
+            or getattr(self._strategy, "buffer_responses", False) is True
+        )
+
+    def _replacement_ready(self, now_ns: int) -> bool:
+        if not self._timeline.replacement_ready(now_ns, self._min_execute_steps):
+            return False
+        gate = getattr(self._strategy, "replacement_ready", None)
+        return gate is None or gate(now_ns=now_ns)
+
+    def __init__(self, config, *, strategy, adapter, decoder, session_id, clock, timeline):
         self._config, self._strategy, self._adapter = config, strategy, adapter
         self._decoder, self._session_id, self._clock = decoder, session_id, clock
         self._step_ik = step_ik_enabled(config)
@@ -84,10 +145,10 @@ class PlanningContext:
         # Time-dependent preparation must share the handoff clock with Timeline.
         # Other strategies (e.g. dispatch previews) prepare before commit_settings.
         self._prepare_at_commit = (
-            self._selector is not None or self._min_execute_steps > 0
+            self._selector is not None or self._buffer_responses
             or getattr(strategy, "prepare_at_commit", False)
         )
-        self._timeline = self._build_timeline()
+        self._timeline = timeline
 
     def _commit_chunk(
         self, chunk, response, *, now_ns, admission_ns, commit, anchor,
@@ -120,29 +181,40 @@ class PlanningContext:
             return admission_time_ns
         return aligned_time_ns
 
-    def _build_timeline(self) -> ActionTimeline:
-        return ActionTimeline(
-            ({name: 8 for name in self._config["robot"]["group_dims"]}
-             if self._step_ik else self._config["robot"]["group_dims"]),
-            action_space=POSE_SPACE if self._step_ik else "joint_position",
-            max_source_steps=self._config["inference"]["max_chunk_policy_steps"],
-            blend_mode=self._config["inference"].get("blend_mode", "linear"),
-            gripper_indices=((self._config["executor"].get("smooth") or {}).get(
-                "gripper") or {}).get("group_indices", {}),
-            action_start_mode=self._config["inference"]["action_start_mode"],
-            start_first_plan_at_commit=(
-                self._config["inference"]["request_trigger"] == "progress"
-                or getattr(self._strategy, "start_first_plan_at_commit", False)
-            ),
-            allow_retimed_suffix=getattr(self._strategy, "allow_retimed_suffix", False),
-            hold_last_step=(
-                (
-                    self._config["inference"]["inference_schedule"] == "serial"
-                    and self._config["inference"]["algorithm"] in {"async", "serial"}
-                )
-                or getattr(self._strategy, "hold_last_step", False)
-            ),
-        )
+    def _source_expired(
+        self, chunk: ActionChunk, now_ns: int, commit: CommitSettings,
+    ) -> bool:
+        if (
+            getattr(commit, "source_starts_at_commit", False)
+            or self._config["inference"]["action_start_mode"] != "drop_infer_latency"
+        ):
+            return False
+        check = getattr(self._strategy, "source_expired", None)
+        if check is not None:
+            expired: bool = check(chunk, now_ns, self._timeline)
+            return expired
+        duration = (chunk.source_offset_steps + chunk.horizon_steps - 1) * chunk.dt_ns
+        return self._decoder is not None and now_ns > chunk.observation_time_ns + duration
+
+    def _prepare_handoff(
+        self, chunk: ActionChunk, now_ns: int, state: RobotState, commit: CommitSettings,
+        last_command: GroupVector, previous_command: GroupVector,
+    ) -> ActionChunk:
+        """Prepare a candidate without changing the active reference on rejection."""
+        prepare = getattr(self._strategy, "prepare_timed_handoff", None)
+        if prepare is not None:
+            prepared: ActionChunk = prepare(
+                chunk=chunk, now_ns=now_ns, timeline=self._timeline, measured=state.groups,
+                current_command=commit.current_command, lead=self._position_lead,
+                command_velocity={
+                    name: (row - previous_command[name]) / (self._control_dt_ns * 1e-9)
+                    for name, row in last_command.items()
+                },
+            )
+            return prepared
+        if self._position_lead is not None:
+            return self._position_lead.prepare(chunk)
+        return chunk
 
     def _decode_seed(
         self,
@@ -219,6 +291,9 @@ class PlanningContext:
                 if self._config["inference"]["independent_group_decoding"] else None
             ),
         )
+        prepare = getattr(self._strategy, "prepare_decode_context", None)
+        if prepare is not None:
+            context = prepare(context)
         _, seed, source = self._decode_seed(
             state, now_ns, observation_state,
             seed_time_ns=self._adapter.decode_seed_time_ns(context),
@@ -231,7 +306,7 @@ class PlanningContext:
     ) -> str | None:
         # A completed response can wait while a newer request is still in flight.
         # Its own deadline and the last accepted sequence remain authoritative.
-        latest_completed = self._multi_inflight or self._min_execute_steps > 0
+        latest_completed = self._multi_inflight or self._buffer_responses
         if response.error is not None:
             return response.error
         if response.session_id != self._session_id:

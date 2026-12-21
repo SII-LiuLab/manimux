@@ -41,8 +41,9 @@ from manimux.runtime.inference import (
     seed_strategy_warmup,
 )
 from manimux.runtime.lifecycle import OperationStatus, ShutdownStatus
-from manimux.runtime.planning import validate_adapter_contract
+from manimux.runtime.planning import build_timeline, validate_adapter_contract
 from manimux.runtime.policy_pipeline import PolicyPipeline
+from manimux.runtime.position_lead import build_position_lead
 from manimux.runtime.reporting import RolloutReporter
 from manimux.runtime.safety import RuntimeState, SafetyGuard
 from manimux.runtime.scheduling import RequestScheduler
@@ -128,7 +129,9 @@ class EdgeRuntime:
         if config["policy"]["action_decoding"] == "process":
             # A plugin may wrap the default strategy (the UMI history plugin
             # does); the constructed strategy decides, not the plugin path.
-            if self._strategy.name not in {"async", "serial", "rtc", "train_time_rtc"}:
+            if self._strategy.name not in {
+                "async", "serial", "rtc", "rtc_retime", "train_time_rtc",
+            }:
                 raise ValueError("process decoding requires async, serial, rtc or train_time_rtc")
             self._decoder = ActionDecoderClient(
                 config["robot"],
@@ -163,6 +166,7 @@ class EdgeRuntime:
             control_dt_s=self._control_dt_ns / 1_000_000_000,
             device_bounds=getattr(self._robot, "command_bounds", lambda: {})() or {},
         )
+        self._position_lead = build_position_lead(config, self._robot.kinematics, self._safety)
         self._executor = self._build_executor()
         self._execution = ExecutionPipeline(
             self._executor,
@@ -170,10 +174,12 @@ class EdgeRuntime:
             ik_options=config.get("execution", {}).get("ik"),
             control_dt_ns=self._control_dt_ns,
         )
+        self._timeline = build_timeline(config, self._strategy)
         self._pipeline = PolicyPipeline(
             config, worker=self._worker, strategy=self._strategy, adapter=self._adapter,
             execution=self._execution, decoder=self._decoder, scheduler=self._scheduler,
             session_id=self._session_id, clock=self._clock, dispatch=dispatch,
+            timeline=self._timeline, position_lead=self._position_lead,
         )
         if (config["inference"].get("rtc") or {}).get("condition_source") == "executor":
             predictor = getattr(self._executor, "predict_commands", None)
@@ -204,10 +210,6 @@ class EdgeRuntime:
             config["executor"]["type"],
             config["inference"]["action_start_mode"],
         )
-
-    @property
-    def _timeline(self):
-        return self._pipeline._timeline
 
     def _build_robot(self) -> RobotBase:
         return build_robot(self._config["robot"], self._clock)
@@ -652,7 +654,7 @@ class EdgeRuntime:
                     self._robogui.set_state_metadata(robogui_episode_metadata)
                     state = self._robot.get_state()
                     self._safety.reset(state)
-                    policy.reset_timeline()
+                    self._timeline.reset()
                     self._executor.reset(state)
                     self._strategy.reset()
                     self._scheduler.reset()
@@ -710,7 +712,7 @@ class EdgeRuntime:
                         self._strategy.reset()
                         self._scheduler.reset()
                         seed_strategy_warmup(self._strategy, latency_ns=list(warmup.latency_ns))
-                        policy.reset_timeline()
+                        self._timeline.reset()
                         recorder.event(
                             "formal_rollout_ready",
                             inference_seed=capabilities.backend_metadata.get("model", {}).get(
@@ -750,7 +752,7 @@ class EdgeRuntime:
                     if self._state != RuntimeState.PAUSED:
                         self._strategy.reset()
                         self._scheduler.reset()
-                    policy.reset_timeline()
+                    self._timeline.reset()
                     policy.fence()
                 self._state = (
                     RuntimeState.RUNNING if not robogui_control.paused else RuntimeState.PAUSED
@@ -788,6 +790,7 @@ class EdgeRuntime:
                         dt_ns=self._control_dt_ns,
                         horizon_steps=self._execution.horizon_steps,
                     )
+                pre_executor_target = None
                 scheduled = copy_group_vector(state.groups)
                 if self._state == RuntimeState.RUNNING and reference is not None:
                     execution = self._execution.step(
@@ -797,6 +800,11 @@ class EdgeRuntime:
                     scheduled = {
                         name: values[0].copy() for name, values in reference.groups.items()
                     }
+                    if self._position_lead is not None:
+                        pre_executor_target = scheduled
+                        nominal = self._timeline.sample_runtime(now_ns)
+                        assert nominal is not None  # Same coverage as the executor reference.
+                        scheduled = nominal
                     reporter.executed(
                         execution, self._executor, smooth=self._config["executor"]["smooth"],
                         step=steps, now_ns=now_ns,
@@ -877,6 +885,7 @@ class EdgeRuntime:
                         monotonic_ns=now_ns,
                         state=state,
                         scheduled=scheduled,
+                        pre_executor_target=pre_executor_target,
                         command=command.groups,
                         sent_commands=getattr(self._robot, "sent_command_snapshots", lambda: {})(),
                         plan_id=command.plan_id,

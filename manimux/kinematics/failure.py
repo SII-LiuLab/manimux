@@ -1,8 +1,11 @@
 """Execution policy for unsuccessful IK; mathematical solvers remain policy-free."""
 
 import math
+from collections.abc import Callable
 
 import numpy as np
+
+from manimux.types import FloatArray
 
 FAILURE_POLICIES = frozenset({"hold_last_valid", "reject"})
 DEFAULT_FAILURE_POLICY = "hold_last_valid"
@@ -85,11 +88,12 @@ class IKSequence:
         return self.resolve(True, candidate)
 
     def solve_interpolated(
-        self, callback, *, duration_s, substep_dt_s, substep_joints=None, reset=None
-    ):
+        self, callback: Callable[[], FloatArray], *, duration_s: float, substep_dt_s: float,
+        substep_joints: list[FloatArray] | None = None, reset: Callable[[], None] | None = None,
+    ) -> FloatArray:
         """Accept a whole knot or discard all partial substeps and solver history."""
         try:
-            command = self.solve(callback)
+            command: FloatArray = self.solve(callback)
         finally:
             if self.last_failed and reset is not None:
                 reset()

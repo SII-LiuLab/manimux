@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from manimux.policies.base import native_action_interval
 from manimux.policy_adapter.base import require_request_type
 from manimux.policy_adapter.tianji import TianjiEEAdapter
 from manimux.runtime.rtc.request import RtcInferenceRequest
@@ -14,6 +15,7 @@ class Pi05TianjiRequest(RtcInferenceRequest):
 
 
 class _Pi05TianjiEEAdapter(TianjiEEAdapter):
+    supports_tcp_retime = True
     model_label = "Pi05"
     plan_prefix = "pi05-tianji"
     request_type = Pi05TianjiRequest
@@ -28,7 +30,7 @@ class Pi05TianjiTacCapAdapter(_Pi05TianjiEEAdapter):
         super().validate(robot, policy)
         if self._horizon_steps != 32:
             raise ValueError("Pi05 pass-ball requires a 32-step horizon")
-        if abs(self._action_dt_s - 1 / 30) > 1e-9:
+        if abs(native_action_interval(policy) - 1 / 30) > 1e-9:
             raise ValueError("Pi05 pass-ball requires a 30 Hz action interval")
         identity = (policy.get("expected_backend") or {}).get("model", {})
         required = {
@@ -53,7 +55,7 @@ class Pi05PackPlateTacCapAdapter(_Pi05TianjiEEAdapter):
 
     def validate(self, robot: dict, policy: dict) -> None:
         super().validate(robot, policy)
-        if self._horizon_steps != 32 or abs(self._action_dt_s - 1 / 30) > 1e-9:
+        if self._horizon_steps != 32 or abs(native_action_interval(policy) - 1 / 30) > 1e-9:
             raise ValueError("Pi05 pack-plate requires 32 steps at 30 Hz")
         identity = (policy.get("expected_backend") or {}).get("model", {})
         required = {
