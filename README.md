@@ -78,6 +78,7 @@ RoboGUI provides the operator workspace.
           <li><a href="https://sii-liulab.github.io/manimux/guideline.html#configuration">Tianji</a> ✅</li>
           <li><a href="manimux/embodiments/arm/franka/README.md">Franka FR3</a> ✅</li>
           <li><a href="manimux/embodiments/arm/arx_x5/README.md">ARX X5</a></li>
+          <li><a href="manimux/embodiments/arm/realman/README.md">RealMan RM65-6FB</a> (point-to-point example)</li>
           <li><a href="manimux/embodiments/arm/piper/README.md">PiPER</a></li>
         </ul>
         <strong>Gripper</strong>

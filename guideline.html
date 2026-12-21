@@ -163,6 +163,25 @@ interfaces, camera serials, endpoints and checkpoint roots. Preserve component n
 <p><code>config:</code> paths resolve relative to the containing YAML; mappings merge and lists replace.
 Experiment <code>run.output_dir</code> is relative to the launch directory. Station-local paths resolve
 relative to the station file. Formal studies use the config list <code>recording.root</code>; station output overrides are rejected.</p>
+<h3 id="realman-rm65-example">Arm Example: RealMan RM65-6FB</h3>
+<p>The single-arm RM65-6FB assembly provides six measured joints and point-to-point
+joint targets in radians. Its nominal kinematic frame ends at the bare flange.
+The example covers offline model loading and read-only device communication.
+Policy streaming, Home, and RoboGUI integration are outside this example.</p>
+<p>From the repository root, first load the model without hardware or the SDK:</p>
+<pre><code>uv run python -m scripts.validation.realman_rm65_probe</code></pre>
+<p>For an operator-authorized read-only check, install the vendor
+<code>Robotic_Arm</code> SDK in the ManiMux environment. Copy the
+<a href="https://github.com/SII-LiuLab/manimux/blob/main/manimux/configs/local/realman_rm65_example.yaml">RealMan station template</a>
+to <code>manimux/configs/local/station.yaml</code> on a new station, or merge its
+arm binding into your existing private file. Fill in the controller address.
+The probe prints measured J1–J6 in radians and disconnects:</p>
+<pre><code>uv run python -m scripts.validation.realman_rm65_probe --local manimux/configs/local/station.yaml --read-state</code></pre>
+<p>The assembly defaults to <code>execute: false</code>. An explicitly authorized
+executing session submits one absolute joint target at a time through
+<code>RobotBase.send_command</code>. Use measured feedback and controller idle
+to establish arrival before submitting the next target.</p>
+
 <h3 id="franka-deployment">Franka FR3: ordinary policy deployment</h3>
 <p>The Franka arm is an independent embodiment. A model worker supplies actions to
 the normal adapter, runtime and executor; the driver uses Franky for joint control.
