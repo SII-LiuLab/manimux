@@ -1,0 +1,244 @@
+{
+  "opening": {
+    "source_sha256": "38f02e331c148e5c242f0322691e898ec6ef0ff434c0579c0db49b686b87692a",
+    "first_frame": 380,
+    "last_frame_inclusive": 1335,
+    "speed": 1,
+    "edit": "Continuous match reframed below the title and player labels. The portrait version stacks synchronized crops of the human above the robot. No added audio or title."
+  },
+  "wall": {
+    "edit": "24 moving excerpts with a shared 8-second loop around the continuing match. Some views share a source. Shorter clips loop. Includes teleoperation footage and does not establish autonomous success.",
+    "desktop": "5 by 5, center cell reserved for the match.",
+    "portrait": "3 by 9, middle three cells in the center column reserved for the match.",
+    "shots": [
+      {
+        "clip": "stack",
+        "start_s": 11.0
+      },
+      {
+        "clip": "fruit",
+        "start_s": 11.0
+      },
+      {
+        "clip": "pen",
+        "start_s": 10.0
+      },
+      {
+        "clip": "cup",
+        "start_s": 23.0
+      },
+      {
+        "clip": "gear",
+        "start_s": 11.0
+      },
+      {
+        "clip": "fishing",
+        "start_s": 23.0
+      },
+      {
+        "clip": "toast",
+        "start_s": 4.0
+      },
+      {
+        "clip": "bottles",
+        "start_s": 10.0
+      },
+      {
+        "clip": "pour",
+        "start_s": 14.0
+      },
+      {
+        "clip": "red",
+        "start_s": 2.0
+      },
+      {
+        "clip": "drawer",
+        "start_s": 8.0
+      },
+      {
+        "clip": "conveyor",
+        "start_s": 0.0
+      },
+      {
+        "clip": "pan",
+        "start_s": 44.0
+      },
+      {
+        "clip": "clock",
+        "start_s": 0.0
+      },
+      {
+        "clip": "egg",
+        "start_s": 21.0
+      },
+      {
+        "clip": "screwdriver",
+        "start_s": 12.0
+      },
+      {
+        "clip": "blue",
+        "start_s": 11.0
+      },
+      {
+        "clip": "coin",
+        "start_s": 8.0
+      },
+      {
+        "clip": "arm",
+        "start_s": 4.0
+      },
+      {
+        "clip": "tool",
+        "start_s": 3.0
+      },
+      {
+        "clip": "fishing-cam",
+        "start_s": 17.0
+      },
+      {
+        "clip": "small",
+        "start_s": 17.0
+      },
+      {
+        "clip": "milk",
+        "start_s": 51.0
+      },
+      {
+        "clip": "pick",
+        "start_s": 0.0
+      }
+    ]
+  },
+  "other_demos": {
+    "edit": "At 1x. Overhead camera only for the five YAM tasks. Breakfast resized from 1080p.",
+    "sources": [
+      {
+        "file": "01_Convey.mp4",
+        "sha256": "c70756a4fae50f36807c8e65c7a2745e716b7bbec62bd747d519fb7dd4efb9b7"
+      },
+      {
+        "file": "02_Stack.mp4",
+        "sha256": "397b8f14d69550d15e041077ecd524bb35970361a61eadd17d00979cce764b18"
+      },
+      {
+        "file": "03_Coin.mp4",
+        "sha256": "39637f5d4d1e96e044e778491efcb249158965887ee775ea84b16888c56fb2db"
+      },
+      {
+        "file": "04_Bottle.mp4",
+        "sha256": "40ea7e64ad430d9aec666e1231eeabed91703aa600af59f254261fd4473173b7"
+      },
+      {
+        "file": "05_Clock.mp4",
+        "sha256": "c3ae1494ce58c540ef071e5f93e152eb734d17257d0aa04bfe848db7a52e9b84"
+      },
+      {
+        "file": "3B_TT-RTC_AHS.mp4",
+        "sha256": "c78ee1f699adf1a2b84d73d819c618f765070500456a217bdf23df473df43439"
+      }
+    ]
+  },
+  "console": "An archived RoboGUI screen plus a separate wrist-camera and offline scoring example. No live service is connected.",
+  "files": {
+    "bottle.mp4": {
+      "sha256": "827ce18fdb615ae4b8cd6a0005666fc09040748ab0f6860768441e7204b50fcb",
+      "pixels": [
+        640,
+        360
+      ],
+      "frame_rate": "30/1",
+      "frames": 706,
+      "seconds": 23.533333
+    },
+    "breakfast.mp4": {
+      "sha256": "955831f7b0b4d580ed998f4125e7eced0d3d311b1b2463691e963c0540b1428a",
+      "pixels": [
+        960,
+        540
+      ],
+      "frame_rate": "30/1",
+      "frames": 2172,
+      "seconds": 72.4
+    },
+    "clock.mp4": {
+      "sha256": "07292a31d21c8f71f52343627894dc889a2be0bbe7cacdc443c089038e50c731",
+      "pixels": [
+        640,
+        360
+      ],
+      "frame_rate": "30/1",
+      "frames": 131,
+      "seconds": 4.366667
+    },
+    "coin.mp4": {
+      "sha256": "f624c124b14669eca385a909064acfc9c6626bebfe160eb1880df2982911672e",
+      "pixels": [
+        640,
+        360
+      ],
+      "frame_rate": "30/1",
+      "frames": 582,
+      "seconds": 19.4
+    },
+    "convey.mp4": {
+      "sha256": "5dee02471ce672594bd05de2b513d1ba0e97121e9fdb9372429297d717a5d336",
+      "pixels": [
+        640,
+        360
+      ],
+      "frame_rate": "30/1",
+      "frames": 262,
+      "seconds": 8.733333
+    },
+    "duel-portrait.mp4": {
+      "sha256": "f4c52b253944758c245a4e7c29dd5bc726a3ab1fedfbc953314e50f4b4c48623",
+      "pixels": [
+        688,
+        1440
+      ],
+      "frame_rate": "30000/1001",
+      "frames": 956,
+      "seconds": 31.898533
+    },
+    "duel.mp4": {
+      "sha256": "e723ab1ae3bcebe81efc86cdc9d0bb99d14665225569bcb7eb036993e9c2a3dc",
+      "pixels": [
+        1600,
+        720
+      ],
+      "frame_rate": "30000/1001",
+      "frames": 956,
+      "seconds": 31.898533
+    },
+    "stack.mp4": {
+      "sha256": "93a1ec2361e5df2b6fc7b06d76f38977bee4dda17f446ca3aa1b40adcded4b2f",
+      "pixels": [
+        640,
+        360
+      ],
+      "frame_rate": "30/1",
+      "frames": 717,
+      "seconds": 23.9
+    },
+    "wall-portrait.mp4": {
+      "sha256": "b9b9215c9d5886bfcb3cd3439806f81222d7f231b109ce0bf1341230274ffa44",
+      "pixels": [
+        960,
+        1620
+      ],
+      "frame_rate": "24/1",
+      "frames": 192,
+      "seconds": 8.0
+    },
+    "wall.mp4": {
+      "sha256": "40626c4e2ccae39c455e5fa4f474b547eae2b4db0a78e4290a83a8ea19570080",
+      "pixels": [
+        1600,
+        900
+      ],
+      "frame_rate": "24/1",
+      "frames": 192,
+      "seconds": 8.0
+    }
+  }
+}

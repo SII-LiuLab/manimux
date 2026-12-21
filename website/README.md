@@ -37,39 +37,21 @@ are needed to build it.
 
 ## Media and interaction
 
-`assets/media.json` records source paths, hashes, trims, and provenance boundaries.
+The opening plays a complete Grid Shot match at 1×, with a separate crop for
+portrait screens. Scrolling keeps that player running in the middle of 24
+moving tiles. The surrounding clips share one decoder. Add
+`?wall=clean#gallery` for a wall without the wordmark. Reduced motion and
+Data Saver start the opening paused.
 
-- The hero is a single 23.2-second, 720p30 synthetic RoboGUI orbit with a 0.8-second
-  seam dissolve. It does not show physical execution or real model inference.
-- The full film is 92 seconds at 2560 × 1440 / 30 fps. It includes repeated
-  synthetic wall tiles and illustrative evaluation, and retains its earlier slogan.
-- The archived real-robot excerpt is 12 seconds at original speed. Its source
-  lacks a verified model/checkpoint/inference manifest.
-- Human score/save interactions are illustrative and stay in page memory until reload.
-- Integration selectors describe individual components, not compatible combinations.
+The seven demo selections play at original speed. The wall also includes
+teleoperation and different views of the same run. It does not measure policy
+success. RoboGUI uses an archived screen and an offline scoring example.
+The timing slider illustrates a scheduling rule. Hardware entries distinguish
+available drivers, experimental adapters and examples requiring an adapter.
 
-Only one video plays at a time. Hero playback pauses off-screen, on page hide,
-and while the full-film dialog is open. The dialog unloads on close. Reduced
-motion and Data Saver prevent initial autoplay. Deployment text types at 20 ms
-per character. Fonts are Manrope and JetBrains Mono with included OFL notices.
-
-New contributed footage must show the physical robot, model identity, and actual
-inference activity together, with traceable model-generated trajectories. Retain
-capture manifests, validate submitted media, and update provenance when replacing
-illustrative footage. Do not interpret animation or a connection badge as execution.
-
-## Recutting the opening
-
-Source: `scripts/media/recut-product-hook.py` (Python with Pillow, FFmpeg). Run under
-`skills/manimux-demo-video/scripts/throttle.py` with the same one-core,
-60% duty cycle, 1536 MiB / zero-swap systemd scope described by the video skill.
-The script encodes sequential segments, concatenates them, checks full decoding,
-and verifies 2560 × 1440, 30 fps, 2760 frames / 92 seconds. `--hook-only` reuses the
-existing story and closing segments when refining only the opening title.
-
-## Continuous hero background
-
-`scripts/media/render-hero-loop.py` produces the background and poster from the
-bundled 24-second RoboGUI clip. Run under the same video throttle/systemd limits.
-Only the wrap seam is dissolved; the orbit retains its original speed. The full
-film is unchanged by this hero update and still contains its earlier wording.
+- `assets/media/manifest.json` lists the edits and video hashes. The build checks
+  those hashes and the matching posters.
+- `assets/robots/NOTICES.txt` contains model credits and license notices.
+- Keep the author list and `ManiMux.pdf` in sync when updating the report.
+- The previous homepage media remain at their existing URLs under `assets/`.
+  The older `assets/media.json` describes those archived clips.
