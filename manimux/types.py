@@ -245,6 +245,8 @@ class ActionHorizon:
     tracking_groups: GroupVector | None = None
     observation_time_ns: int | None = None
     action_space: str = "joint_position"
+    # Original observation, independent of any shift applied to the action grid.
+    observation_capture_time_ns: int | None = None
 
     def __post_init__(self) -> None:
         if self.dt_ns <= 0:

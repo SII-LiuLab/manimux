@@ -108,7 +108,9 @@ class SmoothExecutor:
         }
         self._grippers.reset(state, preserve_gripper_latch=preserve_gripper_latch)
 
-    def _bound_commands(self, output: GroupVector, velocities: GroupVector) -> None:
+    def _bound_commands(
+        self, output: GroupVector, velocities: GroupVector, *, preview: bool = False,
+    ) -> None:
         """Apply resolved safety limits after shaping, before advancing history."""
         shared = self._command_limits
         for name, lower in shared.get("position_lower", {}).items():
@@ -128,6 +130,8 @@ class SmoothExecutor:
                 lower=np.asarray(lower), upper=np.asarray(shared["position_upper"][name]),
                 max_velocity=vmax, max_acceleration=amax, group=name,
             )
+            if preview:
+                continue
             diagnostics = self.gripper_diagnostics.get(name, {})
             if "command_aperture" in diagnostics:
                 index = self._grippers.settings["group_indices"][name]
@@ -236,8 +240,15 @@ class SmoothExecutor:
                 ),
             )
             output[name] = self._previous[name] + velocities[name] * self._dt_s
+        # Shared limits are coordinate-wise. Preview arm coordinates from the same
+        # command history, then apply all bounds once the gripper goal is known.
+        arm_command = output
+        if self._command_limits and self._grippers.needs_arm_command:
+            arm_command = dict(output)
+            self._bound_commands(arm_command, {}, preview=True)
         self._grippers.shape(
             now_ns, reference, output, velocities,
+            arm_command=arm_command, measured=state.groups,
             previous_groups=self._previous,
             previous_velocity_groups=self._previous_velocity, dt_s=self._dt_s,
         )
@@ -269,6 +280,12 @@ def gripper_hysteresis_parameters(**options) -> dict:
         "closed_value",
         "open_value",
     }
+    if mode == "close_latch":
+        discrete_fields.update({
+            "stationary_release_dwell_s", "stationary_release_max_speed_rad_s",
+            "stale_open_hold_s", "plunge_close_sync_tol_rad",
+            "plunge_close_sync_source", "plunge_close_max_hold_s",
+        })
     curve_fields = {"deadzone", "exponent"}
 
     if mode == "continuous":
@@ -330,6 +347,28 @@ def gripper_hysteresis_parameters(**options) -> dict:
             raise ValueError(
                 "close_latch requires closed_value < close_threshold < open_threshold <= open_value"
             )
+    if mode == "close_latch":
+        if values.get("plunge_close_sync_source", "command") not in ("command", "measured"):
+            raise ValueError("plunge_close_sync_source must be command or measured")
+        if values.get("plunge_close_sync_tol_rad") is None and (
+            "plunge_close_sync_source" in values or "plunge_close_max_hold_s" in values
+        ):
+            raise ValueError("close sync options require plunge_close_sync_tol_rad")
+        if values.get("plunge_close_sync_tol_rad") is not None:
+            values.setdefault("plunge_close_sync_source", "command")
+            values.setdefault("plunge_close_max_hold_s", 0.54)
+        for key in (
+            "stationary_release_dwell_s", "stationary_release_max_speed_rad_s",
+            "stale_open_hold_s", "plunge_close_sync_tol_rad", "plunge_close_max_hold_s",
+        ):
+            if key not in values:
+                continue
+            value = values[key]
+            if value is None and key in ("plunge_close_sync_tol_rad", "plunge_close_max_hold_s"):
+                continue
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not math.isfinite(value) or value < 0):
+                raise ValueError(f"close_latch {key} must be finite and non-negative")
     return values
 
 

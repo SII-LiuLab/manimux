@@ -596,8 +596,16 @@ def validate_inference_parameters(values: dict, executor: dict, *, provided=froz
     ):
         raise ValueError("retimed RTC requires single_inflight, drop_infer_latency, "
                          "timeline conditions and no source cap or buffering")
-    if values["blend_mode"] not in {"linear", "command_cubic"}:
-        raise ValueError("inference.blend_mode must be linear or command_cubic")
+    if values["blend_mode"] not in {"linear", "command_cubic", "command_cosine"}:
+        raise ValueError("inference.blend_mode must be linear, command_cubic or command_cosine")
+    if values["blend_mode"] == "command_cosine" and (
+        values["handoff"] != "blend" or values["blend_policy_steps"] < 1
+        or values["algorithm"] not in {"async", "serial", "rtc"}
+        or executor["type"] not in {"smooth", "direct", "mpc"}
+    ):
+        raise ValueError(
+            "command_cosine requires async, serial or rtc joint blending with at least one row"
+        )
     if values["blend_mode"] == "command_cubic" and (
         values["handoff"] != "blend" or values["blend_policy_steps"] < 2
         or values["algorithm"] not in {"async", "rtc"}

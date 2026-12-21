@@ -416,6 +416,27 @@ observations and arm coordinates unchanged. Zero-weight RTC padding stays paddin
 `hysteresis` initializes its closed/open state from measured aperture; `close_latch`
 retains its separate explicit-reset and inference-hold behavior.
 
+Three independent timing controls for Smooth `close_latch` default to off.
+They apply per group and leave arm commands unchanged.
+
+- A nonnegative `plunge_close_sync_tol_rad` delays a new close request while any
+  arm joint exceeds the allowed absolute error from the current reference.
+  `plunge_close_sync_source` selects the bounded command (`command`, default)
+  or the current joint feedback (`measured`). While waiting, target at least
+  `close_threshold + 0.08` or the previous aperture, whichever is greater,
+  capped at `open_value` and subject to rate limits. A sustained request latches
+  after `plunge_close_max_hold_s` (default 0.54 s) even if error remains high.
+  Null removes the time limit. Canceling the request clears the timer.
+- A positive `stationary_release_dwell_s` requires continuous low arm command
+  speed during open intent after the minimum closed period. The dwell and
+  `open_confirm_s` timers run concurrently. Exceeding
+  `stationary_release_max_speed_rad_s` (default 0.25 rad/s) restarts the dwell.
+  Command speed alone cannot establish physical rest.
+- A positive `stale_open_hold_s` keeps the target open for that interval after
+  the latch releases when the current plan's observation was captured at or
+  before release. A newer observation can command closure immediately. Inference
+  gaps preserve the release timestamp. Explicit resets clear it.
+
 For scheduling changes use a deterministic clock and synthetic chunks to check
 timestamps, overlap, delayed/rejected responses and reset as relevant. For executor
 changes check actual arm/tool limits and output groups. Preserve capability checks;
@@ -859,6 +880,13 @@ retained source row if necessary. Sampling and recorded committed rows include t
 bridge; canonical raw rows remain untouched. Gripper indices use a monotone smoothstep.
 `linear` remains the default. Cubic requires standalone Async/RTC with Smooth, complete-group decoding and at least
 two blend rows; it rejects adapter runtime trajectories, waypoint handoffs and serial holds.
+
+With `handoff: blend`, `blend_mode: command_cosine` supports Async, Serial and RTC
+joint plans with a positive blend length. The timeline adds outgoing displacement to
+the last command, clamps each coordinate between that command and its new target,
+then blends toward the target with cosine weights. Both grids use the same source
+clock. Gripper coordinates come from the explicit action layout and keep the
+incoming apertures. ReClock shaping and step IK retain their linear-mode checks.
 
 RTC `condition_source` selects `canonical` (default), `timeline`, or `executor`.
 The optional strategy `set_condition_predictor(callable)` hook receives the executor's

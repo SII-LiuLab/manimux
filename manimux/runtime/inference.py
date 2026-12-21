@@ -233,7 +233,7 @@ class DefaultChunkStrategy:
     ) -> CommitSettings:
         del response
         command_blend = (
-            self._config["inference"].get("blend_mode") == "command_cubic"
+            self._config["inference"].get("blend_mode") in {"command_cubic", "command_cosine"}
             or self._config["inference"].get("handoff") == "sigmoid_smooth"
         )
         return CommitSettings(

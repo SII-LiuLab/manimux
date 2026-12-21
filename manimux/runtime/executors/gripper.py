@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from manimux.runtime.executors.dwell import advance_stationary_dwell, stale_open_hold
 from manimux.runtime.executors.limits import ScalarLimits, limit_velocity
 from manimux.types import ActionHorizon, GroupVector, RobotState, copy_group_vector
 
@@ -42,6 +43,9 @@ class GripperController:
         self._gripper_closed: dict[str, bool] = {}
         self._gripper_closed_since_ns: dict[str, int | None] = {}
         self._gripper_open_candidate_ns: dict[str, int | None] = {}
+        self._close_wait_ns: dict[str, int] = {}
+        self._stationary_since_ns: dict[str, int] = {}
+        self._last_open_ns: dict[str, int] = {}
         self.diagnostics: dict[str, dict[str, object]] = {}
         self._gripper_events: dict[str, _GripperEvent] = {}
         self._release_armed: dict[str, bool] = {}
@@ -61,6 +65,14 @@ class GripperController:
         }
 
     @property
+    def needs_arm_command(self) -> bool:
+        return bool(self.settings and (
+            self.settings.get("stationary_release_dwell_s")
+            or (self.settings.get("plunge_close_sync_tol_rad") is not None
+                and self.settings.get("plunge_close_sync_source", "command") == "command")
+        ))
+
+    @property
     def supports_prediction(self) -> bool:
         return self._release_guard is None and self._grasp_guard is None and (
             self.settings is None or self.uses_continuous_gripper
@@ -72,6 +84,10 @@ class GripperController:
         self._gripper_closed = {}
         self._gripper_closed_since_ns = {}
         self._gripper_open_candidate_ns = {}
+        self._close_wait_ns.clear()
+        self._stationary_since_ns.clear()
+        if not preserve_gripper_latch:
+            self._last_open_ns.clear()
         self.diagnostics = {}
         self._gripper_events = {}
         self._release_armed = {}
@@ -105,6 +121,51 @@ class GripperController:
                 self._gripper_closed_since_ns[name] = closed_since.get(name, state.monotonic_ns)
             self._gripper_open_candidate_ns[name] = None
 
+    def _wait_for_arm(
+        self, name: str, index: int, now_ns: int, reference: ActionHorizon,
+        arm_command: GroupVector, measured: GroupVector, diagnostics: dict[str, object],
+    ) -> bool:
+        assert self.settings is not None
+        tolerance = self.settings.get("plunge_close_sync_tol_rad")
+        if tolerance is None:
+            return False
+        source = self.settings.get("plunge_close_sync_source", "command")
+        position = measured[name] if source == "measured" else arm_command[name]
+        error = np.abs(reference.groups[name][0] - position)
+        error[index] = 0.0
+        lag = float(np.max(error))
+        started = self._close_wait_ns.setdefault(name, now_ns)
+        limit = self.settings["plunge_close_max_hold_s"]
+        expired = limit is not None and now_ns - started >= int(limit * 1e9)
+        waiting = lag > tolerance and not expired
+        diagnostics.update(
+            plunge_sync_holding=waiting, arm_lag_rad=lag, plunge_close_sync_source=source,
+            plunge_sync_timed_out=lag > tolerance and expired,
+        )
+        return waiting
+
+    def _stationary_release_ready(
+        self, name: str, index: int, now_ns: int, arm_command: GroupVector,
+        previous_groups: GroupVector, dt_s: float, diagnostics: dict[str, object],
+    ) -> bool:
+        assert self.settings is not None
+        dwell_s = self.settings.get("stationary_release_dwell_s", 0.0)
+        if not dwell_s:
+            return True
+        delta = arm_command[name] - previous_groups[name]
+        delta[index] = 0.0
+        speed = float(np.max(np.abs(delta))) / dt_s
+        since_ns = self._stationary_since_ns.setdefault(name, now_ns)
+        ready, _ = advance_stationary_dwell(
+            arm_closed=True, open_intent=True, arm_speed_rad_s=speed,
+            dt_s=(now_ns - since_ns) / 1e9, current_dwell_s=0.0, dwell_s=dwell_s,
+            max_arm_speed_rad_s=self.settings.get("stationary_release_max_speed_rad_s", 0.25),
+        )
+        if speed > self.settings.get("stationary_release_max_speed_rad_s", 0.25):
+            self._stationary_since_ns.pop(name, None)
+        diagnostics.update(arm_speed_rad_s=speed, stationary_release_waiting=not ready)
+        return ready
+
     def shape(
         self,
         now_ns: int,
@@ -112,6 +173,8 @@ class GripperController:
         output: GroupVector,
         velocities: GroupVector,
         *,
+        arm_command: GroupVector,
+        measured: GroupVector,
         previous_groups: GroupVector,
         previous_velocity_groups: GroupVector,
         dt_s: float,
@@ -121,7 +184,10 @@ class GripperController:
         min_closed_ns = int(self.settings.get("min_closed_s", 0.0) * 1_000_000_000)
         open_confirm_ns = int(self.settings.get("open_confirm_s", 0.0) * 1_000_000_000)
         for name, index in self.settings["group_indices"].items():
+            timing: dict[str, object] = {}
             if name in reference.hold_groups:
+                self._close_wait_ns.pop(name, None)
+                self._stationary_since_ns.pop(name, None)
                 output[name][index] = previous_groups[name][index]
                 velocities[name][index] = 0.0
                 if self.uses_close_latch:
@@ -152,7 +218,25 @@ class GripperController:
                     if self.uses_close_latch
                     else desired <= self.settings["close_threshold"]
                 )
-                if not closed and close_requested:
+                stale = False
+                if not closed and name in self._last_open_ns:
+                    capture = reference.observation_capture_time_ns
+                    stale = stale_open_hold(
+                        plan_observation_ns=(
+                            reference.observation_time_ns if capture is None else capture
+                        ),
+                        last_open_ns=self._last_open_ns[name], now_ns=now_ns,
+                        hold_window_ns=int(self.settings["stale_open_hold_s"] * 1e9),
+                    )
+                    if stale:
+                        timing["stale_open_hold"] = True
+                closing = not closed and close_requested and not stale
+                waiting = closing and self._wait_for_arm(
+                    name, index, now_ns, reference, arm_command, measured, timing,
+                )
+                if not waiting:
+                    self._close_wait_ns.pop(name, None)
+                if closing and not waiting:
                     closed = True
                     self._gripper_closed[name] = True
                     self._gripper_closed_since_ns[name] = now_ns
@@ -166,15 +250,23 @@ class GripperController:
                         candidate = self._gripper_open_candidate_ns[name]
                         if candidate is None:
                             self._gripper_open_candidate_ns[name] = now_ns
-                        if (candidate is not None and now_ns - candidate >= open_confirm_ns) or (
-                            self.uses_close_latch and open_confirm_ns == 0
-                        ):
+                        ready = self._stationary_release_ready(
+                            name, index, now_ns, arm_command, previous_groups, dt_s, timing,
+                        )
+                        confirmed = (
+                            candidate is not None and now_ns - candidate >= open_confirm_ns
+                        ) or (self.uses_close_latch and open_confirm_ns == 0)
+                        if ready and confirmed:
+                            self._stationary_since_ns.pop(name, None)
+                            if self.settings.get("stale_open_hold_s"):
+                                self._last_open_ns[name] = now_ns
                             closed = False
                             self._gripper_closed[name] = False
                             self._gripper_closed_since_ns[name] = None
                             self._gripper_open_candidate_ns[name] = None
                     else:
                         self._gripper_open_candidate_ns[name] = None
+                        self._stationary_since_ns.pop(name, None)
 
                 goal = (
                     self.settings["closed_value"]
@@ -183,6 +275,14 @@ class GripperController:
                     if self.uses_close_latch
                     else self.settings["open_value"]
                 )
+                if waiting:
+                    goal = min(
+                        self.settings["open_value"],
+                        max(float(previous_groups[name][index]),
+                            self.settings["close_threshold"] + 0.08),
+                    )
+                elif stale:
+                    goal = self.settings["open_value"]
             previous = float(previous_groups[name][index])
             previous_velocity = float(previous_velocity_groups[name][index])
             velocity = float(
@@ -217,6 +317,7 @@ class GripperController:
                     "desired_aperture": desired,
                     "target_aperture": goal,
                     "command_aperture": float(output[name][index]),
+                    **timing,
                 }
 
     @staticmethod
