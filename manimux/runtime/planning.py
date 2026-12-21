@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
+from manimux.embodiments.layout import action_contract_group_indices
 from manimux.policies.base import action_interval
 from manimux.policy_adapter.pose_output import POSE_SPACE
 from manimux.runtime.decode_forecast import DecodeForecast
@@ -82,6 +83,18 @@ def validate_adapter_contract(config, adapter):
 
 def build_timeline(config, strategy) -> ActionTimeline:
     step_ik = step_ik_enabled(config)
+    executor = config["executor"]
+    indices = ((executor.get("smooth") or {}).get("gripper") or {}).get("group_indices")
+    if config["inference"].get("blend_mode") == "command_cosine":
+        contract = action_contract_group_indices(config)
+        motion = ((executor.get("motion_limits") or {}).get("gripper") or {}).get("group_indices")
+        for layout in (motion, contract):
+            if layout is not None:
+                if indices is not None and indices != layout:
+                    raise ValueError("command_cosine found conflicting gripper indices")
+                indices = layout
+        if indices is None:
+            raise ValueError("command_cosine requires an explicit arm and gripper layout")
     return ActionTimeline(
         ({name: 8 for name in config["robot"]["group_dims"]}
          if step_ik else config["robot"]["group_dims"]),
@@ -89,8 +102,7 @@ def build_timeline(config, strategy) -> ActionTimeline:
         max_source_steps=config["inference"]["max_chunk_policy_steps"],
         blend_mode=config["inference"].get("blend_mode", "linear"),
         sigmoid_smooth=config["inference"].get("sigmoid_smooth"),
-        gripper_indices=((config["executor"].get("smooth") or {}).get(
-            "gripper") or {}).get("group_indices", {}),
+        gripper_indices=indices or {},
         action_start_mode=config["inference"]["action_start_mode"],
         start_first_plan_at_commit=(
             config["inference"]["request_trigger"] == "progress"

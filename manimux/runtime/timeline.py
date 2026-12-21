@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -60,14 +61,14 @@ class ActionTimeline:
             raise ValueError("max_source_steps must be at least two")
         if action_start_mode not in ACTION_START_MODES:
             raise ValueError(f"action_start_mode must be one of {sorted(ACTION_START_MODES)}")
-        if blend_mode not in {"linear", "command_cubic"}:
+        if blend_mode not in {"linear", "command_cubic", "command_cosine"}:
             raise ValueError("unknown timeline blend_mode")
         if action_space not in {"joint_position", POSE_SPACE}:
             raise ValueError("unknown timeline action space")
         if action_space == POSE_SPACE and blend_mode != "linear":
             raise ValueError("pose timelines require linear/SLERP blending")
         if sigmoid_smooth is not None and blend_mode != "linear":
-            raise ValueError("sigmoid_smooth conflicts with cubic command blending")
+            raise ValueError("sigmoid_smooth conflicts with command blending")
         self._sigmoid_smooth = (
             None if sigmoid_smooth is None else sigmoid_smooth_parameters(**sigmoid_smooth)
         )
@@ -261,10 +262,16 @@ class ActionTimeline:
             return CommitResult(False, new_plan)
         runtime_plan = build_runtime_plan(
             chunk, new_plan, window, now_ns=now_ns,
-            current_command=current_command, blend_steps=blend_steps,
+            current_command=current_command,
+            blend_steps=blend_steps if self._blend_mode == "linear" else 0,
         )
         if isinstance(runtime_plan, str):
             return CommitResult(False, runtime_plan)
+        runtime_plan.observation_capture_time_ns = capture_ns
+        if self._blend_mode == "command_cosine" and blend_steps:
+            self._apply_command_cosine(
+                new_plan, runtime_plan, now_ns, current_command, blend_steps,
+            )
         smooth_info = (
             self._apply_sigmoid_smooth(
                 new_plan, runtime_plan, chunk.dt_ns, current_command,
@@ -297,6 +304,36 @@ class ActionTimeline:
             time_trimmed_steps=window.time_trimmed_steps,
             handoff_skipped_steps=window.handoff_skipped_steps,
         )
+
+    def _apply_command_cosine(
+        self, source: _ActivePlan, runtime: _ActivePlan, now_ns: int,
+        command: GroupVector, blend_steps: int,
+    ) -> None:
+        """Use the same source clock and outgoing motion for both candidate grids."""
+        count = min(blend_steps, source.horizon_steps)
+        origin = source.start_time_ns - source.dt_ns
+        duration = (count + 1) * source.dt_ns
+        anchor = self.sample(now_ns, terminal_hold=True)
+        for plan in ([source] if runtime is source else [source, runtime]):
+            for i in range(plan.horizon_steps):
+                time_ns = plan.start_time_ns + i * plan.dt_ns
+                elapsed = max(0, time_ns - origin)
+                if elapsed >= duration:
+                    break
+                weight = 0.5 * (1.0 - math.cos(math.pi * elapsed / duration))
+                old = self.sample(time_ns, terminal_hold=True) if anchor is not None else None
+                for name, rows in plan.groups.items():
+                    target = rows[i]
+                    start = command[name]
+                    delta = 0.0 if old is None or anchor is None else old[name] - anchor[name]
+                    continuation = np.clip(
+                        start + delta, np.minimum(start, target), np.maximum(start, target),
+                    )
+                    blended = (1.0 - weight) * continuation + weight * target
+                    index = self._gripper_indices.get(name)
+                    if index is not None:
+                        blended[index] = target[index]
+                    rows[i] = blended
 
     def _apply_sigmoid_smooth(
         self, source: _ActivePlan, runtime: _ActivePlan, policy_dt_ns: int,
@@ -547,6 +584,7 @@ class ActionTimeline:
             groups={name: np.stack(values) for name, values in samples.items()},
             tracking_groups=self._tracking_sample(now_ns),
             observation_time_ns=active.observation_time_ns,
+            observation_capture_time_ns=active.observation_capture_time_ns,
             action_space=self.action_space,
             # Stop before interpolation/feedforward could enter an invalid row.
             hold_groups=tuple(

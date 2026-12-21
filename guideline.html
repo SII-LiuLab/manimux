@@ -1002,7 +1002,8 @@ the example plays a complete chunk on receipt, so network latency remains observ
 <tr>
 <td><code>inference.blend_mode</code></td>
 <td><code>linear</code></td>
-<td><code>command_cubic</code> is an opt-in standalone Async/RTC + Smooth handoff from the last issued command and its nominal-tick velocity to a future source waypoint and tangent. Requires complete group decoding and at least two blend steps; the original source clock remains unchanged. Gripper apertures use a monotone transition. Longer transitions change the path and delay following a new prediction; this is not a velocity or acceleration cap.</td>
+<td><code>command_cosine</code> blends arm joints from the last command toward the new targets, with a clamped continuation of the outgoing trajectory. Gripper targets pass through unchanged. Use a positive blend length and an explicit arm/gripper layout with Async, Serial or RTC joint plans.<br>
+<code>command_cubic</code> is an opt-in standalone Async/RTC + Smooth handoff from the last issued command and its nominal-tick velocity to a future source waypoint and tangent. Requires complete group decoding and at least two blend steps; the original source clock remains unchanged. Gripper apertures use a monotone transition. Longer transitions change the path and delay following a new prediction; this is not a velocity or acceleration cap.</td>
 </tr>
 <tr>
 <td><code>inference.handoff_skip_steps</code></td>
@@ -2807,6 +2808,12 @@ The failed attempt is excluded from successful tick data.</p>
 <tr><td><code>config.executor.smooth.gripper.open_confirm_s</code></td><td>Required open-intent confirmation interval in Smooth gripper logic.</td></tr>
 <tr><td><code>config.executor.smooth.gripper.open_threshold</code></td><td>Threshold for entering the gripper-open state.</td></tr>
 <tr><td><code>config.executor.smooth.gripper.open_value</code></td><td>Normalized gripper target representing open.</td></tr>
+<tr><td><code>config.executor.smooth.gripper.plunge_close_sync_tol_rad</code></td><td>With <code>close_latch</code>, set a nonnegative arm joint error tolerance to enable Close Sync. Omit or set to null to disable.</td></tr>
+<tr><td><code>config.executor.smooth.gripper.plunge_close_sync_source</code></td><td>Compare the target to the bounded arm command (<code>command</code>, default) or joint feedback (<code>measured</code>).</td></tr>
+<tr><td><code>config.executor.smooth.gripper.plunge_close_max_hold_s</code></td><td>Maximum wait before a continuing close request latches even if the arm still lags. Defaults to 0.54 seconds when sync is enabled. Set to null to wait without a timeout.</td></tr>
+<tr><td><code>config.executor.smooth.gripper.stationary_release_dwell_s</code></td><td>With <code>close_latch</code>, require continuous low arm command speed before opening. Default 0 disables this check.</td></tr>
+<tr><td><code>config.executor.smooth.gripper.stationary_release_max_speed_rad_s</code></td><td>Maximum absolute joint command speed during release dwell. Defaults to 0.25 rad/s.</td></tr>
+<tr><td><code>config.executor.smooth.gripper.stale_open_hold_s</code></td><td>With <code>close_latch</code>, keep the gripper open for plans observed at or before the open decision, up to this many seconds. Default 0 disables this check.</td></tr>
 <tr><td><code>config.executor.smooth.max_acceleration</code></td><td>Acceleration limit in the relevant coordinate convention; null/empty disables that particular configured limit.</td></tr>
 <tr><td><code>config.executor.smooth.max_step_dt_s</code></td><td>Cap on integration/update dt used by the selected motion limiter; null means no extra cap.</td></tr>
 <tr><td><code>config.executor.smooth.max_velocity</code></td><td>Velocity limit in the relevant coordinate convention; null/empty disables that particular configured limit.</td></tr>

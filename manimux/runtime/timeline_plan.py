@@ -35,6 +35,7 @@ class _ActivePlan:
     hold_from_step: dict[str, int] = field(default_factory=dict)
     unblended_groups: GroupTrajectory | None = None
     observation_time_ns: int | None = None
+    observation_capture_time_ns: int | None = None
     hold_last_step: bool = False
     retain_terminal_target: bool = False
 
