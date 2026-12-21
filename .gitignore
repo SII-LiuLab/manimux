@@ -85,6 +85,12 @@ logs/
 !/manimux/embodiments/arm/franka/assets/
 !/manimux/embodiments/arm/franka/assets/**
 
+# Ship the public RealMan kinematic model and its license.
+!/manimux/embodiments/arm/realman/assets/
+!/manimux/embodiments/arm/realman/assets/rm65_6fb.urdf
+!/manimux/embodiments/arm/realman/assets/LICENSE.txt
+!/manimux/embodiments/arm/realman/assets/NOTICE
+
 # Robotiq's frame-only tool description is part of its offline model.
 !/manimux/embodiments/end_effector/robotiq/assets/
 !/manimux/embodiments/end_effector/robotiq/assets/**

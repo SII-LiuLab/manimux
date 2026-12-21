@@ -17,6 +17,7 @@ embodiment/
 | Dual YAM | [`robot/yam_dual.yaml`](robot/yam_dual.yaml) | [`robot/yam_control.yaml`](robot/yam_control.yaml) | [`realsense_3_views`](sensor/cameras/realsense_3_views.yaml) | `example-yam-pi05` |
 | Tianji Marvin + TacCap | [`robot/tianji_taccap_example.yaml`](robot/tianji_taccap_example.yaml), [`…_pack_plate.yaml`](robot/tianji_taccap_example.yaml) | [`robot/tianji_control.yaml`](robot/tianji_control.yaml) | [`taccap_2_views`](sensor/cameras/taccap_2_views.yaml) | `example-tianji-pi05` |
 | Franka FR3 (+ Robotiq) | [`robot/franka_fr3.yaml`](robot/franka_fr3.yaml), [`robot/franka_fr3_robotiq.yaml`](robot/franka_fr3_robotiq.yaml) | — | — | `example-franka` |
+| RealMan RM65-6FB | [`robot/realman_rm65.yaml`](robot/realman_rm65.yaml) | — | — | [Point-to-point arm example](../../../guideline.html#realman-rm65-example) |
 | Dual PiPER | [`robot/piper_dual.yaml`](robot/piper_dual.yaml) | — | — | [CAN arms](../../../skills/manimux-station-setup/references/can-arms.md) |
 | Dual ARX X5 | [`robot/arx_x5_dual.yaml`](robot/arx_x5_dual.yaml) | — | — | [CAN arms](../../../skills/manimux-station-setup/references/can-arms.md) |
 | ALOHA-AgileX (offline) | [`robot/aloha_agilex.yaml`](robot/aloha_agilex.yaml) | — | — | RoboGUI `--robot aloha` |

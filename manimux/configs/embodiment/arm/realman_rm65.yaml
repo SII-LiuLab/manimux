@@ -1,0 +1,5 @@
+type: arm
+implementation: manimux.embodiments.arm.realman:RealManArm
+controller: manimux.embodiments.arm.realman:RealManController
+action_layout: {arm_dofs: 6, gripper_dofs: 0}
+hardware: {port: 8080, speed: 1}
