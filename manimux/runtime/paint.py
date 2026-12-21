@@ -42,6 +42,9 @@ class PaintInferenceStrategy:
     """Algorithm 1 scheduling around an XPolicy flow-sampler hook."""
 
     ensemble_scope: EnsembleScope = "execution_prefix"
+    discard_plans_while_paused = True
+    # Include anchor conversion in the observed delay in both rollout and preview.
+    prepare_at_commit = True
     # Make the terminal source row executable for its full policy interval.
     # EdgeRuntime then retains the last command while inference is pending.
     hold_last_step = True
@@ -97,6 +100,7 @@ class PaintInferenceStrategy:
         )
         self._request_started_ns = {}
         self._request_forecast = {}
+        self._prepared_delays: dict[int, int] = {}
         self._request_execution = {}
         self._conditioned_requests = set()
 
@@ -238,13 +242,6 @@ class PaintInferenceStrategy:
             anchor_source="last_command" if conditioned else "measured_state",
         )
 
-    def _actual_trimmed_steps(self, chunk: ActionChunk, now_ns: int) -> int:
-        age_ns = max(0, now_ns - chunk.observation_time_ns)
-        if self._time_aligned:
-            # New combinations use Timeline's first-future-row convention.
-            return first_future_step(chunk.observation_time_ns, chunk.dt_ns, now_ns)
-        return int(age_ns // chunk.dt_ns)
-
     def prepare_chunk(
         self,
         *,
@@ -256,15 +253,11 @@ class PaintInferenceStrategy:
             self._request_reference_seq.get(response.request_seq) != self._active_request_seq
         ):
             raise ValueError("paint_condition_plan_replaced")
-        forecast = self._request_forecast.get(response.request_seq, 0)
-        if forecast == 0:
-            return chunk
-        actual = self._actual_trimmed_steps(chunk, now_ns)
-        if actual > forecast:
-            self._delay_forecast.append(actual)
-            raise ValueError(
-                "PAINT response advanced beyond its anchored prefix: "
-                f"actual d={actual}, conditioned d={forecast}"
+        # The forecast sizes conditioning only. Timeline owns the actual crop.
+        # Keep the full wait for rejection feedback if no usable plan survives.
+        if self._request_forecast.get(response.request_seq, 0) > 0:
+            self._prepared_delays[response.request_seq] = first_future_step(
+                chunk.observation_time_ns, chunk.dt_ns, now_ns,
             )
         return chunk
 
@@ -278,19 +271,19 @@ class PaintInferenceStrategy:
     ) -> dict[str, object]:
         previous_horizon = len(self._active_rows) if self._active_rows is not None else 0
         self._active_request_seq = response.request_seq
-        self._request_reference_seq.pop(response.request_seq, None)
         self._active_rows = np.concatenate(
             [chunk.groups[name] for name in self._group_order],
             axis=1,
         )
         self._active_offset = result.trimmed_steps
-        started_ns = self._request_started_ns.pop(response.request_seq, now_ns)
-        forecast = self._request_forecast.pop(response.request_seq, 0)
-        executed = self._request_execution.pop(response.request_seq, 0)
-        actual = self._actual_trimmed_steps(chunk, now_ns)
+        started_ns = self._request_started_ns.get(response.request_seq, now_ns)
+        forecast = self._request_forecast.get(response.request_seq, 0)
+        executed = self._request_execution.get(response.request_seq, 0)
+        self._forget_request(response.request_seq)
+        # An intentional handoff skip must not inflate the latency estimate.
+        actual = result.time_trimmed_steps
         if forecast > 0:
             self._delay_forecast.append(actual)
-        self._conditioned_requests.discard(response.request_seq)
         fields: dict[str, object] = {
             "paint_wait_policy": "terminal_hold_v1",
             "execution_steps": executed,
@@ -299,8 +292,12 @@ class PaintInferenceStrategy:
             "server_ms": round(response.inference_ms, 1),
             "request_to_commit_ms": (now_ns - started_ns) / 1e6,
             "trimmed_steps": result.trimmed_steps,
-            "forecast_terminal_hold_policy_steps": max(0, executed + forecast - previous_horizon) if forecast else 0,
-            "elapsed_terminal_hold_policy_steps": max(0, executed + actual - previous_horizon) if forecast else 0,
+            "forecast_terminal_hold_policy_steps": (
+                max(0, executed + forecast - previous_horizon) if forecast else 0
+            ),
+            "elapsed_terminal_hold_policy_steps": (
+                max(0, executed + actual - previous_horizon) if forecast else 0
+            ),
         }
         raw = response.raw_action
         metadata = raw.get("paint") if isinstance(raw, Mapping) else None
@@ -312,20 +309,22 @@ class PaintInferenceStrategy:
         return fields
 
     def on_response_rejected(self, response: InferenceResponse) -> None:
-        self._request_reference_seq.pop(response.request_seq, None)
-        started_ns = self._request_started_ns.pop(response.request_seq, None)
-        forecast = self._request_forecast.pop(response.request_seq, 0)
-        self._request_execution.pop(response.request_seq, None)
-        self._conditioned_requests.discard(response.request_seq)
-        if started_ns is not None and forecast > 0:
-            elapsed_ns = max(0, response.finished_time_ns - started_ns)
-            dt_ns = int(action_interval(self._config["policy"]) * 1_000_000_000)
-            self._delay_forecast.append(int(np.ceil(elapsed_ns / dt_ns)))
+        started_ns = self._request_started_ns.get(response.request_seq)
+        forecast = self._request_forecast.get(response.request_seq, 0)
+        delay = self._prepared_delays.get(response.request_seq)
+        self._forget_request(response.request_seq)
+        if forecast > 0 and started_ns is not None:
+            if delay is None:
+                # Rejected before preparation, so only worker timing is available.
+                dt_ns = int(action_interval(self._config["policy"]) * 1_000_000_000)
+                delay = first_future_step(started_ns, dt_ns, response.finished_time_ns)
+            self._delay_forecast.append(delay)
 
-    def _forget_request(self, seq):
+    def _forget_request(self, seq: int) -> None:
         self._request_reference_seq.pop(seq, None)
         self._request_started_ns.pop(seq, None)
         self._request_forecast.pop(seq, None)
+        self._prepared_delays.pop(seq, None)
         self._request_execution.pop(seq, None)
         self._conditioned_requests.discard(seq)
 

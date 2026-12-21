@@ -33,7 +33,7 @@ def main():
         parser.error("--bind-runtime-config and --runtime-template must be supplied together")
     for path in (REPO, REPO / "third_party", REPO / "third_party" / "XPolicyLab"):
         sys.path.insert(0, str(path))
-    from manimux.cli import read_experiment
+    from manimux.experiment import read_experiment
     from manimux.policies.recipe import read_policy_recipe
     config = read_policy_recipe(args.config, local=args.local)
     if config.get("policy_name") != "OpenWAM" or config.get("protocol") != "ws":

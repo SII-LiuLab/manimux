@@ -50,8 +50,10 @@ def address(endpoint):
 
 
 def build_plan(args):
-    from manimux.cli import _load_config, _trial_config, resolve_local_path
+    from manimux.experiment import load_runtime_config as _load_config
+    from manimux.experiment import trial_config as _trial_config
     from manimux.robogui.robot_view import load_robogui_config
+    from manimux.station import resolve_local_path
 
     if not 1 <= args.gui_port <= 65535:
         raise ValueError("--gui-port must be between 1 and 65535")

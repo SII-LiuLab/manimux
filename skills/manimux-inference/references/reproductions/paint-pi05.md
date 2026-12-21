@@ -94,16 +94,16 @@ delay_steps: d
 - copy exactly `A_old[s:s+d]`;
 - submit asynchronously while the old chunk continues;
 - let `ActionTimeline.commit` trim the generated prefix that elapsed during inference;
-- reject a response when actual trimming exceeds the prefix length used during generation.
+- use the remaining suffix even if more rows elapsed than forecast, subject to
+  the normal freshness, reference and horizon checks.
 
 PAINT submits at the configured execution step even when the old chunk cannot
 cover the forecast delay. The condition contains the available old suffix plus
 repetitions of its terminal target (including gripper); the shared runtime holds
 the last command after execution coverage ends. Timestamp-aligned combinations
 use the owning timeline plan's terminal target and never revive a superseded plan.
-Latency trimming of the new chunk remains unchanged. A response that exceeds its
-conditioned prefix is rejected, updates the delay estimate, and can be retried
-while holding. No unconditioned fallback or smaller execution window is hidden.
+If no future row remains, the timeline rejects the chunk. A late reply with
+usable rows requires no fallback sampler or smaller execution window.
 
 Only a forecast consuming the entire *new* chunk (`d >= H`) is a fatal timing
 failure: there would be no future action after latency trimming. Model deadlines,
@@ -125,14 +125,12 @@ its own final `delta` before it finishes. ManiMux therefore supplies the method'
 the maximum of a bounded history, initialized from config. This forecast is infrastructure around
 Algorithm 1, not a modification of its inverse-flow computation.
 
-The runtime enforces the paper feasibility region:
-
-```text
-d <= s <= H - d
-```
-
-If the measured response age would trim more than conditioned `d`, the response is rejected. This is
-deliberately stricter than switching to an unanchored suffix.
+The initial configuration must satisfy `d <= s <= H - d`. During rollout the
+forecast sizes the prefix, with terminal padding when needed. The timeline
+starts at the first non-past row. An accepted conditioned request contributes
+one `time_trimmed_steps` sample, excluding intentional handoff skips. If the
+plan fails after preparation, record the full wait through the handoff check
+once. Before preparation only worker timing is available.
 
 ## 9. Non-Regression Contract
 

@@ -11,6 +11,9 @@ from typing import TYPE_CHECKING, Any
 
 from manimux.policies.base import action_interval
 from manimux.policy_adapter.pose_output import POSE_SPACE
+from manimux.runtime.decode_forecast import DecodeForecast
+from manimux.runtime.ik import step_ik_enabled
+from manimux.runtime.inference import StrategyChunkSelector
 from manimux.runtime.timeline import ActionTimeline
 from manimux.types import ActionChunk, ActionContext, GroupVector, RobotState
 
@@ -44,6 +47,66 @@ def condition_overlap_fields(fields: dict, horizon_steps: int) -> dict[str, int]
     }
 
 
+def validate_adapter_contract(config, adapter):
+    """Validate adapter capabilities before constructing a worker or any device connection."""
+    settings = config["inference"]
+    algorithm, schedule = settings["algorithm"], settings["inference_schedule"]
+    composed = (
+        (settings.get("temporal_ensemble") or {}).get("enabled", False)
+        or (algorithm == "act_temporal_ensemble" and schedule == "serial")
+        or (algorithm in {"aac", "autohorizon"} and schedule != "serial")
+    )
+    if composed and not getattr(adapter, "supports_candidate_decoding", False):
+        raise ValueError("inference composition requires complete absolute-joint decoding")
+    multi = schedule == "multi_inflight"
+    if multi and not getattr(adapter, "supports_multi_inflight", False):
+        raise ValueError("multi_inflight requires an adapter with streaming-safe decoding")
+    seed_source = getattr(adapter, "decode_seed_source", "execution_reference")
+    if multi and seed_source != "execution_reference":
+        raise ValueError("multi_inflight does not retain request-observation decode seeds")
+    if seed_source not in {"execution_reference", "observation_state"}:
+        raise ValueError(
+            "adapter decode_seed_source must be 'execution_reference' or "
+            f"'observation_state', got {seed_source!r}"
+        )
+    if settings["independent_group_decoding"] and not getattr(
+        adapter, "supports_independent_group_decode", False,
+    ):
+        raise ValueError("adapter does not support independent group decoding")
+    if settings["handoff"] == "waypoint":
+        if not getattr(adapter, "supports_waypoint_handoff", False):
+            raise ValueError("adapter does not support waypoint handoff")
+        if seed_source != "execution_reference":
+            raise ValueError("waypoint handoff requires an execution_reference IK seed")
+
+
+def build_timeline(config, strategy) -> ActionTimeline:
+    step_ik = step_ik_enabled(config)
+    return ActionTimeline(
+        ({name: 8 for name in config["robot"]["group_dims"]}
+         if step_ik else config["robot"]["group_dims"]),
+        action_space=POSE_SPACE if step_ik else "joint_position",
+        max_source_steps=config["inference"]["max_chunk_policy_steps"],
+        blend_mode=config["inference"].get("blend_mode", "linear"),
+        sigmoid_smooth=config["inference"].get("sigmoid_smooth"),
+        gripper_indices=((config["executor"].get("smooth") or {}).get(
+            "gripper") or {}).get("group_indices", {}),
+        action_start_mode=config["inference"]["action_start_mode"],
+        start_first_plan_at_commit=(
+            config["inference"]["request_trigger"] == "progress"
+            or getattr(strategy, "start_first_plan_at_commit", False)
+        ),
+        allow_retimed_suffix=getattr(strategy, "allow_retimed_suffix", False),
+        hold_last_step=(
+            (
+                config["inference"]["inference_schedule"] == "serial"
+                and config["inference"]["algorithm"] in {"async", "serial"}
+            )
+            or getattr(strategy, "hold_last_step", False)
+        ),
+    )
+
+
 class PlanningContext:
     _config: dict[str, Any]
     _strategy: InferenceStrategy
@@ -64,6 +127,48 @@ class PlanningContext:
             return False
         gate = getattr(self._strategy, "replacement_ready", None)
         return gate is None or gate(now_ns=now_ns)
+
+    def __init__(self, config, *, strategy, adapter, decoder, session_id, clock, timeline):
+        self._config, self._strategy, self._adapter = config, strategy, adapter
+        self._decoder, self._session_id, self._clock = decoder, session_id, clock
+        self._step_ik = step_ik_enabled(config)
+        self._control_dt_ns = int(1e9 / config["robot"]["control_hz"])
+        self._decode_seed_source = getattr(adapter, "decode_seed_source", "execution_reference")
+        inference = config["inference"]
+        self._decode_forecast = DecodeForecast(
+            floor_s=inference["expected_decode_s"], size=inference["decode_forecast_size"],
+            mode=inference["decode_forecast_mode"],
+        )
+        self._multi_inflight = inference["inference_schedule"] == "multi_inflight"
+        self._min_execute_steps = inference.get("min_plan_hold_policy_steps", 0)
+        self._selector = strategy if isinstance(strategy, StrategyChunkSelector) else None
+        # Time-dependent preparation must share the handoff clock with Timeline.
+        # Other strategies (e.g. dispatch previews) prepare before commit_settings.
+        self._prepare_at_commit = (
+            self._selector is not None or self._buffer_responses
+            or getattr(strategy, "prepare_at_commit", False)
+        )
+        self._timeline = timeline
+
+    def _commit_chunk(
+        self, chunk, response, *, now_ns, admission_ns, commit, anchor,
+        last_command, previous_command,
+    ):
+        settings = self._config["inference"]
+        return self._timeline.commit(
+            chunk,
+            now_ns=now_ns,
+            observation_capture_time_ns=response.observation_time_ns,
+            admission_time_ns=admission_ns,
+            max_plan_age_ns=int(settings["max_plan_age_s"] * 1e9),
+            current_command=anchor,
+            blend_steps=commit.blend_steps,
+            command_velocity={
+                name: (last_command[name] - previous_command[name]) / (self._control_dt_ns / 1e9)
+                for name in last_command
+            },
+            handoff_skip_steps=settings["handoff_skip_steps"],
+        )
 
     def _plan_action_time(self, aligned_time_ns: int, admission_time_ns: int) -> int:
         """Return the action-grid time for the selected chunk."""
@@ -110,31 +215,6 @@ class PlanningContext:
         if self._position_lead is not None:
             return self._position_lead.prepare(chunk)
         return chunk
-
-    def _build_timeline(self) -> ActionTimeline:
-        return ActionTimeline(
-            ({name: 8 for name in self._config["robot"]["group_dims"]}
-             if self._step_ik else self._config["robot"]["group_dims"]),
-            action_space=POSE_SPACE if self._step_ik else "joint_position",
-            max_source_steps=self._config["inference"]["max_chunk_policy_steps"],
-            blend_mode=self._config["inference"].get("blend_mode", "linear"),
-            sigmoid_smooth=self._config["inference"].get("sigmoid_smooth"),
-            gripper_indices=((self._config["executor"].get("smooth") or {}).get(
-                "gripper") or {}).get("group_indices", {}),
-            action_start_mode=self._config["inference"]["action_start_mode"],
-            start_first_plan_at_commit=(
-                self._config["inference"]["request_trigger"] == "progress"
-                or getattr(self._strategy, "start_first_plan_at_commit", False)
-            ),
-            allow_retimed_suffix=getattr(self._strategy, "allow_retimed_suffix", False),
-            hold_last_step=(
-                (
-                    self._config["inference"]["inference_schedule"] == "serial"
-                    and self._config["inference"]["algorithm"] in {"async", "serial"}
-                )
-                or getattr(self._strategy, "hold_last_step", False)
-            ),
-        )
 
     def _decode_seed(
         self,

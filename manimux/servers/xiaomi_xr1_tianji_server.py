@@ -175,7 +175,8 @@ def main() -> int:
     args = parser.parse_args()
 
     _prepare_imports()
-    from manimux.cli import read_experiment, resolve_local_path
+    from manimux.experiment import read_experiment
+    from manimux.station import resolve_local_path
 
     experiment = read_experiment(
         args.experiment, local=resolve_local_path(args.experiment, args.local)

@@ -231,7 +231,9 @@ The StarVLA peer implementation uses `policy.worker: starvla_ws` and
 loading, normalization and sampling; the client owns native MessagePack, reset and
 identity checks. See `skills/manimux-inference/references/deployment/starvla-offline.md` for explicit joint/EEF
 contracts and offline examples. AAC selection operates on grouped joint candidates
-in `manimux/policies/aac.py`; each backend converts its own wire format before selection.
+in `manimux/policies/aac.py`. Each backend converts its own wire format before selection.
+For serial AAC, return the complete selected prediction and its full-horizon
+`aac_features`. The runtime applies `aac.execution_steps` after adapter decoding.
 
 The grouped payload reader is `manimux/policies/actions.py`; the XPolicyLab codec
 in `manimux/policies/xpolicylab/codec.py` selects grouped or native output:
@@ -430,10 +432,11 @@ without revalidating the unused observation state or resampling the reference.
 
 ### Tianji waypoint handoff
 
-Pi05 and XR-1 own their Tianji decoding in `policy_adapter/pi05/tianji.py` and
-`policy_adapter/xr1/tianji.py`, respectively. Pi05's pass-ball and pack-plate
-adapters share a private base in the Pi05 module; XR-1 does not depend on Pi05.
-Both reuse the robot kinematics, differential IK solver and the same
+Pi05 and XR-1 keep their profile validation and request types in
+`policy_adapter/pi05/tianji.py` and `policy_adapter/xr1/tianji.py`, respectively.
+They share `policy_adapter/tianji.py:TianjiEEAdapter` for observation mapping,
+conditioning and absolute EE decoding; neither model depends on the other.
+The shared decoder reuses the robot kinematics, differential IK solver and the same
 `WaypointHandoff` planner as UMI-DP. Opt in with `policy.adapter.handoff_waypoint`
 (`max_pos_speed_m_s`, `max_rot_speed_rad_s`), `ik_backend: diff` and
 `execute_diff_ik_substeps: true`; select `inference.handoff: waypoint` with
