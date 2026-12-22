@@ -61,6 +61,7 @@ class PoseAdapter(KinematicAdapter):
         self.semantics = options["action_semantics"]
         if self.semantics not in {
             "absolute_per_arm_base_xyz_wxyz",
+            "absolute_model_flange_xyz_wxyz",
             "delta_observation_base_xyz_wxyz",
             "delta_observation_tool_xyz_wxyz",
             "delta_step_base_xyz_wxyz",
@@ -102,7 +103,32 @@ class PoseAdapter(KinematicAdapter):
         pose_frame = options.get("pose_frame", "tcp")
         if pose_frame not in {"tcp", "flange"}:
             raise ValueError("Pose pose_frame must be tcp or flange")
-        if pose_frame == "flange":
+        self.model_frames = {}
+        if self.semantics == "absolute_model_flange_xyz_wxyz":
+            if pose_frame != "flange":
+                raise ValueError("Model flange semantics require pose_frame: flange")
+            frames = options.get("model_frames")
+            if not isinstance(frames, Mapping) or set(frames) != set(self.layouts):
+                raise ValueError("model_frames must declare transforms for every robot group")
+            for group, values in frames.items():
+                if not isinstance(values, Mapping) or set(values) != {
+                    "model_from_base", "flange_from_model_tool"
+                }:
+                    raise ValueError(f"model_frames.{group} requires base and flange transforms")
+                transforms = {}
+                for name, value in values.items():
+                    if value is None:
+                        raise ValueError(f"model_frames.{group}.{name} is unconfigured; "
+                                         "provide a verified model/station frame transform")
+                    transforms[name] = pose_matrix(value)
+                if not np.allclose(transforms["flange_from_model_tool"][:3, 3], 0, atol=1e-9):
+                    raise ValueError("flange_from_model_tool must preserve the flange centre")
+                if not callable(getattr(self.kinematics.models[group], "flange_target", None)):
+                    raise ValueError(f"{group} geometry does not expose flange_target")
+                self.model_frames[group] = transforms
+        elif "model_frames" in options:
+            raise ValueError("model_frames requires absolute_model_flange_xyz_wxyz semantics")
+        elif pose_frame == "flange":
             for group, layout in self.layouts.items():
                 model = self.kinematics.models[group]
                 if not hasattr(model, "flange_target"):
@@ -193,7 +219,16 @@ class PoseAdapter(KinematicAdapter):
         state = {}
         for group, prefix in self.prefixes.items():
             key = f"{prefix}_ee_pose" if prefix else "ee_pose"
-            state[key] = matrix_pose(poses[group])
+            pose = poses[group]
+            if group in self.model_frames:
+                values = request.observation.state.groups[group]
+                count = self.layouts[group]["gripper_dofs"]
+                tool = values[-count:] if count else np.empty(0)
+                frame = self.model_frames[group]
+                pose = (frame["model_from_base"]
+                        @ self.kinematics.models[group].flange_target(pose, tool)
+                        @ frame["flange_from_model_tool"])
+            state[key] = matrix_pose(pose)
         return PoseRequest(
             request.session_id,
             request.request_seq,
@@ -261,6 +296,14 @@ class PoseAdapter(KinematicAdapter):
                     if not 0 <= aperture <= 1:
                         raise ValueError("Pose gripper must be a normalized opening in [0, 1]")
                     fixed[model.coordinates[-1].name] = aperture
+                if group in self.model_frames:
+                    frame = self.model_frames[group]
+                    tool = row[7:]
+                    # flange_target(I, tool) is T_tcp_flange. Invert it to
+                    # recover intrinsic T_flange_tcp from the configured geometry.
+                    target = (np.linalg.inv(frame["model_from_base"]) @ target
+                              @ np.linalg.inv(frame["flange_from_model_tool"])
+                              @ np.linalg.inv(model.flange_target(np.eye(4), tool)))
                 if self.semantics == "delta_observation_tool_xyz_wxyz":
                     target = anchor @ target
                 elif self.semantics in {

@@ -1,0 +1,45 @@
+# Bind the agent and station privately before deployment.
+run:
+  task_prompt: Inspect the workspace and describe visible objects. Do not move.
+  warmup_before_start: false
+  max_control_steps: 0
+  sensor_reading: {mode: background, poll_hz: 100.0, max_frame_age_s: 0.5}
+agent:
+  framework: fast_rua
+  visualization: {harness: true, model_output: true}
+  config: ../../local/fast_rua_yam_agent.yaml
+robot:
+  type: yam
+  config: ../../embodiment/robot/yam_dual.yaml
+  control_hz: 30.0
+  options:
+    execute: true
+    move_to_start_on_connect: false
+sensors:
+- name: yam_cameras
+  driver: camera_server
+  service: camera
+  options:
+    request_timeout_ms: 500
+    max_frame_age_sec: 0.5
+    camera_names: [d405_front, d405_left, d405_right]
+camera_server:
+  config: ../../embodiment/sensor/cameras/realsense_3_views.yaml
+policy:
+  worker: fast_rua
+  action_dt_s: 0.03333333333333333
+  horizon_policy_steps: 1
+  adapter:
+    type: manimux.policy_adapter.joint:JointAdapter
+    camera_map: {head: d405_front, left_wrist: d405_left, right_wrist: d405_right}
+inference:
+  algorithm: serial
+  inference_schedule: serial
+  request_trigger: algorithm
+  action_start_mode: first_step_when_ready
+  max_plan_age_s: 5.0
+  blend_policy_steps: 0
+  handoff_skip_steps: 0
+executor: {type: direct, motion_limits: null}
+robogui: {enabled: true, robot: yam, policy_label: Fast-RUA 9B SFT · YAM}
+recording: {enabled: true, video_fps: 30.0}

@@ -13,10 +13,15 @@ Only the `example-*` studies are published; they are also the runtime examples:
 | [`example-flexiv-pi05/model_selection/`](example-flexiv-pi05/model_selection/joint_serial.yaml) | One shared station; on-demand model selection, actuation off | `{joint_serial,joint_rtc,ee_serial,ee_rtc}` |
 | [`example-franka/`](example-franka/_base_.yaml) | Franka FR3, XPolicyLab joint policy, read-only | `pick_yellow_block/{pi05_droid,rpent}` |
 | [`example-rpent-synthetic/`](example-rpent-synthetic/_base_.yaml) | Synthetic robot and tool policy, no hardware | `demo/{rpent,rpent_gui,rpent_gui_debug,rpent_gui_primitives}` |
+| [`example-flexiv/`](example-flexiv/README.md) | Flexiv joint and pose read-only examples | `flexiv_{joint,pose,omnigripper_*}` |
+| [`example-yam-xpolicylab/`](example-yam-xpolicylab/_base_.yaml) | Shared YAM XPolicyLab serial examples | `{internw0,molmoact2,vlash}` |
+| [`example-yam-wall/`](example-yam-wall/README.md) | Hosted WALL API, YAM, frame qualification required | `serial` |
+| [`example-smolvla-offline/`](example-smolvla-offline/serial.yaml) | Offline SmolVLA smoke config | `serial` |
 
-Your own experiment directories and their config list entries are local and ignored by
-Git. Creating a local study does not publish it; explicitly update the allowlist in
-`.gitignore` when another study is intended for sharing.
+Your own experiment directories and their config list entries belong in
+`../experiments_local/` and are ignored by Git. Creating a local study does not
+publish it; explicitly update the allowlist in `.gitignore` when another study is
+intended for sharing.
 
 Store variants under `<study>/<task>/<variant>.yaml`. The study `_base_.yaml` is a
 runnable baseline (robot, cameras, policy client and model recipe, timing, RoboGUI); each
@@ -47,18 +52,20 @@ See the [complete protocol and commands](../../../guideline.html#experiment-list
 ## Start your own study
 
 1. Run [`example-synthetic`](example-synthetic/README.md) once to learn the RoboGUI loop.
-2. Copy the closest example study to a new name (without the `example-` prefix, so it stays
-   private): `cp -r example-yam-pi05 my-study`.
+2. Copy the closest example study into the local tree:
+   `cp -r example-yam-pi05 ../experiments_local/experiments/my-study`.
 3. Edit `my-study/_base_.yaml`: robot assembly, cameras, `policy_server.config` (copy a
-   recipe from [`../policy/`](../policy/README.md) for your checkpoint) and the baseline timing.
-   Run it alone first: `manimux inspect --config my-study/_base_.yaml`.
-4. Add or copy a task in [`../tasks/`](../tasks/README.md): prompt (the training label),
-   layouts and score options. Rename `rubric_id` whenever the options change.
+   public recipe from [`../policy/`](../policy/README.md), or a private checkpoint recipe
+   under `../experiments_local/policy/`) and the baseline timing.
+   Run it alone first: `manimux inspect --config ../experiments_local/experiments/my-study/_base_.yaml`.
+4. Add or copy a task in [`../tasks/`](../tasks/README.md) or `../experiments_local/tasks/`:
+   prompt (the training label), layouts and score options. Rename `rubric_id` whenever
+   the options change.
 5. Write one file per method under `my-study/<task>/`. Each inherits `../_base_.yaml` and the
    task, sets `experiment: {task, variant}` and only what the method changes.
-6. Copy a list from [`../lists/`](../lists/README.md), point its entries at your variants,
-   set `trials` and `recording.root`, and validate:
-   `manimux inspect --config-list manimux/configs/lists/my-study.yaml`.
+6. Copy a list from [`../lists/`](../lists/README.md) to `../experiments_local/lists/my-study.yaml`,
+   point its entries at your variants, set `trials` and `recording.root`, and validate:
+   `manimux inspect --config-list manimux/configs/experiments_local/lists/my-study.yaml`.
 7. Start camera, model, RoboGUI and runtime with that `--config-list` (the command block in
    each example README), then Prepare Experiment in RoboGUI.
 

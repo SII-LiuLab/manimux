@@ -26,7 +26,7 @@ executed step and is unusable here.
 
 ## Configuration and environment
 
-Start with the [serial example](../../../../manimux/configs/examples/yam-xpolicylab/internw0-serial.yaml)
+Start with the [serial example](../../../../manimux/configs/experiments/example-yam-xpolicylab/internw0-serial.yaml)
 for the request-memory adapter, strategy and camera mapping. In a private copy of
 its recipe, select the checkpoint's own weights and dataset statistics. Keep
 training configuration, asset paths and study lists local. Bind

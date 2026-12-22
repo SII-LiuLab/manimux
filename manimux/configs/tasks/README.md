@@ -37,6 +37,6 @@ robot: {options: {move_to_start_on_connect: true}}
 The prompt must match the training label character for character; several published
 checkpoints were trained on snake_case task IDs rather than sentences. Your own task
 files are published only if you add them deliberately; keep private ones in
-`../local/tasks/`, which is ignored.
+`../experiments_local/tasks/`, which is ignored.
 
 See [tasks and scoring](../../../guideline.html#experiments) in the user guide.

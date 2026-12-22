@@ -22,7 +22,9 @@ _MODEL_BUILTINS: dict[str, PolicyModelFactory | str] = {
     "fake": _fake_model_factory,
     "dream_api": "manimux.policies.dream.client:build_model",
     "lerobot_smolvla": "manimux.policies.lerobot.process:build_model",
+    "ora_yam": "manimux.policies.ora.client:build_model",
     "poke_api": "manimux.policies.poke.client:build_model",
+    "wall_api": "manimux.policies.wall.client:build_model",
     "starvla_ws": "manimux.policies.starvla.client:build_model",
     "xpolicylab_ws": "manimux.policies.xpolicylab.client:build_model",
 }

@@ -38,3 +38,7 @@ model `--check` modes before loading services. Follow the
 model, RoboGUI and runtime processes. Obtain operator authorization before any
 connection or motion. Keep checkpoint selection, trial results, calibration
 receipts and diagnostic histories in ignored local records.
+
+Use manual model and runtime commands with matching `--experiment-id` values
+for different recipes. A request to switch experiments does not authorize
+automatic model replacement. Enable on-demand deployment only on explicit request.

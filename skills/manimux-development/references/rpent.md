@@ -188,7 +188,7 @@ Do not copy the synthetic demo's workspace into a physical deployment.
 ## Ownership and action contracts
 
 `runtime/dispatch.py` owns the bounded-call mailbox. `runtime/dispatch_strategy.py`
-adapts the inference strategy and `dispatch/server.py` provides HTTP transport.
+adapts the inference strategy and `servers/dispatch.py` accepts HTTP requests from `agents/dispatch.py`.
 Only EdgeRuntime writes hardware.
 Both motion and policy calls share admission, session/request IDs, cancellation,
 deadlines, operator pause and Finish. Policy calls and motion calls are mutually

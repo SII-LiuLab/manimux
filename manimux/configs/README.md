@@ -4,27 +4,33 @@ This directory contains reusable components, task definitions and experiment cho
 Use this page to locate the file to edit; use the
 [user guide](../../guideline.html#experiment-lists) for setup, YAML examples and launch commands.
 
+See [model servers](engines/README.md) for isolated environments and manual serving.
+
 ## Where settings belong
 
 ```text
 manimux/configs/
-├── lists/<study>.yaml                        # choices, trial plan, recording root
+├── lists/example-<study>.yaml                # published study choices, trials, recording root
 ├── tasks/<task>.yaml                         # prompt, layouts, inline scoring, optional pose
-├── experiments/<study>/
+├── experiments/example-<robot>-<model>/
 │   ├── _base_.yaml                           # runnable baseline: robot, cameras, policy, timing
 │   └── <task>/<variant>.yaml                 # what this method changes
 ├── embodiment/{robot,sensor,initial_poses}/  # hardware, control profiles, named poses
 ├── agents/                                  # RPent recipes and motion templates
+├── engines/                                 # manual vLLM, SGLang and TensorRT-LLM servers
 ├── policy/                                  # model artifacts, serving and action contracts
 ├── inference/                               # algorithm base settings
 ├── executor/                                # execution settings
 ├── robogui/                                 # station display overrides (presets live in manimux/robogui/robots/)
-└── local/                                   # station templates; your station.yaml stays private
+├── credentials/*.env.example                 # empty hosted-API key templates
+├── local/                                   # station templates; your station.yaml stays private
+└── experiments_local/                       # this station's studies; Git-ignored
 ```
 
 ## Worked example: how the files fit together
 
-The published `example-*` studies show every layer; there is no separate examples folder.
+The published `example-*` studies under `experiments/` show every layer. Runtime
+examples live with those studies; there is no separate `examples/` folder.
 Follow one entry of `example-yam-pi05` from top to bottom:
 
 ```text
@@ -115,10 +121,26 @@ Only the `example-*` studies and lists are published:
 | [`example-franka`](experiments/example-franka/_base_.yaml) | Franka FR3: Pi05-DROID through XPolicyLab, RPent |
 | [`example-rpent-synthetic`](experiments/example-rpent-synthetic/_base_.yaml) | Hardware-free dispatch and RPent GUI checks |
 
-Your own experiment groups and config lists are ignored by default.
-Intentional publication can update both allowlists in the root `.gitignore` or explicitly
-use `git add -f`; include required dependencies. Station secrets, weights, training jobs
-and recordings remain private.
+Keep your own studies in the Git-ignored `experiments_local/` tree:
+
+```text
+experiments_local/
+├── lists/<study>.yaml
+├── experiments/<study>/{_base_.yaml,<task>/<variant>.yaml}
+├── tasks/  policy/  embodiment/  inference/  executor/  robogui/
+└── examples/                                 # leftover local launch presets
+```
+
+Relative `_base_` and component paths in that tree resolve beside the declaring file.
+Public recipes stay in `policy/`, `tasks/` and `embodiment/`; private checkpoint
+recipes and task copies stay under `experiments_local/`. Intentional publication
+can update the allowlists in the root `.gitignore` or explicitly use `git add -f`;
+include required dependencies. Station secrets, weights, training jobs and
+recordings remain private.
+
+`credentials/*.env.example` are empty templates. Copy the needed file to
+`.local/credentials/<name>.env`, fill in the private copy, and source that copy.
+Never put a real key in the example file.
 
 ## Further reading
 

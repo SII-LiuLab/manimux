@@ -15,13 +15,13 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from manimux.agents.dispatch import DispatchClient
 from manimux.agents.rpent.cli import load_agent_config
 from manimux.cli import _create_run_dir, load_config
-from manimux.dispatch import DispatchClient
-from manimux.dispatch.server import DispatchServer
 from manimux.runtime.dispatch import PolicyDispatch
 from manimux.runtime.edge import EdgeRuntime
 from manimux.runtime.motion import MotionTools
+from manimux.servers.dispatch import DispatchServer
 
 
 def main() -> None:
@@ -40,7 +40,7 @@ def main() -> None:
         parser.error("agent recipe must select experiment and motion")
     motion_options = yaml.safe_load(recipe.motion.read_text())
     config = load_config(recipe.experiment, local=args.local)
-    if config["robot"]["type"] != "manimux.dispatch.demo:build_robot" or config["sensors"]:
+    if config["robot"]["type"] != "manimux.examples.dispatch:build_robot" or config["sensors"]:
         raise ValueError("This probe accepts only the dispatch demo robot without physical sensors")
     if config["robogui"]["enabled"]:
         raise ValueError("Disable RoboGUI for this unattended probe; inspect the saved replay")
@@ -68,7 +68,7 @@ def main() -> None:
         autonomous_planner_used=False,
         policy_worker=config["policy"]["worker"],
         model_evidence=(
-            "fake and manimux.dispatch.demo models produce synthetic actions; "
+            "fake and manimux.examples.dispatch models produce synthetic actions; "
             "other workers require separate provider evidence"
         ),
         reset_scope="rollout; no reset between subtask calls",

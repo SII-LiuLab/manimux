@@ -14,3 +14,9 @@
 [submodule "LeRobot"]
 	path = third_party/LeRobot
 	url = https://github.com/huggingface/lerobot.git
+[submodule "Ora"]
+	path = third_party/Ora
+	url = https://github.com/amazon-far/Ora.git
+[submodule "Fast-RUA"]
+	path = third_party/Fast-RUA
+	url = https://github.com/roboterax/Fast-RUA.git

@@ -12,15 +12,15 @@ from unittest.mock import patch
 
 import yaml
 
+from manimux.agents.dispatch import DispatchClient
 from manimux.agents.rpent.cli import load_agent_config
 from manimux.cli import _create_run_dir, load_config
-from manimux.dispatch import DispatchClient
-from manimux.dispatch.server import DispatchServer
 from manimux.robogui import RoboGUIBridge
 from manimux.robogui.control import RuntimeControlClient
 from manimux.runtime.dispatch import PolicyDispatch
 from manimux.runtime.edge import EdgeRuntime
 from manimux.runtime.motion import MotionTools
+from manimux.servers.dispatch import DispatchServer
 
 
 def scenario(name, recipe, base, motion_options, output, call, finish_via):
@@ -111,7 +111,7 @@ def main() -> None:
     args = parser.parse_args()
     recipe = load_agent_config(args.config, {})
     base = load_config(recipe.experiment)
-    if base["robot"]["type"] != "manimux.dispatch.demo:build_robot" or base["sensors"]:
+    if base["robot"]["type"] != "manimux.examples.dispatch:build_robot" or base["sensors"]:
         raise ValueError("This probe accepts only the dispatch demo robot without physical sensors")
     motion_options = yaml.safe_load(recipe.motion.read_text())
     # Slow primitives keep the call in flight when Finish arrives.

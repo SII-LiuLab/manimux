@@ -25,8 +25,11 @@ OpenWAM specialized flow modes require CFG scale 1 and a single-stream, full-hor
 backend. RTC allows either compile setting and can opt into `dit_cache_enabled: true`
 with `dit_cache_modes: [default, rtc]`. Compiled RTC has synthetic CPU regression
 coverage; real-checkpoint CUDA correctness and latency still require a separate probe.
-PAINT/AutoHorizon retain the current `compile_enabled: false` support boundary.
-PAINT/AutoHorizon requests always disable reuse; unsupported cache modes fail. AutoHorizon additionally requires
+PAINT supports compilation and opt-in `dit_cache_modes: [default, paint]`, with
+cache resets between generation, inversion and regeneration. The real-checkpoint
+recorded-input probe verified compiled calls and cache isolation; cached outputs
+are approximate and closed-loop quality is untested. AutoHorizon retains the
+`compile_enabled: false` boundary and disables reuse. Unsupported cache modes fail. AutoHorizon additionally requires
 the joint self-attention MoT driver. LingBot RTC is withdrawn. LingBot requires a complete native horizon
 for PAINT/AutoHorizon. LingBot now supports compiled functional attention capture;
 its pinned vendor must expose `get_predict_velocity_fn` and the explicit attention return. AutoHorizon
@@ -194,6 +197,8 @@ OpenWAM's `dit_cache_modes` is a startup-validated allowlist, default `[default]
 The engine selects cache per request without swapping its global cache object.
 RTC stores corrected action predictions and native video predictions; reuse
 skips forward and VJP together. Preserve native similarity and skip rules.
+PAINT stores raw joint-flow predictions and resets cache at each of its three
+integration passes. Its response reports aggregate and per-pass counters.
 For an all-task example and commands see [RTC cache](../../../guideline.html#openwam-rtc-cache).
 Keep uncached parity tests distinct from approximate cached quality/latency tests.
 

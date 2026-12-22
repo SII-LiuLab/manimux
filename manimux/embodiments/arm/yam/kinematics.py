@@ -28,6 +28,7 @@ from manimux.kinematics.base import (
     IKResult,
     KinematicCoordinate,
     ManipulatorKinematicsBase,
+    rigid_transform,
 )
 
 EE_SITE = "grasp_site"
@@ -188,6 +189,33 @@ class YamKinematics:
             transform[:3, :3] = self.data.site_xmat[self.site_id].reshape(3, 3)
             transform[:3, 3] = self.data.site_xpos[self.site_id]
         return transform
+
+    def flange_from_tcp(self, gripper: float) -> FloatArray:
+        """Configured control site relative to the bundled arm's link6 flange.
+
+        Resolve intrinsic tool geometry from the loaded model, including a custom
+        control site. This is not a provider/training frame calibration.
+        """
+        if not np.isfinite(gripper) or not 0 <= gripper <= 1:
+            raise ValueError("YAM gripper must be a normalized opening in [0,1]")
+        flange = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, "link6")
+        if flange < 0:
+            raise ValueError("YAM model has no link6 flange")
+        body = int(self.model.site_bodyid[self.site_id])
+        while body != flange and body != 0:
+            body = int(self.model.body_parentid[body])
+        if body != flange:
+            raise ValueError("YAM control site must belong to the flange/tool subtree")
+        qpos = self.robot_state_to_qpos(np.zeros(self._num_arm_joints), gripper)
+        with self._lock:
+            self.data.qpos[:] = qpos
+            mujoco.mj_forward(self.model, self.data)
+            base_flange, base_tcp = np.eye(4), np.eye(4)
+            base_flange[:3, :3] = self.data.xmat[flange].reshape(3, 3)
+            base_flange[:3, 3] = self.data.xpos[flange]
+            base_tcp[:3, :3] = self.data.site_xmat[self.site_id].reshape(3, 3)
+            base_tcp[:3, 3] = self.data.site_xpos[self.site_id]
+        return np.linalg.inv(base_flange) @ base_tcp
 
     def min_singular_value(self, joints: FloatArray, gripper: float) -> float:
         """Smallest singular value of the 6D site Jacobian over the arm joints (m, rad mixed)."""
@@ -516,6 +544,15 @@ class YamManipulatorKinematics(ManipulatorKinematicsBase):
 
     def fk(self, configuration):
         return self.solver.pose(configuration)
+
+    def flange_target(self, target_tcp, tool_state):
+        """Convert a base-frame TCP target to the model's link6 flange target."""
+        tool_state = np.asarray(tool_state, dtype=float)
+        if tool_state.shape != (1,):
+            raise ValueError("YAM flange_target requires one normalized gripper coordinate")
+        return rigid_transform(target_tcp, "target_tcp") @ np.linalg.inv(
+            self.solver.flange_from_tcp(float(tool_state[0]))
+        )
 
     def ik(self, target_tcp, seed_configuration, *, fixed_coordinates):
         return self._ik(target_tcp, seed_configuration, **fixed_coordinates)

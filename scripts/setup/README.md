@@ -6,6 +6,8 @@
 | `dls_gate_calibrate.py` | Derive the YAM DLS `singularity_gate` from this station's recordings ([DLS gate](../../skills/manimux-development/references/runtime-config.md)) |
 | `export_chunktrust_backend.py` | Write a standalone XPolicyLab recipe for a ChunkTrust backend ([ChunkTrust](../../skills/manimux-inference/references/chunktrust.md)) |
 | `setup_openwam_local_env.sh` | Create the OpenWAM model environment ([OpenWAM runbook](../../skills/manimux-inference/references/deployment/openwam-yam.md)) |
+| `engines.sh` | [Install vLLM, SGLang or TensorRT-LLM](../../manimux/configs/engines/README.md) |
+| `ora.sh` | [Set up Ora](../../skills/manimux-inference/references/deployment/ora-yam.md) with SGLang or TensorRT-LLM, BF16 weights and optional YAM dependencies |
 | `franka-linux-cp312.txt` | Pinned FR3 Franky/libfranka SDK artifact |
 
 The Python scripts print their options with `--help`; none of these helpers opens a device.

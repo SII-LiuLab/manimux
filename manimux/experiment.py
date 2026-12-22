@@ -182,8 +182,8 @@ def run_parameters(**options) -> dict:
     }, options, 'run', extra=('task_prompt', 'initial_pose', 'initial_pose_options', 'history_sessions', 'agent_run_dir'))
     if values.get("output_dir") is not None:
         values["output_dir"] = Path(values["output_dir"])
-    if values["execution_mode"] not in {None, "vla", "rpent"}:
-        raise ValueError("run.execution_mode must be vla or rpent")
+    if values["execution_mode"] not in {None, "vla", "rpent", "fast_rua"}:
+        raise ValueError("run.execution_mode must be vla, rpent or fast_rua")
     if type(values["max_control_steps"]) is not int or values["max_control_steps"] < 0:
         raise ValueError("run.max_control_steps must be a non-negative integer; 0 disables the limit")
     if not isinstance(values["warmup_before_start"], bool):
@@ -226,6 +226,7 @@ def prepare_experiment(**options) -> dict:
     from manimux.policies.base import policy_parameters
     from manimux.recording import recording_parameters
     from manimux.robogui import robogui_parameters
+    from manimux.robogui.capabilities import resolve_visualization
     from manimux.runtime import (
         executor_parameters,
         inference_parameters,
@@ -260,6 +261,7 @@ def prepare_experiment(**options) -> dict:
         raise ValueError("execution supports only the ik section")
     execution["ik"] = ik_parameters(**(execution.get("ik") or {}))
     values["run"] = run_parameters(**values["run"])
+    values["visualization"] = resolve_visualization(values)
     if values.get("agent") is not None:
         from manimux.agents.execution import agent_parameters
 
@@ -277,8 +279,14 @@ def prepare_experiment(**options) -> dict:
             values["inference"]["max_plan_age_s"] = float(age)
         values["agent"] = agent_parameters(agent)
     if values["run"]["execution_mode"] is None:
-        # An agent profile makes this an RPent experiment.
-        values["run"]["execution_mode"] = "rpent" if values.get("agent") else "vla"
+        from manimux.agents.execution import execution_choices
+        values["run"]["execution_mode"] = execution_choices(values)[0]
+    mode = values["run"]["execution_mode"]
+    fast_rua = (values.get("agent") or {}).get("framework") == "fast_rua"
+    if (mode == "fast_rua") != fast_rua:
+        raise ValueError("Fast-RUA execution requires matching agent.framework and execution_mode")
+    if fast_rua and values["run"]["warmup_before_start"]:
+        raise ValueError("Fast-RUA does not use VLA warmup")
     if values["run"]["execution_mode"] == "rpent" and not values.get("agent"):
         raise ValueError("RPent execution requires agent.config")
     values["robot"] = robot_parameters(**values["robot"])

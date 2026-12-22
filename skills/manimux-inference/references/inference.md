@@ -121,6 +121,8 @@ plans advance the selector posterior; holds do not add history rows. Record
 `horizon_schedule`, `discarded_prefix_steps`, `request_boundary_policy_steps`,
 `planned_handoff_time_ns`, `late_handoff_ms` and `missed_overlap_trigger`.
 This fixed-boundary variant differs from original ChunkTrust's first-ready handoff.
+Local `pi05-trainrtc-ahs-prefix4` configurations use d=4 and candidates 10/20/30/40,
+with a new variant identity rather than changing the existing prefix6 study.
 
 AutoHorizon retains its model-side full-prediction attention selector. Its source
 endpoint N is converted to `K = max(d+1, N-offset)`, where offset is d on a
@@ -130,6 +132,8 @@ unchanged source decision and effective budget are recorded as
 `source_horizon_steps`, `requested_suffix_steps`, `minimum_overlap_budget_steps`
 and `horizon_floor_applied`. With d=4, the minimum execution budget is five rows;
 even a short selection advances one row before requesting its next four-row overlap.
+Local `pi05-trainrtc-autohorizon-prefix4` provides separate variants for five tasks.
+The earlier AHS inference timings do not establish this AutoHorizon path's latency.
 
 
 ### Ordinary Pi05 with adaptive fixed overlap
@@ -154,10 +158,12 @@ and executes K=max(d+1,N-offset). Record N, K, the floor, overlap, discarded row
 planned boundary and actual late handoff. `prefix_steps=0` and `conditioned=false`
 on every request distinguish this temporal overlap from TT-RTC conditioning.
 
-The supported profile is ordinary Pi05 JAX joint14/H50 with inline decoding.
-Sharing a server across AHS and AutoHorizon requires request-controlled traces
-and a backend that advertises AutoHorizon. Otherwise launch the model and runtime
-separately for each profile. Check HELLO capabilities before selection.
+The supported profile is ordinary Pi05 JAX joint14/H50 with inline decoding. The
+current trace-enabled Pi05 server advertises default sampling only, so AHS and
+AutoHorizon require separate manual model/runtime launches. Do not add automatic
+model replacement or weaken HELLO checks to combine their menus. Offline fake-device
+validation covers the shared rollout and warmup paths; real-weight timing and task
+outcomes remain separate evidence.
 
 `inference.train_time_rtc.repair_prefix` defaults to `false`. For the Pi05
 train-time RTC backend, `true` restores the binary conditioned prefix after
@@ -167,7 +173,8 @@ request-aligned remainder of the previous chunk, not its original first rows.
 The unconditioned first request and suffix are unchanged. Runtime forwards this
 flag per request and records it in submission events. Startup checks that the
 backend advertises `model_metadata.continuation.repair_prefix: true` in HELLO or
-uses the verified XPolicyLab submodule revision `736e88c`. Restart the runtime
+uses a verified XPolicyLab TrainRTC adapter from `736e88c` or `19927d7`. An explicit
+negative capability takes precedence over the revision. Restart the runtime
 and model after installing this code.
 Use new variant IDs when comparing repaired and unrepaired runs.
 

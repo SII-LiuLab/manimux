@@ -5,6 +5,7 @@ import time
 from dataclasses import replace
 from functools import partial
 
+from manimux.policies.base import PolicyCompletion
 from manimux.policies.response_log import response_log_path, response_log_root
 from manimux.runtime.inference import (
     RequestState,
@@ -44,6 +45,7 @@ class PolicyPipeline(PlanningContext):
 
     def begin(self, reporter):
         self.reporter = reporter
+        self.policy_completed = False
         self.request_seq = 0
         self.last_submitted_seq = -1
         self.last_deadline_ns = 0
@@ -140,7 +142,8 @@ class PolicyPipeline(PlanningContext):
                     self._decode_forecast.observe(chunk.metadata["decode_stage_ms"])
                 if decoded.error is not None:
                     response = replace(response, error=decoded.error)
-            elif response is not None and self.rejection_reason(response) is None:
+            elif (response is not None and not isinstance(response.raw_action, PolicyCompletion)
+                  and self.rejection_reason(response) is None):
                 if self._clock.now_ns() > self.last_deadline_ns:
                     response = replace(response, error="deadline_exceeded_before_decode")
                 else:
@@ -190,6 +193,12 @@ class PolicyPipeline(PlanningContext):
         reason = self.rejection_reason(response)
         if reason is not None:
             self.reject_response(response, reason, step)
+            return now_ns
+        if isinstance(response.raw_action, PolicyCompletion):
+            # Preserve the accepted timeline. Only the operator ends the rollout.
+            self.policy_completed = True
+            self.pending_visuals.pop(response.request_seq, None)
+            self.reporter.policy_completed(response.request_seq, step)
             return now_ns
         try:
             started = time.perf_counter_ns()
@@ -329,7 +338,7 @@ class PolicyPipeline(PlanningContext):
                          plan_id=chunk.plan_id, **diagnostics)
 
     def _submit(self, snapshot, now_ns, runtime_state, step):
-        if (self.worker is None or not self.worker.is_alive
+        if (self.policy_completed or self.worker is None or not self.worker.is_alive
                 or (self.requires_pause_fence and runtime_state != RuntimeState.RUNNING)):
             return
         with stage("policy_schedule"):
