@@ -68,15 +68,13 @@ h3{font-size:24px;line-height:1.25;letter-spacing:-.035em;font-weight:760}
 .caption strong{font-size:23px;font-weight:770;letter-spacing:-.03em}
 .caption span{color:var(--gray);font-weight:620;font-size:14px;white-space:nowrap}
 .feature p{font-size:16px;color:var(--gray);max-width:70ch}
-#choices{display:flex;flex-direction:column;gap:0}
-#choices button{text-align:left;display:grid;grid-template-columns:29% auto;align-items:center;gap:16px;position:relative;padding:10px 0;border-bottom:1px solid var(--rule);font-weight:690;font-size:15px;line-height:1.2;letter-spacing:-.02em}
-#choices img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
-#choices small{display:block;font-size:12px;font-weight:600;color:var(--gray);margin-top:6px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#choices{display:grid;align-content:start;gap:24px}
+#choices button{display:grid;gap:10px;text-align:left;font-size:16px;font-weight:700;line-height:1.35;letter-spacing:-.02em}
+#choices img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+#choices span{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#choices small{font-size:13px;font-weight:600;color:var(--gray);font-variant-numeric:tabular-nums;letter-spacing:.01em}
 #choices button:is(:hover,[aria-pressed=true]){color:var(--accent)}
-#choices [aria-pressed=true]:before{content:"";width:3px;left:-12px;top:10px;bottom:10px;background:var(--accent);position:absolute}
-#choices button:first-child{padding-top:0}
-#choices button:first-child:before{top:0}
-#choices button:last-child{border-bottom:0}
+#choices [aria-pressed=true] img{outline:2px solid var(--accent);outline-offset:3px}
 .numbers{display:grid;grid-template-columns:repeat(3,1fr);margin:50px 0 56px}
 .numbers div{padding:0 0 0 13%;border-left:1px solid var(--rule)}
 .numbers div:first-child{padding:0;border:0}
@@ -131,7 +129,8 @@ footer{border-top:1px solid var(--rule);height:104px}
  .hardware-detail p{order:3;max-width:none;width:100%}
  .demo-layout{grid-template-columns:minmax(0,2.5fr) 220px}
  .numbers div{padding-left:7%}
- #choices button{font-size:14px;gap:10px}
+ #choices{gap:18px}
+ #choices button{font-size:14px;gap:8px}
  .stages button{padding:12px 0;gap:12px;font-size:17px}
  .stages small{font-size:14px}
  .console{gap:3%;grid-template-columns:1.7fr 1fr}
@@ -145,12 +144,7 @@ footer{border-top:1px solid var(--rule);height:104px}
  .heading,.demo-layout,.decision,.console{display:flex;flex-direction:column;align-items:stretch;gap:20px}
  .heading{margin-bottom:26px}
  .caption strong{font-size:20px}
- #choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
- #choices button{display:block;padding:6px 0;border:0;font-size:13px;align-content:start}
- #choices [aria-pressed=true]:before{display:none}
- #choices [aria-pressed=true] img{outline:2px solid var(--accent);outline-offset:2px}
- #choices img{margin-bottom:9px}
- #choices button:first-child{padding-top:6px}
+ #choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
  .numbers{margin:32px 0}
  .numbers p{font-size:13px}
  .numbers strong{font-size:16px}
@@ -170,8 +164,9 @@ footer{border-top:1px solid var(--rule);height:104px}
 @media(max-width:520px){
  .wrap{width:89%}
  .chapter{padding:42px 0}
- #choices{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px}
- #choices button{font-size:12px}
+ #choices button{font-size:13px;align-content:start}
+ #choices span{display:grid;gap:4px}
+ #choices small{font-size:12px}
  .numbers div{padding:0 5px 0 9px}
  .numbers b{font-size:39px}
  .numbers strong{font-size:15px;line-height:1.25;display:block}

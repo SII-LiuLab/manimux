@@ -47,7 +47,7 @@ moving tiles. The surrounding clips share one decoder. Add
 `?wall=clean#gallery` for a wall without the wordmark. Reduced motion and
 Data Saver start the opening paused.
 
-The seven demo selections play at original speed. The wall also includes
+Breakfast preparation and the human vs. robot match play at original speed. The wall also includes
 teleoperation and different views of the same run. It does not measure policy
 success. RoboGUI uses an archived screen and an offline scoring example.
 The timing slider illustrates a scheduling rule. Hardware entries distinguish

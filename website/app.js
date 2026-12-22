@@ -150,12 +150,7 @@ measure();
 
 const demos = [
   ['breakfast','Breakfast preparation','1:21','Two Flexiv arms use TT-RTC + AutoHorizon to serve toast, an egg, an apple and milk.'],
-  ['duel','Human vs. robot','0:32','One 30-second Grid Shot match. The human on the left and the robot on the right each aim by moving a physical mouse.'],
-  ['convey','Conveyor pickup','0:09','The gripper intercepts a moving block on a conveyor and transfers it to the table.'],
-  ['stack','Block stacking','0:24','The arms stack three blocks and release the top block.'],
-  ['coin','Coin insertion','0:19','One gripper passes a coin to the other for insertion into the slot.'],
-  ['bottle','Bottle transfer','0:24','The arms pick up the bottles and drop them into the blue bin.'],
-  ['clock','Clock button','0:04','The gripper reaches for the button on a rotating clock.']
+  ['duel','Human vs. robot','0:32','One 30-second Grid Shot match. The human on the left and the robot on the right each aim by moving a physical mouse.']
 ];
 function select(group, button) {
   group.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===button));
@@ -165,7 +160,7 @@ function selectDemo(index,play) {
   const button = $('#choices').children[index];
   select($('#choices'),button);
   $('#sample-name').textContent = label;
-  $('#sample-note').textContent = note+(index>1 ? ' YAM · π₀.₅ · TT-RTC + AHS.' : '');
+  $('#sample-note').textContent = note;
   sample.setAttribute('aria-label',label);
   setClip(sample,key);
   if (play) sample.play().catch(()=>{ /* Native controls remain available. */ });
