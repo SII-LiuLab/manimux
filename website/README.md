@@ -14,8 +14,26 @@ python3 -m http.server 18087 --bind 127.0.0.1 --directory website/dist
 ```
 
 Open http://127.0.0.1:18087/. Serve the generated `website/dist/` directory,
-which contains both the homepage and guide. The build validates local links,
+which contains the homepage and guide. The build validates local links,
 HTML IDs, guide anchors, and repository references, and removes stale build output.
+
+## Optional real-robot project page
+
+If you have the separate `website/real/` bundle, run
+`node --check website/real/real.js` and open `website/real/index.html` directly.
+Keep the fonts, report, posters and videos together in the bundle.
+
+The first view plays the full match at 1×. Scrolling keeps the same video
+running in the center of 24 moving tiles. The tiles share one decoder.
+Use `?wall=clean#gallery` for an unbranded wall. With reduced motion or Data
+Saver enabled, use the play button to start playback.
+
+`real/media.json` records the edits and file hashes. The wall combines views
+and excerpts from different tasks, including multiple views of the same run.
+RoboGUI uses an archived screen and a separate offline scoring example.
+The timing slider illustrates a scheduling rule. Hardware illustrations
+link to driver information when available. See `real/robots/NOTICES.txt`.
+Keep the author list and report PDF in sync when updating the report.
 
 ## Publication
 

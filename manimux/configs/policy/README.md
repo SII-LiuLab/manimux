@@ -23,7 +23,9 @@ Recipes are named `<model>/<embodiment>/[<task>/]<recipe>.yaml`. Published recip
 | [`umi_dp/tianji/pass_ball/default.yaml`](umi_dp/tianji/pass_ball/default.yaml) | UMI Diffusion Policy template for Tianji; set the checkpoint | `servers.umi_dp` default |
 | [`isaac05/libero/base.yaml`](isaac05/libero/base.yaml) | Isaac-0.5 LIBERO, offline forward check | [runbook](../../../skills/manimux-inference/references/deployment/isaac05-offline.md) |
 | [`poke/yam/api.yaml`](poke/yam/api.yaml) | Hosted Poke API; no local server | [`example-yam-poke`](../experiments/example-yam-poke/serial.yaml) |
-| [`wall-oss/yam/api.yaml`](wall-oss/yam/api.yaml) | Hosted WALL API; YAM flange poses, frame qualification required | [`example-yam-wall`](../experiments/example-yam-wall/README.md) |
+
+For [WALL on YAM](../../../skills/manimux-inference/references/deployment/wall-yam.md),
+supply a local policy recipe and verify both arm frames before execution.
 
 To serve your own checkpoint, copy the closest recipe, point its artifact paths at your
 export below the station's `paths.checkpoints`, rename `checkpoint_variant` (it is recorded
@@ -82,7 +84,7 @@ not packing order, action semantics, FK/IK, timing or execution behavior.
 XPolicyLab's shared LeRobot converters accept `--model-config <recipe> --fps <source-rate>`.
 Pi05/DP/LingBot conversion scripts also accept the recipe via `--model-config` or
 `XPOLICYLAB_MODEL_CONFIG` in their shell wrappers. See the
-[framework guide](../../../third_party/XPolicyLab/README.md#explicit-deployment-layout).
+[framework guide](https://github.com/Cuzyoung/XPolicyLab/blob/cb32f9f66a70acfe322e8477c8c345d11a354377/README.md#explicit-deployment-layout).
 
 ## Portable artifact roots
 

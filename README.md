@@ -166,7 +166,7 @@
 
 ![ManiMux 20+ Integrated Policies, Agents & Serving Catalog](assets/manimux-models.png)
 
-<sub>Per-model deployment recipes &amp; adapters: <a href="skills/manimux-inference/references/deployment/xpolicylab.md">XPolicyLab Recipes</a> (extensible to the <a href="third_party/XPolicyLab/README.md">upstream XPolicyLab zoo</a>) · <a href="skills/manimux-inference/references/deployment/ora-yam.md">Ora (SGLang)</a> · <a href="skills/manimux-inference/references/deployment/starvla-offline.md">StarVLA</a> · <a href="skills/manimux-inference/references/deployment/smolvla-offline.md">LeRobot SmolVLA</a> · <a href="https://sii-liulab.github.io/manimux/guideline.html#support">Support &amp; Sampling Matrix</a>. <code>*</code> marks experimental hardware awaiting station qualification.</sub>
+<sub>Per-model deployment recipes &amp; adapters: <a href="skills/manimux-inference/references/deployment/xpolicylab.md">XPolicyLab Recipes</a> (extensible to the <a href="https://github.com/Cuzyoung/XPolicyLab/blob/cb32f9f66a70acfe322e8477c8c345d11a354377/README.md">upstream XPolicyLab zoo</a>) · <a href="skills/manimux-inference/references/deployment/ora-yam.md">Ora (SGLang)</a> · <a href="skills/manimux-inference/references/deployment/starvla-offline.md">StarVLA</a> · <a href="skills/manimux-inference/references/deployment/smolvla-offline.md">LeRobot SmolVLA</a> · <a href="https://sii-liulab.github.io/manimux/guideline.html#support">Support &amp; Sampling Matrix</a>. <code>*</code> marks experimental hardware awaiting station qualification.</sub>
 
 </details>
 

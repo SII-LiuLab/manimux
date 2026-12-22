@@ -51,9 +51,10 @@ Use one dedicated SGLang HTTP bridge per robot. Set `services.ora_yam.endpoint`
 to `http://127.0.0.1:8202` in the private station file if overriding the default.
 The client uses `/health`, `/reset` and `/act` in `client_pipelined` mode.
 
-Use the local experiment `manimux/configs/experiments/example-yam-ora/sglang.yaml`
-with `manimux/configs/policy/ora/yam/sglang.yaml`. Inspect the camera mapping and
-YAM geometry first. The example disables execution and automatic start motion.
+Create a local YAM experiment and policy recipe under
+`manimux/configs/experiments_local/`. Set `policy.config` to the recipe path.
+Keep `execute` and `move_to_start_on_connect` disabled while checking camera
+mapping and YAM geometry.
 
 - Map top, left wrist and right wrist to RGB streams at 640×480 or 1280×720.
 - Send left then right, each with six joint angles in radians and a normalized opening.

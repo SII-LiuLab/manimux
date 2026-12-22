@@ -12,9 +12,9 @@ the provider model field or the configured endpoint and YAM capability contract.
 Neither form attests an immutable WALL-OSS checkpoint revision. Preserve the full
 provider metadata and per-response sampling/service identity.
 
-The client is `manimux/policies/wall/`; the recipe is
-`manimux/configs/policy/wall-oss/yam/api.yaml`, selected by
-`manimux/configs/experiments/example-yam-wall/serial.yaml`.
+Use the [WALL client](../../../../manimux/policies/wall/) with a local YAM
+experiment and policy recipe. Set `policy.config` to the recipe path and
+keep both files under `manimux/configs/experiments_local/`.
 Install transport into the runtime environment with `pip install -e '.[wall]'`.
 YAM chunk IK also needs the existing YAM environment's i2rt/Mink dependencies.
 There is no model server, model environment, checkpoint download or GPU requirement.
@@ -23,9 +23,8 @@ There is no model server, model environment, checkpoint download or GPU requirem
 
 `wall_api` uses authenticated binary MessagePack over
 `wss://maas-api.x2robot.com/v1/vla/wallx`. It consumes the first handshake frame
-before inference. Credentials come only from `WALLX_API_KEY`; the empty template
-is `manimux/configs/credentials/wall.env.example`. Keep a populated copy under
-`.local/credentials/wall.env` and source it in the runtime terminal.
+before inference. Set `WALLX_API_KEY` in the runtime terminal. If using an
+environment file, keep it in `.local/credentials/wall.env` and source it there.
 
 The YAM mapping is:
 

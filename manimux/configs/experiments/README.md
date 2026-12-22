@@ -15,8 +15,12 @@ Only the `example-*` studies are published; they are also the runtime examples:
 | [`example-rpent-synthetic/`](example-rpent-synthetic/_base_.yaml) | Synthetic robot and tool policy, no hardware | `demo/{rpent,rpent_gui,rpent_gui_debug,rpent_gui_primitives}` |
 | [`example-flexiv/`](example-flexiv/README.md) | Flexiv joint and pose read-only examples | `flexiv_{joint,pose,omnigripper_*}` |
 | [`example-yam-xpolicylab/`](example-yam-xpolicylab/_base_.yaml) | Shared YAM XPolicyLab serial examples | `{internw0,molmoact2,vlash}` |
-| [`example-yam-wall/`](example-yam-wall/README.md) | Hosted WALL API, YAM, frame qualification required | `serial` |
+| [`example-yam-fast-rua/`](example-yam-fast-rua/serial.yaml) | Fast-RUA on YAM, requires a [local agent configuration](../../../skills/manimux-inference/references/deployment/fast-rua-yam.md) | `serial` |
 | [`example-smolvla-offline/`](example-smolvla-offline/serial.yaml) | Offline SmolVLA smoke config | `serial` |
+
+[WALL](../../../skills/manimux-inference/references/deployment/wall-yam.md) and
+[Ora](../../../skills/manimux-inference/references/deployment/ora-yam.md) require
+station-specific YAM experiments. Keep these files local.
 
 Your own experiment directories and their config list entries belong in
 `../experiments_local/` and are ignored by Git. Creating a local study does not

@@ -162,7 +162,7 @@
 
 ![ManiMux 20+ 已集成模型与推理引擎目录](assets/manimux-models.png)
 
-<sub>模型配方与部署文档：<a href="skills/manimux-inference/references/deployment/xpolicylab.md">XPolicyLab 部署配方</a>（可通过统一协议扩展至 <a href="third_party/XPolicyLab/README.md">XPolicyLab 上游模型库</a>）· <a href="skills/manimux-inference/references/deployment/ora-yam.md">Ora (SGLang)</a> · <a href="skills/manimux-inference/references/deployment/starvla-offline.md">StarVLA</a> · <a href="skills/manimux-inference/references/deployment/smolvla-offline.md">LeRobot SmolVLA</a> · <a href="https://sii-liulab.github.io/manimux/guideline.html#support">支持目录与采样矩阵</a>。<code>*</code> 表示待完整工位标定的实验性硬件。</sub>
+<sub>模型配方与部署文档：<a href="skills/manimux-inference/references/deployment/xpolicylab.md">XPolicyLab 部署配方</a>（可通过统一协议扩展至 <a href="https://github.com/Cuzyoung/XPolicyLab/blob/cb32f9f66a70acfe322e8477c8c345d11a354377/README.md">XPolicyLab 上游模型库</a>）· <a href="skills/manimux-inference/references/deployment/ora-yam.md">Ora (SGLang)</a> · <a href="skills/manimux-inference/references/deployment/starvla-offline.md">StarVLA</a> · <a href="skills/manimux-inference/references/deployment/smolvla-offline.md">LeRobot SmolVLA</a> · <a href="https://sii-liulab.github.io/manimux/guideline.html#support">支持目录与采样矩阵</a>。<code>*</code> 表示待完整工位标定的实验性硬件。</sub>
 
 </details>
 
