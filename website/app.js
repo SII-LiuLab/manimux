@@ -21,12 +21,18 @@ let viewWidth = 0, viewHeight = 0, targetWidth = 0, targetHeight = 0;
 let cropRatio = 1;
 const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => x*x*(3-2*x);
+
+function mediaUrl(key, extension) {
+  const version = key === 'breakfast' ? '?v=tt-rtc-autohorizon-1' : '';
+  return 'assets/media/' + key + '.' + extension + version;
+}
+
 // Load just one rendition. Both orientations share the same match timestamps.
 function setClip(el, key, keepPosition=false, fallback=false) {
   const t = keepPosition ? el.currentTime : 0;
   const hd = !fallback && !navigator.connection?.saveData &&
     (key === 'duel' || key === 'duel-portrait');
-  const path = 'assets/media/' + key + (hd ? '-hd' : '');
+  const rendition = hd ? key + '-hd' : key;
   el.onerror = hd ? () => {
     // Some hardware decoders only support frames up to 1920 by 1080.
     const resume = !el.paused;
@@ -34,8 +40,8 @@ function setClip(el, key, keepPosition=false, fallback=false) {
     if (el === duel) syncPlayback();
     else if (resume) el.play().catch(() => {});
   } : null;
-  el.poster = path + '.jpg';
-  el.src = path + '.mp4';
+  el.poster = mediaUrl(rendition, 'jpg');
+  el.src = mediaUrl(rendition, 'mp4');
   el.muted = true;
   el.defaultPlaybackRate = 1;
   el.playbackRate = 1;
@@ -143,7 +149,7 @@ refreshClips();
 measure();
 
 const demos = [
-  ['breakfast','Breakfast preparation','1:12','Two arms serve toast, an egg, fruit and milk in one continuous run with TT-RTC and AHS.'],
+  ['breakfast','Breakfast preparation','1:21','Two Flexiv arms use TT-RTC + AutoHorizon to serve toast, an egg, an apple and milk.'],
   ['duel','Human vs. robot','0:32','One 30-second Grid Shot match. The human on the left and the robot on the right each aim by moving a physical mouse.'],
   ['convey','Conveyor pickup','0:09','The gripper intercepts a moving block on a conveyor and transfers it to the table.'],
   ['stack','Block stacking','0:24','The arms stack three blocks and release the top block.'],
@@ -167,7 +173,7 @@ function selectDemo(index,play) {
 demos.forEach(([key,label,duration],i)=>{
   const button = document.createElement('button');
   button.type = 'button';
-  button.innerHTML = '<img loading="lazy" src="assets/media/'+key+'.jpg" alt=""><span>'+label+'<small>'+duration+'</small></span>';
+  button.innerHTML = '<img loading="lazy" src="'+mediaUrl(key,'jpg')+'" alt=""><span>'+label+'<small>'+duration+'</small></span>';
   button.onclick = () => selectDemo(i,true);
   $('#choices').append(button);
 });
