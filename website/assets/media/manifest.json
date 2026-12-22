@@ -111,7 +111,7 @@
     ]
   },
   "other_demos": {
-    "edit": "At 1x. Overhead camera only for the five YAM tasks. Breakfast resized from 1080p.",
+    "edit": "At 1x. Overhead camera only for the five YAM tasks. Breakfast uses TT-RTC + AutoHorizon, converted from 1080p HLG to BT.709 at the original resolution and frame rate.",
     "sources": [
       {
         "file": "01_Convey.mp4",
@@ -134,8 +134,8 @@
         "sha256": "c3ae1494ce58c540ef071e5f93e152eb734d17257d0aa04bfe848db7a52e9b84"
       },
       {
-        "file": "3B_TT-RTC_AHS.mp4",
-        "sha256": "c78ee1f699adf1a2b84d73d819c618f765070500456a217bdf23df473df43439"
+        "file": "3A_TT-RTC_AutoHorizon.mp4",
+        "sha256": "e15209284568ae3614fa9c9e55d0a4038ba2613d6ad2e7d7f294cf3efd64b5b1"
       }
     ]
   },
@@ -152,14 +152,14 @@
       "seconds": 23.533333
     },
     "breakfast.mp4": {
-      "sha256": "955831f7b0b4d580ed998f4125e7eced0d3d311b1b2463691e963c0540b1428a",
+      "sha256": "9b1d17b42da66328962bbc5bc35c2d5f0826a9e61f1f77db2b1b5b76ee4b8bf3",
       "pixels": [
-        960,
-        540
+        1920,
+        1080
       ],
       "frame_rate": "30/1",
-      "frames": 2172,
-      "seconds": 72.4
+      "frames": 2427,
+      "seconds": 80.9
     },
     "clock.mp4": {
       "sha256": "07292a31d21c8f71f52343627894dc889a2be0bbe7cacdc443c089038e50c731",
