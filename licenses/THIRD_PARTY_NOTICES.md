@@ -1,5 +1,18 @@
 # Third-party notices
 
+## Ora
+
+`third_party/Ora` pins [Amazon FAR's Ora](https://github.com/amazon-far/Ora/tree/c7198cb8c6ff0d595ae7601c99a8643bfa03511e)
+under the [Apache License 2.0](https://github.com/amazon-far/Ora/blob/c7198cb8c6ff0d595ae7601c99a8643bfa03511e/LICENSE).
+`manimux/policies/ora/sglang.patch` adapts the upstream launcher for ManiMux.
+
+## Fast-RUA
+
+`third_party/Fast-RUA` pins [Fast-RUA](https://github.com/roboterax/Fast-RUA/tree/5fcb7f31287f9276d87aa2b83fcdd54bbccd96e1)
+by RobotEra Team. The YAM prompts adapt its RoboDojo RGB templates.
+The [Apache License 2.0](../manimux/agents/fast_rua/templates/LICENSE) and
+[notices](../manimux/agents/fast_rua/templates/NOTICE) accompany the templates.
+
 ## Hugging Face LeRobot
 
 The optional integration uses [LeRobot v0.4.4](https://github.com/huggingface/lerobot/tree/8fff0fde7c79f23a93d845d1a50e985de01f8b8a), pinned in `third_party/LeRobot`. Its [upstream license](https://github.com/huggingface/lerobot/blob/8fff0fde7c79f23a93d845d1a50e985de01f8b8a/LICENSE) includes the Apache License 2.0 and notices for included components. Checkpoint weights are obtained separately.

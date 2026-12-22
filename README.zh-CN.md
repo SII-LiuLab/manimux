@@ -262,7 +262,7 @@ uv run manimux up --config <experiment.yaml> \
 - **安全须知：** ManiMux 会向真实机器人发送指令，按“现状”提供且无任何担保（见 [LICENSE](LICENSE)）。新配置务必先用 `execute: false` 完成只读检查，手边备好物理急停，Prepare/Warmup/Start 前清空工作区，执行期间严禁离开。
 - **许可证：** [MIT](LICENSE) · [Third-Party Notices](licenses/THIRD_PARTY_NOTICES.md)。
 
-<details>
+<details open>
 <summary><strong>💬 开发者微信群二维码与 BibTeX 引用</strong></summary>
 
 <br>

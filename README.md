@@ -271,7 +271,7 @@ uv run manimux up --config <experiment.yaml> \
 - **Safety:** ManiMux drives physical robots *"as is"* without warranty ([LICENSE](LICENSE)). Always start new configs with `execute: false` and read-only checks, keep a physical E-Stop within reach, clear the workspace before Prepare/Warmup/Start, and never leave an executing robot unattended.
 - **License:** [MIT](LICENSE) · [Third-Party Notices](licenses/THIRD_PARTY_NOTICES.md).
 
-<details>
+<details open>
 <summary><strong>💬 Developer WeChat Group &amp; BibTeX Citation</strong></summary>
 
 <br>
