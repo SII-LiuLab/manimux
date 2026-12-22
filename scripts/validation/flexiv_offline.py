@@ -16,7 +16,7 @@ from manimux.types import ActionContext, RobotState
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", default="manimux/configs/examples/flexiv_joint.yaml")
+    parser.add_argument("--config", default="manimux/configs/experiments/example-flexiv/flexiv_joint.yaml")
     parser.add_argument("--local", default=None)
     args = parser.parse_args()
     config = load_config(args.config, local=args.local)

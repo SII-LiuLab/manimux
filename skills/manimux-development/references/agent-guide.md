@@ -12,6 +12,9 @@ Skills route agents to these same maintained protocol guides.
 
 ## Engineering discussion rule
 
+- Apply the repository's [model deployment boundary](../../../AGENTS.md#model-deployment-and-experiment-switching)
+  before changing model-service lifecycle or GUI preparation. Technical availability
+  of a catalog/router does not authorize enabling it for an experiment-list request.
 - Explain specialized terms on first use with their concrete inputs, outputs, owning
   layer and an example when useful. Do not use terse labels such as “native passthrough”
   as a substitute for explaining what is preserved, converted and validated. Give
@@ -197,7 +200,8 @@ manimux/agents/<framework>/
 manimux/configs/policy/<model>/<embodiment>/<task>/
 manimux/configs/lists/<study>.yaml  # entries, trial plan and recording.root
 manimux/configs/tasks/<task>.yaml  # reusable task semantics
-manimux/configs/experiments/<model-checkpoint>/{_base_.yaml,<task>/<variant>.yaml}
+manimux/configs/experiments/example-<robot>-<model>/{_base_.yaml,<task>/<variant>.yaml}
+manimux/configs/experiments_local/experiments/<study>/{_base_.yaml,<task>/<variant>.yaml}
 manimux/configs/embodiment/initial_poses/<robot>.yaml
 manimux/configs/inference/
 manimux/configs/executor/

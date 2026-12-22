@@ -256,6 +256,12 @@ def build_parser() -> argparse.ArgumentParser:
     inspect_parser.add_argument("--local", type=Path)
     inspect_parser.add_argument("--experiment-id")
     inspect_parser.add_argument("--index", action="store_true", help="Refresh derived record index")
+    engine = subparsers.add_parser("engine", help="Check or serve a local model engine")
+    engine.add_argument("--config", type=Path, required=True, help="Engine recipe")
+    engine.add_argument("--local", type=Path, required=True, help="Station paths")
+    mode = engine.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="Offline check with GPUs hidden")
+    mode.add_argument("--serve", action="store_true", help="Serve in the foreground")
     from manimux.deployment import add_commands
     add_commands(subparsers)
     return parser
@@ -266,6 +272,13 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGTERM, _handle_termination)
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "engine":
+        from manimux.engines import load_engine
+
+        try:
+            return load_engine(args.config).run(args.local, check=args.check)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     if args.command in {"doctor", "up", "status", "attach"}:
         from manimux.deployment import main as deployment_main
         return deployment_main(args)

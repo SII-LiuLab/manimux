@@ -52,6 +52,19 @@ def load_agent_config(path: Path | None, overrides: dict[str, object]) -> AgentC
                 value = Path(values[key]).expanduser()
                 values[key] = (path.resolve().parent / value).resolve()
     values.update(overrides)
+    if "engine" in values:
+        from manimux.engines import load_engine
+
+        reference = values.pop("engine")
+        if (path is None or not isinstance(reference, dict) or set(reference) != {"config"}
+                or not isinstance(reference["config"], str)):
+            raise ValueError("engine.config must reference an engine recipe")
+        if values.get("planner", "api") != "api" or {"model", "base_url"} & values.keys():
+            raise ValueError("engine.config requires planner=api and replaces model and base_url")
+        engine = load_engine(path.resolve().parent / reference["config"])
+        if engine.protocol != "openai-chat":
+            raise ValueError(f"RPent requires an OpenAI chat endpoint, got {engine.protocol}")
+        values.update(model=f"openai-chat:{engine.model}", base_url=engine.base_url)
     config = AgentConfig.model_validate(values)
     config.memory_root = config.memory_root.expanduser().resolve()
     config.output_dir = config.output_dir.expanduser().resolve()
@@ -110,7 +123,7 @@ def main() -> int:
     except ModuleNotFoundError as exc:
         parser.error(f"Install RPent in the agent environment; missing dependency: {exc.name}")
 
-    from manimux.dispatch.client import DispatchClient
+    from manimux.agents.dispatch import DispatchClient
 
     source_root = Path(rpent.__file__).resolve().parent.parent
     revision = None
@@ -231,11 +244,11 @@ def serve(argv: list[str]) -> int:
 
     from manimux.cli import _create_run_dir, _runtime_lock
     from manimux.configuration import read_yaml
-    from manimux.dispatch.server import DispatchServer
     from manimux.experiment import load_config
     from manimux.runtime.dispatch import PolicyDispatch
     from manimux.runtime.edge import EdgeRuntime
     from manimux.runtime.motion import MotionTools
+    from manimux.servers.dispatch import DispatchServer
     from manimux.station import resolve_local_path
 
     parser = argparse.ArgumentParser(
@@ -251,7 +264,7 @@ def serve(argv: list[str]) -> int:
         parser.error("agent recipe requires experiment and motion (or --motion)")
     raw = read_yaml(recipe.experiment)
     offline = (
-        raw.get("robot", {}).get("type") == "manimux.dispatch.demo:build_robot"
+        raw.get("robot", {}).get("type") == "manimux.examples.dispatch:build_robot"
         and args.local is None
         and raw.get("local") is None
     )

@@ -20,7 +20,7 @@ from rpent.session import EnvState
 from rpent.tools import Tool, ToolResult, tool
 from rpent.tools.toolkit import Toolkit
 
-from manimux.dispatch.client import DispatchClient
+from manimux.agents.dispatch import DispatchClient
 
 
 class ManiMuxToolkit(Toolkit):

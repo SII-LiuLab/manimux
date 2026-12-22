@@ -1,0 +1,11 @@
+# Copy to ../local/fast_rua_yam_agent.yaml.
+engine: ../engines/fast_rua/9b_sft.yaml
+engine_local: fast_rua_vllm.yaml
+# Fast-RUA real-robot gateway sampling
+temperature: 0.35
+top_p: 0.9
+sam3_python: <sam3-env>/bin/python
+sam3_checkpoint: <checkpoint-dir>/sam3.pt
+motion: fast_rua_yam_motion.yaml
+calibration: fast_rua_yam_calibration.yaml
+allow_motion: false

@@ -1,6 +1,6 @@
 # Smoke test for the public SmolVLA base checkpoint with synthetic inputs and commands.
 robot:
-  type: manimux.dispatch.demo:build_robot
+  type: manimux.examples.dispatch:build_robot
   group_dims: {arm: 6}
   control_hz: 20.0
   options:

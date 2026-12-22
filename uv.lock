@@ -610,6 +610,11 @@ starvla = [
 tianji-diff-ik = [
     { name = "osqp" },
 ]
+wall = [
+    { name = "msgpack" },
+    { name = "msgpack-numpy" },
+    { name = "websockets" },
+]
 xpolicylab = [
     { name = "msgpack" },
     { name = "msgpack-numpy" },
@@ -629,7 +634,9 @@ requires-dist = [
     { name = "av", marker = "extra == 'replay'", specifier = ">=12" },
     { name = "dreamlabs-client", marker = "extra == 'dream'", specifier = "==1.0.3" },
     { name = "msgpack", marker = "extra == 'starvla'", specifier = ">=1.0.8" },
+    { name = "msgpack", marker = "extra == 'wall'", specifier = ">=1.0.8" },
     { name = "msgpack", marker = "extra == 'xpolicylab'", specifier = ">=1.0.8" },
+    { name = "msgpack-numpy", marker = "extra == 'wall'", specifier = ">=0.4.8" },
     { name = "msgpack-numpy", marker = "extra == 'xpolicylab'", specifier = ">=0.4.8" },
     { name = "mujoco", specifier = ">=3.3" },
     { name = "numpy", specifier = ">=1.26,<2.5" },
@@ -646,11 +653,12 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.13" },
     { name = "viser", specifier = ">=1.0.30" },
     { name = "websockets", marker = "extra == 'starvla'", specifier = ">=15" },
+    { name = "websockets", marker = "extra == 'wall'", specifier = ">=14" },
     { name = "websockets", marker = "extra == 'xpolicylab'", specifier = ">=14" },
     { name = "yourdfpy", specifier = ">=0.0.58" },
     { name = "zarr", specifier = ">=2.18,<3" },
 ]
-provides-extras = ["omnigripper", "franka", "robotiq", "realsense", "tianji-diff-ik", "replay", "dream", "starvla", "xpolicylab"]
+provides-extras = ["omnigripper", "franka", "robotiq", "realsense", "tianji-diff-ik", "replay", "dream", "starvla", "wall", "xpolicylab"]
 
 [package.metadata.requires-dev]
 dev = [

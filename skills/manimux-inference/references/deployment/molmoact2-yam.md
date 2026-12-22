@@ -1,6 +1,6 @@
 # MolmoAct2 + YAM deployment
 
-Start with the [serial example](../../../../manimux/configs/examples/yam-xpolicylab/molmoact2-serial.yaml).
+Start with the [serial example](../../../../manimux/configs/experiments/example-yam-xpolicylab/molmoact2-serial.yaml).
 Its recipe uses checkpoint and normalization placeholders for offline configuration
 checks. In a private copy, select an export matching the robot layout, normalization
 assets and action horizon. Keep study presets, recorded inputs and benchmark results local.

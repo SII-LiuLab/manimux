@@ -10,9 +10,9 @@ from pathlib import Path
 
 import numpy as np
 import viser
-from viser.extras import ViserUrdf
 
 from .robot_view import RobotView
+from .scene import build_scene
 
 
 def load_actions(path: Path, robot: RobotView) -> dict[str, np.ndarray]:
@@ -104,43 +104,7 @@ class ActionReplayRoboGUI:
             raise
 
     def _build_scene(self):
-        scene = self.server.scene
-        view = self.robot.scene_view
-        scene.set_up_direction("+z")
-        self.server.initial_camera.position = view.camera_position
-        self.server.initial_camera.look_at = view.camera_look_at
-        self.server.initial_camera.up = (0.0, 0.0, 1.0)
-        scene.add_grid(
-            "/floor",
-            width=view.grid_size[0],
-            height=view.grid_size[1],
-            position=view.grid_position,
-        )
-        for box in self.robot.scene_boxes:
-            scene.add_box(
-                f"/environment/{box.name}",
-                dimensions=box.dimensions,
-                position=box.position,
-                color=box.color,
-            )
-        for mesh in self.robot.static_meshes:
-            root = f"/environment/{mesh.name}"
-            scene.add_frame(root, show_axes=False, position=mesh.position, wxyz=mesh.orientation)
-            ViserUrdf(self.server, mesh.urdf_path, root_node_name=root)
-        self.robot_handles = {}
-        for group in self.robot.groups:
-            if group.urdf_path is None:
-                raise ValueError(f"Action replay requires URDF geometry for {group.name}")
-            root = f"/actions/{group.name}"
-            scene.add_frame(
-                root,
-                show_axes=False,
-                position=group.base_position,
-                wxyz=group.base_orientation,
-            )
-            handle = ViserUrdf(self.server, group.urdf_path, root_node_name=root)
-            handle.update_cfg(self.robot.initial_configuration(group.name))
-            self.robot_handles[group.name] = handle
+        self.robot_handles = build_scene(self.server, self.robot, replay=True)
 
     def seek(self, index: int) -> None:
         with self._lock:

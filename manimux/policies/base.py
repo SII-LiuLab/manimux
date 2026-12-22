@@ -14,6 +14,10 @@ DEFAULT_PROVIDER_KEY_ENV = {
 }
 
 
+class PolicyCompletion:
+    """A stateful policy has no further actions for this episode."""
+
+
 class PolicyModel(Protocol):
     def reset(self, session_id: str) -> None: ...
 

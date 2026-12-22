@@ -1,0 +1,14 @@
+# Set measured grasp_site workspace bounds in each arm's own base, in metres.
+max_waypoints: 2000
+settle_timeout_s: 5.0
+groups:
+  left_arm:
+    workspace_min_m: null
+    workspace_max_m: null
+    gripper_coordinate: gripper
+    gripper_convention: zero_closed_one_open
+  right_arm:
+    workspace_min_m: null
+    workspace_max_m: null
+    gripper_coordinate: gripper
+    gripper_convention: zero_closed_one_open

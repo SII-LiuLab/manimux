@@ -316,6 +316,29 @@ accepted/rejected plans, raw response paths and a `.commands.npz` artifact for e
 would-be command. This validates the software path, not live observation freshness,
 physical tracking or task success.
 
+### WALL public API
+
+`policy.worker: wall_api` selects the hosted YAM public_v2 WebSocket client.
+See [WALL YAM](../../manimux-inference/references/deployment/wall-yam.md) for
+sources, timing, camera mapping and the unresolved provider-frame qualification.
+The wire codec converts absolute xyz/RPY/aperture into grouped xyz/wxyz/aperture
+with `absolute_model_flange_xyz_wxyz` semantics. It reuses `PoseAdapter`, whose
+`model_frames` explicitly maps each model base/tool frame to configured geometry.
+The model's `flange_target` supplies intrinsic TCP conversion. YAM exposes this
+from its loaded link6/tool model; no hand-entered gripper length is required.
+Ordinary base-frame PoseAdapter behavior is unchanged when `model_frames` is absent.
+
+Live YAM responses return 32 rows with `valid_rows=31`; the handshake labels row
+zero as the observation anchor and last index as 31. All 32 rows are retained and
+validated on the source grid. No initial or final row is discarded. The live
+capability handshake lacks the documented model field; accept it only with the
+explicit public YAM mapping and matching horizon/timing, and retain its identity
+source. Default sampling only
+is advertised; provider RTC is not silently mapped to ManiMux RTC. Socket reset,
+instruction changes, timeout invalidation and shared rejected-response recording
+are part of the client contract. The template is not qualified for physical use
+until model-frame mapping and representative remote-provider requests are verified.
+
 ### Poke-Aurora API
 
 Implementation status: the initial Poke codec returns a native action payload and
@@ -371,7 +394,7 @@ remain intact in experiment evidence. The documented gripper tolerance is 0.01: 
 overshoot is clipped with affected rows recorded, larger overshoot fails.
 Non-finite values and non-unit quaternions fail with row diagnostics.
 
-The template is `manimux/configs/examples/poke-yam/serial-example.yaml`, with
+The template is `manimux/configs/experiments/example-yam-poke/serial.yaml`, with
 unfilled station transforms and hardware execution disabled. It is not a
 qualified real-station rollout. `scripts/validation/poke_api_probe.py` uses
 recorded observations and the process worker, without creating a device driver.

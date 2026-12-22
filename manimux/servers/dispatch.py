@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import base64
 import hmac
 import io
@@ -49,6 +48,7 @@ class DispatchServer:
         host: str = "127.0.0.1",
         port: int = 8088,
         token: str | None = None,
+        observation_encoder: Callable = encode_observation,
     ) -> None:
         if host not in {"127.0.0.1", "localhost"} and not token:
             raise ValueError("a non-loopback bind requires MANIMUX_DISPATCH_TOKEN")
@@ -81,7 +81,7 @@ class DispatchServer:
                             request_id = request_ids[0] if request_ids else None
                             result = {
                                 "session_id": dispatch.session_id,
-                                "observation": encode_observation(dispatch.observation(request_id)),
+                                "observation": observation_encoder(dispatch.observation(request_id)),
                             }
                         elif target.path.startswith("/requests/"):
                             result = dispatch.result(unquote(target.path[len("/requests/") :]))
@@ -147,16 +147,3 @@ class DispatchServer:
         self.http.shutdown()
         self.http.server_close()
         self.thread.join()
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Retired standalone policy-dispatch launcher")
-    parser.error(
-        "Use manimux-rpent serve --config <agent.yaml>. Motion tools and "
-        "execute_policy share that runtime; the recipe selects the experiment and motion profile."
-    )
-    return 2
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
