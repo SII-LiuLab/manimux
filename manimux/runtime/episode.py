@@ -8,6 +8,7 @@ from pathlib import Path
 from manimux.configuration import initial_pose_metadata
 from manimux.evaluation.identity import start_identity
 from manimux.policies.base import action_interval
+from manimux.robogui.capabilities import display_metadata
 from manimux.runtime.inference import InferenceStrategy
 
 
@@ -27,13 +28,15 @@ class EpisodeContext:
     last_control_status: tuple | None = None
 
     def common_metadata(self):
+        mode = (self.config.get("agent") or {}).get("framework", "rpent") if self.agent_execution else "vla"
         return {
+            **display_metadata(self.config, mode),
             "runtime": self.strategy.name,
             "policy_label": self.config["robogui"]["policy_label"],
             **self.identity,
             "camera_map": self.config["policy"]["adapter"].get("camera_map", {}),
             "launch_mode": self.launch_mode,
-            "execution_mode": "rpent" if self.agent_execution else "vla",
+            "execution_mode": mode,
             "policy_enabled": self.policy_enabled,
             "agent_run_dir": self.config["run"].get("agent_run_dir", ""),
         }

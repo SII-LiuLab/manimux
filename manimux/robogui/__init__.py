@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from manimux.robogui.communication import PolicyPlan, RobotSnapshot, RuntimeEvent
-from manimux.robogui.publisher import RoboGUIBridge, RoboGUIClient, RoboGUIControl
+from manimux.robogui.communication.publisher import RoboGUIBridge, RoboGUIClient, RoboGUIControl
 
 __all__ = [
     "PolicyPlan",
@@ -26,7 +26,7 @@ def robogui_parameters(**options) -> dict:
     }, options, 'robogui', extra=('control',))
     if values.get("tianji_teleop_root") is not None:
         values["tianji_teleop_root"] = Path(values["tianji_teleop_root"])
-    from .control import control_parameters
+    from .controls.runtime import control_parameters
 
     values["control"] = control_parameters(**values.get("control", {}))
     return values

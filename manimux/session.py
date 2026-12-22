@@ -13,6 +13,7 @@ from manimux.configuration import initial_pose_metadata
 from manimux.embodiments.robot import build_robot
 from manimux.experiment_list import ExperimentList
 from manimux.failures import describe_failure
+from manimux.robogui.capabilities import display_metadata
 from manimux.robogui.communication import ControlClient, RoboGUIPublisher, RuntimeEvent
 from manimux.runtime import RunResult, build_runtime
 
@@ -294,8 +295,10 @@ class RuntimeSessionService:
             self._ready_choices = choices
             self._study_choices = study_choices
             self._ready_choices_config = self._config
+        modes = execution_choices(self._config)
         return {
-            "execution_choices": execution_choices(self._config),
+            **display_metadata(self._config, modes[0]),
+            "execution_choices": modes,
             "execution_mode": self._config["run"].get("execution_mode", "vla"),
             "run_dir": str(self._run_dir.resolve()),
             "history_sessions": self._config["run"].get("history_sessions", []),
@@ -542,7 +545,7 @@ class RuntimeSessionService:
                 )
                 rollout_config["run"]["condition"] = execution_condition(
                     self._config["run"].get("condition", ""), execution_mode
-                ) if execution_mode == "rpent" else request.get("condition", "")
+                ) if execution_mode in {"rpent", "fast_rua"} else request.get("condition", "")
                 from manimux.runtime.lifecycle import OperationStatus
                 progress = OperationStatus(
                     enabled=True, robot=self._config["robogui"]["robot"],

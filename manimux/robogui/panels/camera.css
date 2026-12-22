@@ -1,0 +1,122 @@
+:root {
+  --manimux-camera-top: 16px;
+  --manimux-camera-width: clamp(300px, 26vw, 460px);
+  --manimux-camera-inner: calc(var(--manimux-camera-width) - 20px);
+  --manimux-camera-top-height: clamp(157.5px, calc(14.625vw - 11.25px), 247.5px);
+  --manimux-camera-small-width: clamp(136px, calc(13vw - 14px), 216px);
+  --manimux-camera-height: clamp(262px, calc(21.9375vw + 8.875px), 397px);
+}
+/* Select only the innermost Paper that owns the camera folder. Viser 1.1
+   wraps it in a dock Paper; matching that ancestor moves the main panel left. */
+.mantine-Paper-root:has(.manimux-left-overlay-root):not(
+  :has(.mantine-Paper-root .manimux-left-overlay-root)
+):not([style*="position: absolute"]) {
+  position: fixed; left: 16px; top: var(--manimux-camera-top); bottom: 16px;
+  width: calc(var(--manimux-camera-width) + 8px); z-index: 4;
+  box-sizing: border-box; margin: 0; padding: 0 8px 0 0;
+  border: 0; background: transparent; box-shadow: none;
+  overflow-x: hidden; overflow-y: auto; scrollbar-width: thin;
+  scrollbar-color: rgba(135,148,167,.72) rgba(18,23,32,.38);
+}
+.mantine-Paper-root:has(.manimux-left-overlay-root):not(
+  :has(.mantine-Paper-root .manimux-left-overlay-root)
+):not([style*="position: absolute"])
+  > .mantine-Paper-root:first-child { display: none; }
+.mantine-Paper-root:has(.manimux-left-overlay-root):not(
+  :has(.mantine-Paper-root .manimux-left-overlay-root)
+):not([style*="position: absolute"])
+  > div:not(:first-child) > div > div { padding-top: 0 !important; }
+.mantine-Paper-root:has(
+  .manimux-left-overlay-root
+):not(:has(
+  .mantine-Paper-root .manimux-left-overlay-root
+)):not([style*="position: absolute"])::-webkit-scrollbar {
+  width: 6px;
+}
+.mantine-Paper-root:has(
+  .manimux-left-overlay-root
+):not(:has(
+  .mantine-Paper-root .manimux-left-overlay-root
+)):not([style*="position: absolute"])::-webkit-scrollbar-thumb {
+  border-radius: 999px; background: rgba(135,148,167,.72);
+}
+.mantine-Paper-root:has(
+  .manimux-left-overlay-root
+):not(:has(
+  .mantine-Paper-root .manimux-left-overlay-root
+)):not([style*="position: absolute"])::-webkit-scrollbar-track {
+  background: rgba(18,23,32,.38);
+}
+div:has(> .manimux-camera-anchor) {
+  position: relative; width: var(--manimux-camera-width); margin: 0; padding: 0 !important;
+}
+.manimux-camera-panel {
+  position: relative;
+  width: var(--manimux-camera-width);
+  height: var(--manimux-camera-height);
+  z-index: 4;
+  padding: 10px; box-sizing: border-box; pointer-events: none;
+  border: 1px solid rgba(128, 138, 156, 0.35); border-radius: 12px;
+  background: rgba(18, 23, 32, 0.92); box-shadow: 0 8px 28px rgba(0,0,0,0.18);
+}
+.manimux-camera-label { position: absolute; z-index: 7;
+  padding: 3px 9px; border-radius: 999px; color: white; background: rgba(8,12,18,0.78);
+  font: 600 12px/1.4 system-ui, sans-serif; box-sizing: border-box;
+  max-width: var(--manimux-camera-small-width); overflow: hidden; }
+.manimux-camera-label strong {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manimux-camera-label-top {
+  left: 10px; top: 10px;
+  max-width: var(--manimux-camera-inner); }
+.manimux-camera-label-left { left: 10px;
+  top: calc(18px + var(--manimux-camera-top-height)); }
+.manimux-camera-label-right {
+  left: calc(18px + var(--manimux-camera-small-width));
+  top: calc(18px + var(--manimux-camera-top-height)); }
+
+div:has(> .manimux-camera-anchor) + div,
+div:has(> .manimux-camera-anchor) + div + div,
+div:has(> .manimux-camera-anchor) + div + div + div {
+  position: absolute; z-index: 5; margin: 0; padding: 0 !important;
+  overflow: hidden; border-radius: 8px; background: #0e131c;
+  pointer-events: auto;
+}
+div:has(> .manimux-camera-anchor) + div {
+  left: 10px; top: 10px;
+  width: var(--manimux-camera-inner);
+  height: var(--manimux-camera-top-height);
+}
+div:has(> .manimux-camera-anchor) + div + div {
+  left: 10px; top: calc(18px + var(--manimux-camera-top-height));
+  width: var(--manimux-camera-small-width); aspect-ratio: 16 / 9;
+}
+div:has(> .manimux-camera-anchor) + div + div + div {
+  left: calc(18px + var(--manimux-camera-small-width));
+  top: calc(18px + var(--manimux-camera-top-height));
+  width: var(--manimux-camera-small-width); aspect-ratio: 16 / 9;
+}
+div:has(> .manimux-camera-anchor) + div > div,
+div:has(> .manimux-camera-anchor) + div + div > div,
+div:has(> .manimux-camera-anchor) + div + div + div > div {
+  width: 100%; height: 100%;
+}
+div:has(> .manimux-camera-anchor) + div img,
+div:has(> .manimux-camera-anchor) + div + div img,
+div:has(> .manimux-camera-anchor) + div + div + div img {
+  width: 100%; height: 100% !important; max-width: none !important;
+  object-fit: cover; display: block;
+}
+@media (max-width: 900px) {
+  .mantine-Paper-root:has(.manimux-left-overlay-root):not(
+    :has(.mantine-Paper-root .manimux-left-overlay-root)
+  ):not([style*="position: absolute"]) {
+    position: static; width: auto; height: auto; margin: 8px 0; padding: 0;
+    overflow: visible;
+  }
+  .manimux-camera-panel, .manimux-camera-label { display: none; }
+  div:has(> .manimux-camera-anchor) + div,
+  div:has(> .manimux-camera-anchor) + div + div,
+  div:has(> .manimux-camera-anchor) + div + div + div {
+    position: static; width: 100%; height: auto; margin: 6px 0; aspect-ratio: 16 / 9;
+  }
+}

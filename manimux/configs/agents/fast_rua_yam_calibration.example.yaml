@@ -1,0 +1,13 @@
+# Measured OpenCV transforms only. Use metres, 4x4 rigid matrices and 3x3 K.
+# World +X right, +Y forward, +Z up. TCP is the YAM grasp_site.
+verified: false
+table_z: null
+table_x: [null, null]
+table_y: [null, null]
+world_from_base:
+  left: null
+  right: null
+cameras:
+  head: {serial: null, size: [640, 480], K: null, world_from_camera: null}
+  left_wrist: {serial: null, size: [640, 480], K: null, tcp_from_camera: null}
+  right_wrist: {serial: null, size: [640, 480], K: null, tcp_from_camera: null}

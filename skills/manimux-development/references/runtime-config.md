@@ -55,7 +55,8 @@ ID selection use the same `<root>/<collection>/<task>/<variant>/session-…` out
 
 `RuntimeSessionService` accepts idle selection after recovery and evaluation. It
 checks shared service contracts before creating a session and rejects incompatible
-switches. An experiment-list request does not authorize automatic model replacement. Keep
+switches. Follow the [model deployment boundary](../../../AGENTS.md#model-deployment-and-experiment-switching):
+an experiment-list request does not authorize automatic model replacement. Keep
 manual model/runtime commands unless that automation is explicitly requested.
 Collections may enumerate incompatible services, but camera/model launchers
 require an explicit ID when their recipes differ unless `policy_switching: on_demand`
@@ -134,7 +135,11 @@ Evaluation saves run asynchronously with a persistent receipt. Editing the last 
 atomically writes `revision` and embeds previous labels in `history`; Skip preserves an
 existing label. Run controls retain their position and diagnostic details start collapsed.
 
-`robogui/trajectory_overlay.py` owns the robot scene, current/history plan handles,
+Declare optional panels in the [display recipe](../../../manimux/configs/robogui/README.md).
+`robogui/capabilities.py` resolves the flags. `robogui/panels/manager.py` applies them.
+Keep native trace parsing in the owning agent. Reuse `panel_messages` for new models.
+
+`robogui/panels/trajectory.py` owns the robot scene, current/history plan handles,
 measured trails, discarded warmup geometry and their display controls. It receives
 the offline robot view and Viser server, never the whole dashboard. The dashboard
 owns episode identity, preview admission and operator lifecycle transitions; named

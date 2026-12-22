@@ -1,0 +1,34 @@
+--- a/run.sh
++++ b/run.sh
+@@ -5,3 +5,4 @@
+ set -euo pipefail
+-HERE=$(cd "$(dirname "$0")" && pwd)
++LAUNCHER=$(cd "$(dirname "$0")" && pwd)
++HERE=${ONE_MODEL_ROOT:?}/serving/sglang
+ CKPT=$1; GPU=$2; PORT=$3; shift 3
+@@ -18,3 +19,3 @@
+   ${HF_HOME:+HF_HOME=$HF_HOME} TORCHINDUCTOR_COMPILE_THREADS=${TORCHINDUCTOR_COMPILE_THREADS:-1} \
+-  PYTHONPATH="$HERE/overlay:$HERE:$R:${YAM_DEPS:-$HERE/deps}" \
+-  "$PY" "$HERE/serve.py" --checkpoint "$CKPT" --host 127.0.0.1 --port "$PORT" "$@"
++  PYTHONPATH="$HERE/overlay:$HERE:$R:${YAM_DEPS:-$HERE/deps}:${MANIMUX_ROOT:?}" \
++  "$PY" "$LAUNCHER/serve.py" --checkpoint "$CKPT" --host 127.0.0.1 --port "$PORT" "$@"
+--- a/serve.py
++++ b/serve.py
+@@ -913,4 +913,3 @@
+-    from sglang import Engine
+-
+-    from ora.inference.streaming.server import StreamingInferenceServer, StreamingServerCfg
++    from manimux.engines.sglang import open_engine
++
+     from ora.rl.rollout.sglang_serving import _ENGINE_CONTEXT_HEADROOM, SglangServingCfg, validate_serving_runtime
+@@ -973,3 +972,9 @@
+     os.environ["OMNI_ACTION_VOCAB"] = ",".join(map(str, sorted(vocab)))
+-    engine = Engine(**settings)
++    with open_engine(**settings) as engine:
++        return serve_policy(engine, policy, session_cfg, args, shapes, checkpoint)
++
++
++def serve_policy(engine, policy, session_cfg, args, shapes, checkpoint):
++    from ora.inference.streaming.server import StreamingInferenceServer, StreamingServerCfg
++
+     cfg = policy.model_cfg

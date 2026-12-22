@@ -11,7 +11,7 @@ run:
     layout_ids: [near, far]
     require_reference: false
 robot:
-  type: manimux.dispatch.demo:build_robot
+  type: manimux.examples.dispatch:build_robot
   group_dims: {left_arm: 7, right_arm: 7}
   control_hz: 100.0
   options:

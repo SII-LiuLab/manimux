@@ -52,6 +52,7 @@ class ActionTimeline:
         action_start_mode: str = "drop_infer_latency",
         hold_last_step: bool = False,
         allow_retimed_suffix: bool = False,
+        lookahead_steps: int = 0,
         start_first_plan_at_commit: bool = False,
         blend_mode: str = "linear",
         gripper_indices: dict[str, int] | None = None,
@@ -83,6 +84,9 @@ class ActionTimeline:
         if allow_retimed_suffix and not (self._starts_at_commit and hold_last_step):
             raise ValueError("retimed suffixes require commit-time playback with a final interval")
         self._allow_retimed_suffix = allow_retimed_suffix
+        if lookahead_steps and (lookahead_steps < 0 or self._starts_at_commit or not hold_last_step):
+            raise ValueError("Lookahead needs a future observation grid and a full final interval")
+        self._lookahead_steps = lookahead_steps
         self._hold_last_step = hold_last_step
         self._group_dims = dict(group_dims)
         self.reset()
@@ -193,7 +197,10 @@ class ActionTimeline:
         age_at_commit_ns = max(0, admission_ns - capture_ns)
         if max_plan_age_ns is not None and age_at_commit_ns > max_plan_age_ns:
             return CommitResult(False, "plan_too_old", timeline_latency_ns=age_at_commit_ns)
-        if self._hold_last_step and chunk.source_offset_steps and not self._allow_retimed_suffix:
+        if self._lookahead_steps:
+            if chunk.source_offset_steps != self._lookahead_steps:
+                return CommitResult(False, "lookahead_offset_mismatch")
+        elif self._hold_last_step and chunk.source_offset_steps and not self._allow_retimed_suffix:
             return CommitResult(False, "serial_requires_untrimmed_chunk")
         if set(chunk.groups) != set(self._group_dims):
             return CommitResult(False, "group_mismatch")

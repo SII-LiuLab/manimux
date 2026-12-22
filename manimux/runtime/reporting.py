@@ -133,6 +133,10 @@ class RolloutReporter:
                 "trimmed_steps": result.trimmed_steps,
             })
 
+    def policy_completed(self, request_seq, step):
+        self.recorder.event("policy_completed", request_seq=request_seq)
+        self.robogui.publish_event("policy_completed", step=step, chunk_id=request_seq, metadata={})
+
     def submitted(self, submission, fields, step):
         request_seq = submission.request.request_seq
         self.recorder.event(

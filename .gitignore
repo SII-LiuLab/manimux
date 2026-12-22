@@ -115,6 +115,8 @@ logs/
 /manimux/configs/lists/*
 !/manimux/configs/lists/example-*.yaml
 !/manimux/configs/lists/README.md
+# Local studies, checkpoint recipes, leftover examples and station-only presets.
+/manimux/configs/experiments_local/
 
 # Task definitions used only by private/historical experiment variants.
 /manimux/configs/local/tasks/

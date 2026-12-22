@@ -46,6 +46,7 @@ replay = ["av>=12"]
 # Model frameworks run in separate environments; these extras provide transport only.
 dream = ["dreamlabs-client==1.0.3"]
 starvla = ["msgpack>=1.0.8", "websockets>=15"]
+wall = ["msgpack>=1.0.8", "msgpack-numpy>=0.4.8", "websockets>=14"]
 xpolicylab = [
   "msgpack>=1.0.8",
   "msgpack-numpy>=0.4.8",
@@ -126,6 +127,9 @@ module = [
   "mujoco",
   "scipy",
   "scipy.*",
+  "sglang.*",
+  "tensorrt_llm.*",
+  "vllm.*",
   "viser",
   "viser.*",
   "websockets.*",

@@ -1,8 +1,9 @@
 # Config lists
 
 A list selects reusable runtime configurations, a formal trial plan and one recording
-root. It does not override model or inference parameters. Concrete variants remain
-in `../experiments/`; any variant also works directly with `run --config` for trials.
+root. It does not override model or inference parameters. Published variants remain
+in `../experiments/`; this station's lists live in `../experiments_local/lists/`.
+Any variant also works directly with `run --config` for trials.
 
 ```yaml
 id: my-study
@@ -35,7 +36,12 @@ selects the empty `local/synthetic.yaml` station), [`example-yam-pi05`](example-
 [`example-tianji-pi05`](example-tianji-pi05.yaml), and
 [`example-flexiv-pi05-models`](example-flexiv-pi05-models.yaml).
 
-Optional `policy_switching: on_demand` allows different XPolicyLab model recipes
+Automatic deployment is a separate, explicitly requested workflow; do not enable it
+merely to make a mixed experiment list switchable. Follow the
+[model deployment boundary](../../../AGENTS.md#model-deployment-and-experiment-switching).
+For ordinary studies, omit `policy_switching` and use manual model/runtime commands.
+
+When automatic model deployment is explicitly requested, `policy_switching: on_demand` allows different XPolicyLab model recipes
 with identical robot and camera services. The generic policy launcher owns one
 model subprocess and loads the selected recipe on the next client connection.
 Use `manimux.servers.policy --config-list <list>` without `--experiment-id` for

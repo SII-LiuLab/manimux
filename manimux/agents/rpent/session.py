@@ -18,10 +18,10 @@ import yaml
 from manimux.agents.execution import agent_parameters
 from manimux.agents.rpent.cli import load_agent_config
 from manimux.agents.rpent.transcript import TranscriptFollower
-from manimux.dispatch.server import DispatchServer
 from manimux.runtime.dispatch import PolicyDispatch
 from manimux.runtime.edge import EdgeRuntime
 from manimux.runtime.motion import MotionTools
+from manimux.servers.dispatch import DispatchServer
 
 
 class ManagedRPentRuntime:

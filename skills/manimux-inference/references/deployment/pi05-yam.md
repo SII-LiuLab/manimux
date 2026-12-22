@@ -126,7 +126,7 @@ separate from results for new settings.
 
 ## VLASH-trained joint checkpoints
 
-The [VLASH example](../../../../manimux/configs/examples/yam-xpolicylab/vlash.yaml)
+The [VLASH example](../../../../manimux/configs/experiments/example-yam-xpolicylab/vlash.yaml)
 selects the runtime strategy and a placeholder policy recipe. In a private copy,
 fill in the checkpoint step, training dataset ID, normalization digest and trained
 delay range.

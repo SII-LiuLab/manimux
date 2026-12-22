@@ -49,9 +49,12 @@ from manimux.runtime.rtc.request import RtcInferenceRequest
 from manimux.runtime.train_time_rtc import TrainTimeRtcRequest
 from manimux.types import InferenceRequest, InferenceResponse
 
-# This published revision implements repair in both samplers but predates
-# advertising it in the HELLO continuation metadata.
-_PREFIX_REPAIR_REVISION = "736e88c5024c77b281453dd5e3568e1aefdf67e4"
+# These revisions have identical Pi05 and OpenWAM TrainRTC model and sampling
+# sources. Both implement repair before HELLO advertised the capability.
+_PREFIX_REPAIR_REVISIONS = (
+    "736e88c5024c77b281453dd5e3568e1aefdf67e4",
+    "19927d7eb89ea3296c940efc2137422e2bd8b374",
+)
 _PREFIX_REPAIR_MODULES = (".Pi_05_TrainRTC.model", ".OpenWAM_TrainRTC.model")
 
 
@@ -466,7 +469,7 @@ class XPolicyLabWsPolicyModel:
         continuation = model.get("continuation")
         module = model.get("module")
         repair_prefix = (
-            metadata.get("server_revision") == _PREFIX_REPAIR_REVISION
+            metadata.get("server_revision") in _PREFIX_REPAIR_REVISIONS
             and isinstance(module, str)
             and ("." + module).endswith(_PREFIX_REPAIR_MODULES)
         )

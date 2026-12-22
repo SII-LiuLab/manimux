@@ -109,6 +109,7 @@ def build_timeline(config, strategy) -> ActionTimeline:
             or getattr(strategy, "start_first_plan_at_commit", False)
         ),
         allow_retimed_suffix=getattr(strategy, "allow_retimed_suffix", False),
+        lookahead_steps=getattr(strategy, "lookahead_steps", 0),
         hold_last_step=(
             (
                 config["inference"]["inference_schedule"] == "serial"

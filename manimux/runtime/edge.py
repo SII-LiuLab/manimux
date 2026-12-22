@@ -253,6 +253,12 @@ class EdgeRuntime:
                     f"configured {configured_groups}"
                 )
         missing = self._strategy.required_sampling_modes.difference(capabilities.sampling_modes)
+        lead = capabilities.required_lookahead_steps
+        if lead is not None and (
+            getattr(self._strategy, "lookahead_steps", None) != lead
+            or getattr(self._adapter, "lookahead_steps", None) != lead
+        ):
+            raise ValueError(f"Policy requires {lead}-step lookahead in both adapter and strategy")
         if missing:
             raise RuntimeError(
                 f"execution strategy {self._strategy.name!r} requires sampling modes "

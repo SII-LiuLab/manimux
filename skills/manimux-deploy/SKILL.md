@@ -1,153 +1,51 @@
 ---
 name: manimux-deploy
-description: Deploy a supported ManiMux model recipe on an installed local station, start its services and open RoboGUI for the operator, including RPent agent execution. Also use for a hardware-free product demo or managed deployment status and shutdown.
+description: Set up and validate a ManiMux Demo (Mode 1) — either a hardware-free RoboGUI preview or a single real-robot free rollout (including RPent agent runs) — and hand off the 4 standalone manual launch commands. Also covers optional managed tmux launch when explicitly requested.
 ---
 
-# ManiMux Deployment
+# ManiMux Demo & Deployment (Mode 1: Demo / Free Rollout)
 
-## Robot authorization — required for every task
+## Safety & semi-interactive rules
 
-Without explicit user permission, do not start or restart a robot, connect its
-controller, enable actuators, or cause robot motion. This includes Prepare, Warmup
-on connected hardware, Start, Home, gripper calibration, replay and recovery/release.
-Invoking this skill or requesting integration, configuration, testing, evaluation or
-video capture does not grant that permission. Reuse explicit authorization already
-given for the same robot and operation; do not ask for it repeatedly.
+- **Never touch hardware without explicit permission:** Do not connect controllers, start hardware services, enable actuators, or trigger `Prepare`, `Warmup`, `Start`, `Home`, or release. Leave physical controls in RoboGUI to the human operator.
+- **Keep the human informed & skip study boilerplate:** For a **Demo**, follow [`AGENTS.md`](../../AGENTS.md#semi-interactive-workflow-human-in-the-loop-at-every-stage) in order — **Stage 1: Robot** ([manimux-station-setup](../manimux-station-setup/SKILL.md)) → **Stage 2: Model** → **Stage 3: Recommended Default Strategy** ([manimux-inference](../manimux-inference/SKILL.md)) — confirming any uncertain bindings or model choices with the user. **Do not** ask for layout counts, repetitions, or scoring rubrics (those belong only to Mode 2: [manimux-experiments](../manimux-experiments/SKILL.md)).
+- **Default handoff is 4 manual terminal commands:** Unless the user *explicitly* asks you to launch services via `manimux up`, **do not start services yourself** — run offline checks and output the 4 standalone commands so the human launches each terminal cleanly.
 
-Complete configuration, code and disconnected validation first. If permission is
-missing, show the concrete robot, resolved configuration and intended operations,
-then ask before the first hardware-affecting action. Configuration review is not
-robot-start authorization. Leave physical controls with the operator by default.
-`execute: false`, “dry run” and “warmup” are not evidence of isolation: constructors,
-connect and cleanup can move hardware. Use disconnected models/fake devices offline.
-A separately authorized GUI/model/camera service launch may proceed only after
-verifying it will not connect or actuate the robot. Preserve existing service and
-hardware ownership; do not stop, restart or release an active robot to test a change.
+## Path A — Hardware-free RoboGUI Demo (no robot, no GPU)
 
-All models/backends must follow the [shared integration contract](../manimux-development/references/policies.md#mandatory-shared-contract-for-every-model-and-backend).
-Reuse resolved embodiment/tool geometry and station calibration before asking for
-missing physical facts. Do not introduce a backend-specific `native` action path
-for convenience. Only a demonstrated inability to conform justifies requesting an
-explicit user-approved exception; legacy implementations are not new templates.
+When the user wants to preview RoboGUI without hardware or model weights, give:
 
-Take a fresh conversation from a model/task request to RoboGUI waiting for the operator.
-Use the [managed launch guide](../../guideline.html#managed-deployment) for commands.
-This workflow manages one runtime `--config`, XPolicyLab WebSocket serving or a hosted
-policy API, cameras and RoboGUI on Linux with tmux. Use `--external-policy` for an existing local/remote
-model endpoint and `--external-camera` for existing camera-server network readers.
-These dependencies are probed but never started, adopted or stopped; keep their existing
-service owners and network tunnels available. Config-list studies and other model
-frameworks retain their existing runbooks; do not silently convert them.
+```bash
+uv run manimux-robogui --robot yam --demo --host 127.0.0.1 --port 8086
+```
 
-When the user asks for experiment commands rather than asking you to deploy, give the
-[manual launch commands](../manimux-experiments/SKILL.md#manual-launch-commands).
-Do not replace the individual commands with `manimux up` or start services yourself.
+(Or for an offline closed-loop synthetic trial with `Prepare → Start → Pause → Finish → Scoring`, give the 2-terminal `manimux-robogui` + `manimux run --config-list manimux/configs/lists/example-synthetic.yaml` commands.) Label any recorded footage **synthetic preview**.
 
-## Resolve and launch
+## Path B — Real-Robot Demo / Free Rollout (`--config`)
 
-1. Inspect current deployment state, the requested model/robot runbook, candidate runtime
-   recipes, station bindings and installed interpreters. Reuse facts from files rather
-   than conversation history. Use [station setup](../manimux-station-setup/SKILL.md) for
-   missing bindings/environments and [inference](../manimux-inference/SKILL.md) for model
-   compatibility. Ask only for unresolved physical mappings, artifact identity or task
-   choices. Never substitute a checkpoint or change action semantics.
-2. Run `manimux doctor --config <recipe> --local <station> --runtime-python <python>
-   --policy-python <python> --json`; add `--camera-python` if needed. This checks
-   configuration, artifact paths and ports without connecting devices or loading weights.
-   For a new/changed policy integration, also satisfy the Development skill's
-   [complete run without hardware commands](../manimux-development/SKILL.md#deployment-handoff-requires-a-complete-run-without-hardware-commands)
-   before operator handoff. A healthy port or synthetic smoke test is insufficient.
-   Exercise representative observations through the real provider, adapter, configured
-   scheduler and executor into a disconnected command sink. Save raw rejected responses,
-   diagnose failures and retest without actuator sends (including Prepare/Home/cleanup).
-   Do not use real-robot Prepare to obtain this verification. Report missing evidence
-   explicitly; the operator starts physical execution through RoboGUI after qualification.
-3. For an authorized deployment, run `manimux up` with the same arguments as a
-   background process and keep its handle. It starts owned services, probes external
-   dependencies and starts the interactive runtime, prints `gui_url`, logs, process
-   identities and `attach_command`, then holds until interrupted. Progress is on stderr;
-   `--json` keeps the startup result machine-readable. Do not add `--once` or press
-   Prepare/Start.
-4. Open `gui_url` using the host's browser-panel tool when available (in Codex,
-   `open_in_codex` with a browser target). Otherwise use `up --open` for the default
-   browser. Verify the rendered robot and operator panel; HTTP alone is insufficient.
-   Report the selected model/task and hand over at **Prepare**, which can move hardware.
-   Warmup and Start also remain with the operator unless explicitly authorized.
+1. **Resolve Robot → Model → Default Strategy (Stages 1–3):**
+   - Reuse or bind git-ignored `manimux/configs/local/station.yaml` ([manimux-station-setup](../manimux-station-setup/SKILL.md)).
+   - Select or write one minimal runtime `--config` YAML matching the model's [deployment runbook](../manimux-inference/references/deployment/) and confirmed default inference strategy ([manimux-inference](../manimux-inference/SKILL.md)). Free rollouts record to `data/trials/` without requiring a `--config-list` or rubric.
+2. **Run disconnected preflight checks (Stage 4):**
+   - Run `manimux inspect --config <recipe> --local <station>` and `manimux doctor --config <recipe> --local <station> --runtime-python <python> --policy-python <python> --json` (omit `--policy-python` for hosted Cloud APIs), plus applicable camera/model `--check` probes. None of these open hardware devices.
+   - If the policy/adapter integration is newly written or modified, also complete the [disconnected command-sink run](../manimux-development/SKILL.md#deployment-handoff-requires-a-complete-run-without-hardware-commands) before handoff.
+   - Report the validation results clearly to the user.
+3. **Output the 4 standalone manual launch commands (Stage 5 — Default):**
+   - Return **four labelled single-line commands (`1. Camera`, `2. Model / Engine`, `3. RoboGUI`, `4. Runtime`)** with verified target-host absolute paths following the [manual launch format](../manimux-experiments/SKILL.md#manual-launch-commands) (if using a Cloud API, note in slot 2 that no local model server is needed and remind the user to export the API key in Terminal 4).
+   - Remind the user: paste into 4 terminals, open RoboGUI (`http://127.0.0.1:8086`) with a physical E-Stop in reach to click **Prepare → Warmup → Start → Finish** manually, and **press `Ctrl-C` in `Runtime` first** when stopping.
 
-Use `--deployment-dir` consistently when choosing a non-default private state directory.
-Repeated up reuses only an unchanged, healthy deployment owned by this tool. Undeclared
-external port occupancy is a blocker, not permission to kill or adopt the service.
-Inspect it and select the external-service flag when the recipe matches its contract,
-or use its existing runbook.
+## RPent physical-agent demo on a real station
 
-## RPent on a real station
+When the user asks to run an **RPent** agent demo ([RPent contract](../manimux-development/references/rpent.md)):
 
-When the user explicitly asks to use RPent, prepare and verify everything before handoff;
-the user only starts and controls RoboGUI. Contracts are in the
-[RPent reference](../manimux-development/references/rpent.md).
+1. **Isolated planner env:** Prepare `third_party/RPent/.venv` (`uv venv --python 3.11 && uv pip install -e ./third_party/RPent -e .`), keeping the robot env (e.g., `envs/yam/.venv`) separate. For a local `Fast-RUA` planner, also prepare the `vLLM` engine recipe ([`fast-rua-vllm.md`](../manimux-inference/references/deployment/fast-rua-vllm.md)).
+2. **Private configs under `manimux/configs/local/`:**
+   - Motion profile from `configs/agents/rpent_<robot>_motion.example.yaml` with measured TCP workspace bounds in `base_frame` (warn explicitly if no `path_validator` table extrinsics are configured).
+   - Agent recipe (`planner` / `engine.config`, motion profile, task) and runtime experiment inheriting the public RPent variant (e.g., `experiments/example-yam-pi05/put_bottles/rpent.yaml` or `example-yam-dream1/put_bottles/rpent.yaml`) with `Serial` base, chunk caps cleared, and blending off.
+3. **Disconnected verification:** Validate with `load_config`, offline `MotionTools` construction, `manimux doctor`, camera/policy `--check`, `scripts.validation.rpent_offline_probe`, and `scripts.validation.rpent_finish_probe` (must confirm zero commands after `Finish`). Then output the standalone manual terminal commands; the operator selects **RPent** in RoboGUI and controls **Prepare → Start → Pause / Finish**.
 
-1. Planner environment: `third_party/RPent/.venv` (the peer's own directory, like model
-   environments). Create it with `uv venv --python 3.11` and
-   `uv pip install -e ./third_party/RPent -e .` when missing; the runtime keeps its robot
-   environment (e.g. `envs/yam/.venv`).
-2. Private configs under `manimux/configs/local/`, never committed:
-   - motion profile from `configs/agents/rpent_<robot>_motion.example.yaml`. Fill each
-     group's TCP workspace from measured data, e.g. FK of the station's teleoperation or
-     rollout joints in the group's `base_frame`. Add `path_validator` only with measured
-     extrinsics and table geometry; otherwise tell the user there is no collision check.
-   - agent recipe: experiment, motion, task, `planner`/`model`/`reasoning_effort`.
-   - RoboGUI experiment: `_base_` the public RPent variant for the requested VLA
-     (`experiments/example-yam-dream1/put_bottles/rpent.yaml`,
-     `experiments/example-yam-pi05/put_bottles/rpent.yaml`, each beside its direct `serial.yaml`
-     on the same study `_base_.yaml`) or another runtime recipe plus `agent.config` (its `policy` is what
-     the planner calls), and set `robot.options.execute: true`. With an
-     agent profile the experiment runs only RPent; do not write `run.execution_mode`. Omit `agent.python` unless the planner lives outside `third_party/RPent/.venv`.
-     Prefer a Serial base with the station's normal interpolation and executor (e.g. Dream-1
-     `serial-slow10`: Smooth, 10 Hz rows at 100 Hz). Clear `chunk_policy_steps` and
-     `max_chunk_policy_steps` when the base sets a chunk cap; keep blending off.
-     Physical motion tools require a real execution configuration and measured arrival;
-     `execute: false` is not a substitute for an offline fake-device test. Preparing an
-     execution recipe or choosing RPent does not authorize connecting or starting the
-     robot. Keep all offline probes disconnected and hand physical startup to the operator.
-3. Verify without opening devices: resolve the experiment with `load_config`, build the
-   robot offline and construct `MotionTools` from the motion profile, import
-   `manimux.agents.rpent.toolkit` with `agent.python`, run `manimux doctor` and the
-   camera/policy `--check` launchers. Run `scripts.validation.rpent_offline_probe` and
-   `scripts.validation.rpent_finish_probe` (synthetic robot) with the planner interpreter;
-   the latter must report zero robot commands after Finish.
-4. Then `manimux up` with the RoboGUI experiment and open `gui_url`. A hosted VLA
-   (`dream_api`) takes no `--policy-python`; its key (`policy.options.api_key_env`)
-   must be exported by the user in the shell running `up`; never write it to a file. Hand over at
-   **Prepare**: the user selects Execution **RPent**, then Prepare → Start; Pause holds
-   and cancels the active call; Finish ends the rollout. Do not press these yourself.
+## Optional managed `tmux` launch (`manimux up` — only when explicitly requested)
 
-Finish (RoboGUI or planner verdict) leaves the control loop before that tick's send,
-fences the dispatch mailbox, fails the active call, rejects later planner requests and
-terminates the planner process group. Robot stop/Home/release then follow the normal
-assembly cleanup; a Finish with Home still moves the arm home.
-
-## Observe and stop
-
-`manimux status --json` reports process health, camera freshness, policy HELLO identity,
-and runtime session state. Policy probes never reset or infer. `operator_control` includes
-preparation, execution and cleanup; RoboGUI shows the precise stage. Only recorded or
-operator evidence establishes task success.
-
-For requested shutdown, send one SIGINT to the `up` process (the operator's Ctrl-C).
-There is no separate stop command. Runtime exits first; a blocked exit retains its
-dependencies and hardware ownership. Never send the second SIGINT yourself: it
-force-kills services and drops actuator control, so it belongs to the operator after
-physically supporting every arm. If the `up` process was lost, rerun the same `up`
-command; it attaches to the running deployment. Open RoboGUI Hardware recovery: the operator
-confirms a clear path for Home retry, or physical support of ALL arms/payloads for
-actuator release. Do not send terminal `RELEASE`; terminal input has been removed.
-Never infer support from timeout or GUI disconnection. `manimux attach --service runtime`
-is for logs, not the recovery workflow. Detach tmux with Ctrl-B then D.
-
-## Product demo
-
-For rehearsal, run `manimux up --demo --robot yam --gui-port 18086 --deployment-dir
-.local/demo --json` in the background, open its URL, and label footage **synthetic preview**. This starts
-only RoboGUI, with isolated bridge ports and no station or weights. Follow the
-[capture workflow](../../guideline.html#deployment-demo-video) and VHS tape for
-repeatable recording. Keep full real-robot takes and label accelerated waits.
+Only if the user explicitly asks you to start and supervise services with `manimux up` (for a single qualified XPolicyLab or hosted API `--config`) and authorizes service startup:
+- Run `manimux up` in the background (use `--external-policy` / `--external-camera` to probe without adopting pre-existing services; never add `--once`), verify the rendered RoboGUI page, and **stop before `Prepare`** so the operator controls all motion.
+- Use `manimux status --json` for read-only health checks. On requested shutdown, send **at most one `SIGINT`** (`Ctrl-C` stops Runtime first); never send a second force-kill `SIGINT` or release torque without operator-confirmed physical arm support in RoboGUI Hardware Recovery.

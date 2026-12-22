@@ -1,0 +1,8 @@
+provider: ora
+backend: sglang
+model: ora-bf16
+port: 18060
+yam_port: 8202
+max_clients: 1
+attention_backend: fa3
+vision_graph: false
