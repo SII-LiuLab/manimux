@@ -4,7 +4,8 @@
     "first_frame": 380,
     "last_frame_inclusive": 1335,
     "speed": 1,
-    "edit": "Continuous match reframed below the title and player labels. The portrait version stacks synchronized crops of the human above the robot. No added audio or title."
+    "edit": "Continuous match reframed below the title and player labels. The portrait version stacks synchronized crops of the human above the robot. No added audio or title.",
+    "hd_edit": "Same tracked crops as the original web match. Mild edge-limited luma sharpening before Lanczos scaling. Both HD layouts come from the same uncompressed frames. Original web encodes remain available for Data Saver and playback fallback."
   },
   "wall": {
     "edit": "24 moving excerpts with a shared 8-second loop around the continuing match. Some views share a source. Shorter clips loop. Includes teleoperation footage and does not establish autonomous success.",
@@ -189,6 +190,26 @@
       "frame_rate": "30/1",
       "frames": 262,
       "seconds": 8.733333
+    },
+    "duel-hd.mp4": {
+      "sha256": "d5cc3f29395b4be9a1a2d914f32ee71ea04f35666486197d709dea06d210ea75",
+      "pixels": [
+        2400,
+        1080
+      ],
+      "frame_rate": "30000/1001",
+      "frames": 956,
+      "seconds": 31.898533
+    },
+    "duel-portrait-hd.mp4": {
+      "sha256": "2842318275e9a5c29ed174a92ce506f9e8dbdd963701bd4ea2dfbd5054976558",
+      "pixels": [
+        1032,
+        2160
+      ],
+      "frame_rate": "30000/1001",
+      "frames": 956,
+      "seconds": 31.898533
     },
     "duel-portrait.mp4": {
       "sha256": "f4c52b253944758c245a4e7c29dd5bc726a3ab1fedfbc953314e50f4b4c48623",

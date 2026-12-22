@@ -21,12 +21,21 @@ let viewWidth = 0, viewHeight = 0, targetWidth = 0, targetHeight = 0;
 let cropRatio = 1;
 const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => x*x*(3-2*x);
-const url = key => 'assets/media/' + key + '.mp4';
-
-function setClip(el, key, keepPosition=false) {
+// Load just one rendition. Both orientations share the same match timestamps.
+function setClip(el, key, keepPosition=false, fallback=false) {
   const t = keepPosition ? el.currentTime : 0;
-  el.poster = 'assets/media/' + key + '.jpg';
-  el.src = url(key);
+  const hd = !fallback && !navigator.connection?.saveData &&
+    (key === 'duel' || key === 'duel-portrait');
+  const path = 'assets/media/' + key + (hd ? '-hd' : '');
+  el.onerror = hd ? () => {
+    // Some hardware decoders only support frames up to 1920 by 1080.
+    const resume = !el.paused;
+    setClip(el, key, true, true);
+    if (el === duel) syncPlayback();
+    else if (resume) el.play().catch(() => {});
+  } : null;
+  el.poster = path + '.jpg';
+  el.src = path + '.mp4';
   el.muted = true;
   el.defaultPlaybackRate = 1;
   el.playbackRate = 1;
@@ -109,8 +118,10 @@ function paint() {
     wall.style.width = (w*cropRatio)+'px';
     wall.style.height = (h*cropRatio)+'px';
   }
-  player.style.width = (w+1)+'px';
-  player.style.height = (h+1)+'px';
+  // Avoid scaling the full-size video by a fractional pixel. Overlap only in the grid.
+  const overlap = p > 0 ? 1 : 0;
+  player.style.width = (w+overlap)+'px';
+  player.style.height = (h+overlap)+'px';
   player.style.backgroundColor = '#07090b';
 }
 function repaint() {
