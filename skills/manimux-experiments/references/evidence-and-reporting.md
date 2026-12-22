@@ -3,7 +3,7 @@
 ## Locate evidence
 
 Start from the selected experiment's `run.output_dir` and the register's evidence
-links, including its output-path register. Do not assume a universal `data/prm/` directory or scan all videos/weights.
+links, including its output-path register. Do not scan all videos or weight trees blindly.
 Use `rg --files --hidden --no-ignore <selected-output-directory>` with metadata
 filename globs to discover the relevant campaign: experiment data is commonly
 gitignored. Scope this override to the selected data directory, not the whole
@@ -62,7 +62,7 @@ Sources: `manimux/recording/episode.py`, `manimux/recording/video.py`,
 ## Record progress without inventing results
 
 Use separate counts: attempts, finalized, partial, human-valid, human-invalid,
-unlabeled, seam-valid, PRM-valid, and processing failures. These counts need not
+unlabeled, seam-valid, and processing failures. These counts need not
 agree. Read the per-task/model/method target and counting basis from the register.
 Do not split one row's budget across other models or methods. A target range is
 not a frozen count; a missing exact target means the completion fraction is unknown.
@@ -89,10 +89,9 @@ remain unchanged during scoring.
 For each analysis, save `cohort.jsonl`, `provenance.json` and
 `episode-metrics.json` alongside reused tool outputs. Follow the register's
 per-attempt index fields: exact resolved episode/session paths, host and split,
-raw artifact paths, human label, seam output, PRM manifest/run/case identity, and
+raw artifact paths, human label, seam output, and
 per-metric eligibility or missing reasons. Index every attempt, not just successes.
 Use null for absent outputs; never invent a path merely from a naming convention.
-Record the actual directories returned by the PRM toolkit, not an assumed run name.
 Link the register's path row, progress row and per-task table context to this index;
 a root directory or wildcard alone is not a cohort. Keep previous analysis versions.
 These are this skill's derived-output conventions,
@@ -101,9 +100,8 @@ not files that the current recorder already creates. Include:
 - selected episode paths, identity-to-setting mapping, dev/test and block/layout;
 - source files/digests, analysis code version and exact commands/parameters;
 - per-metric included/excluded episodes or boundaries, with reasons;
-- per-episode human values, reviewed seam statistics and matched PRM case IDs;
-- all selected table metrics, their per-metric denominators (including conditional
-  PRM subsets), metric/judge versions and interval method.
+- per-episode human values and reviewed seam statistics;
+- all selected table metrics, their per-metric denominators, metric versions and interval method.
 
 Calculate from explicit eligible sets; use standard tools such as Python's
 `statistics.mean` for finite values. For scientific intervals, use the method in

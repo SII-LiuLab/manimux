@@ -13,8 +13,6 @@ The scripts are grouped by responsibility:
 - `datasets/`: prepare assets and statistics consumed by runtime inference.
 - `experiments/`: generate inference-comparison variants from one task and checkpoint
   ([inference matrix](../skills/manimux-inference/references/inference-matrix.md)).
-- `evaluation/`: PRM-as-a-Judge scoring of recorded rollouts
-  ([evaluation](../skills/manimux-experiments/references/evaluation.md)).
 - `validation/`: offline probes, configuration checks, and diagnostic audits.
 - `media/`: robogui recording and other presentation helpers.
 
