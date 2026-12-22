@@ -111,28 +111,8 @@
     ]
   },
   "other_demos": {
-    "edit": "At 1x. Overhead camera only for the five YAM tasks. Breakfast uses TT-RTC + AutoHorizon, converted from 1080p HLG to BT.709 at the original resolution and frame rate.",
+    "edit": "At 1x. Breakfast uses TT-RTC + AutoHorizon, converted from 1080p HLG to BT.709 at the original resolution and frame rate.",
     "sources": [
-      {
-        "file": "01_Convey.mp4",
-        "sha256": "c70756a4fae50f36807c8e65c7a2745e716b7bbec62bd747d519fb7dd4efb9b7"
-      },
-      {
-        "file": "02_Stack.mp4",
-        "sha256": "397b8f14d69550d15e041077ecd524bb35970361a61eadd17d00979cce764b18"
-      },
-      {
-        "file": "03_Coin.mp4",
-        "sha256": "39637f5d4d1e96e044e778491efcb249158965887ee775ea84b16888c56fb2db"
-      },
-      {
-        "file": "04_Bottle.mp4",
-        "sha256": "40ea7e64ad430d9aec666e1231eeabed91703aa600af59f254261fd4473173b7"
-      },
-      {
-        "file": "05_Clock.mp4",
-        "sha256": "c3ae1494ce58c540ef071e5f93e152eb734d17257d0aa04bfe848db7a52e9b84"
-      },
       {
         "file": "3A_TT-RTC_AutoHorizon.mp4",
         "sha256": "e15209284568ae3614fa9c9e55d0a4038ba2613d6ad2e7d7f294cf3efd64b5b1"
@@ -141,16 +121,6 @@
   },
   "console": "An archived RoboGUI screen plus a separate wrist-camera and offline scoring example. No live service is connected.",
   "files": {
-    "bottle.mp4": {
-      "sha256": "827ce18fdb615ae4b8cd6a0005666fc09040748ab0f6860768441e7204b50fcb",
-      "pixels": [
-        640,
-        360
-      ],
-      "frame_rate": "30/1",
-      "frames": 706,
-      "seconds": 23.533333
-    },
     "breakfast.mp4": {
       "sha256": "9b1d17b42da66328962bbc5bc35c2d5f0826a9e61f1f77db2b1b5b76ee4b8bf3",
       "pixels": [
@@ -160,36 +130,6 @@
       "frame_rate": "30/1",
       "frames": 2427,
       "seconds": 80.9
-    },
-    "clock.mp4": {
-      "sha256": "07292a31d21c8f71f52343627894dc889a2be0bbe7cacdc443c089038e50c731",
-      "pixels": [
-        640,
-        360
-      ],
-      "frame_rate": "30/1",
-      "frames": 131,
-      "seconds": 4.366667
-    },
-    "coin.mp4": {
-      "sha256": "f624c124b14669eca385a909064acfc9c6626bebfe160eb1880df2982911672e",
-      "pixels": [
-        640,
-        360
-      ],
-      "frame_rate": "30/1",
-      "frames": 582,
-      "seconds": 19.4
-    },
-    "convey.mp4": {
-      "sha256": "5dee02471ce672594bd05de2b513d1ba0e97121e9fdb9372429297d717a5d336",
-      "pixels": [
-        640,
-        360
-      ],
-      "frame_rate": "30/1",
-      "frames": 262,
-      "seconds": 8.733333
     },
     "duel-hd.mp4": {
       "sha256": "d5cc3f29395b4be9a1a2d914f32ee71ea04f35666486197d709dea06d210ea75",
@@ -230,16 +170,6 @@
       "frame_rate": "30000/1001",
       "frames": 956,
       "seconds": 31.898533
-    },
-    "stack.mp4": {
-      "sha256": "93a1ec2361e5df2b6fc7b06d76f38977bee4dda17f446ca3aa1b40adcded4b2f",
-      "pixels": [
-        640,
-        360
-      ],
-      "frame_rate": "30/1",
-      "frames": 717,
-      "seconds": 23.9
     },
     "wall-portrait.mp4": {
       "sha256": "b9b9215c9d5886bfcb3cd3439806f81222d7f231b109ce0bf1341230274ffa44",
