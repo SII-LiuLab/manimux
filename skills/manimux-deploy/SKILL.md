@@ -32,8 +32,6 @@ robot and model environments out of root sync.
    use one `--config`. For a [study](../manimux-experiments/SKILL.md), use `--config-list`.
    A list offers both **Prepare Run** (unscored practice) and **Prepare Experiment**
    (layout and repeat tracked, valid scores count toward study progress).
-   Apply the [first-trial review](../manimux-inference/SKILL.md#first-trial-with-a-checkpoint)
-   for a new or changed checkpoint, adapter or action contract.
 2. Inspect the effective configuration once. Reuse a current result for unchanged
    inputs. Run the applicable disconnected camera and local model or engine `--check`
    in their own environments. Treat placeholder serials such as `REPLACE_LEFT_CAMERA`
@@ -53,8 +51,14 @@ robot and model environments out of root sync.
 
 ## Manual launch commands
 
-For a real demo or study, return these four slots first, even if the user did
-not ask for commands. Give one copyable, single-line command per local service.
+Complete the [first-trial review](../manimux-inference/SKILL.md#first-trial-with-a-checkpoint)
+before handing over commands. Reuse confirmation for the same settings.
+Once confirmed, flag any motion risk and give all four steps proactively.
+Offer a friendly, optional link to the saved config or list. Explain in one
+sentence which settings the operator can review there. Do not require a file
+review or another reply to receive commands.
+Tell the operator to run each local command in a separate terminal in order
+and keep the terminals open. Give each command its own single-line code block.
 
 1. **Camera** — the selected camera service in its SDK environment.
 2. **Model / Engine** — the model runbook's launcher in its own environment.
@@ -65,10 +69,14 @@ Each command must work in a fresh shell. Use quoted absolute paths and include
 any needed `cd` or non-secret settings on that same line. No shared variables.
 Use the same station, config/list and experiment ID where supported. For hosted
 or reused services, mark the slot external and name any required variable in the
-Runtime slot. When the command is known but a prerequisite is missing, still
-show the command, label it **blocked** and name the next setup step. If the
-command itself cannot be determined, request only the missing facts.
-Distinguish an expected GUI URL from a verified live service.
+Runtime slot. Mark blocked steps and explain how to unblock them.
+
+After the commands, give a clickable RoboGUI URL using the selected browser
+host and port. Tell the operator to open it once the services are running.
+Do not claim it is live without checking. Once Runtime is ready, guide them
+to **Prepare Run** for a demo or **Prepare Experiment** for scoring.
+Use the actual panel name, **Demo setup** for a single config or **Trial setup**
+for an experiment list.
 Leave Prepare, Warmup, Start, Finish and Home to the operator with an E-stop
 in reach. Prepare or Home can move hardware. Stop Runtime first.
 

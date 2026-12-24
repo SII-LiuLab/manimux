@@ -7,6 +7,21 @@ description: Check model or agent compatibility and select or edit a ManiMux inf
 
 Never start hardware services, connect a robot or cause motion without explicit permission.
 
+## Locate local weights
+
+For a local model, resolve private recipe and station paths relative to the
+files that define them. A stale path is a search clue. Check nearby or renamed
+directories, deployment records, training outputs, configured model caches
+and relevant mounted model directories in scope. Include ignored project files.
+Search by run ID, checkpoint step and expected filenames before asking for help.
+
+Check candidates against the training metadata, robot, task, expected files and
+normalization data. Exclude empty files, Git LFS pointers and incomplete shards.
+Do not load untrusted weights to identify them. Put a unique verified match in
+the private draft. For multiple matches, offer recognizable runs to choose from.
+If none match, ask for the model name or where it was trained before requesting
+an exact path. Skip local weight discovery for a hosted endpoint.
+
 ## Determine support
 
 - Identify the requested checkpoint, execution mode and embodiment. Consult the
@@ -27,12 +42,17 @@ Never start hardware services, connect a robot or cause motion without explicit 
 
 For a free demo, resolve a single `--config`. For a study, review its selected
 recipe. When compatible and no strategy is specified,
-propose Serial with the full trained horizon and the direct executor (see
-[YAM π0.5](../../manimux/configs/experiments/example-yam-pi05/put_bottles/serial.yaml)).
+propose Serial with the full trained horizon and the direct executor.
 Preserve the verified cadence, motion limits and any required executor or chunk
-cap. Explain deviations. Before the first run or after a contract change, show
-the effective settings and ask the user to confirm the training and inference
-match. This review does not authorize hardware access.
+cap. Distinguish action rate from model request frequency.
+
+Before the first launch or after a change, give one [short review](../../AGENTS.md#first-conversation).
+Summarize how the actual views, action representation and timing compare with
+training. State any unknowns or differences. Separate deployment choices such
+as starting pose and scheduling from training facts. Ask whether the proposed
+setup matches the operator's training and intent. Wait for their answer before
+giving commands. Resolve mismatches and recheck affected settings. Agreement
+on settings does not authorize startup or motion.
 
 ## Change a strategy
 

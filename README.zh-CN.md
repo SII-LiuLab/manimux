@@ -233,7 +233,7 @@ ManiMux 将模型服务与机器人控制完全解耦：模型框架负责推理
 | **[HACo](https://opendrivelab.github.io/Haco-Page/)**<br><sub>*Learning Haptic Active Compliance for Force-Aware Dexterous Manipulation*</sub> | arXiv 2026 | 香港大学 (HKU) | 力控主动柔顺灵巧操作 | [论文](https://arxiv.org/abs/2609.36596)&nbsp;·&nbsp;[项目](https://opendrivelab.github.io/Haco-Page/) |
 
 <a id="contributing"></a>
-<details>
+<details open>
 <summary><strong>💬 开发者微信群二维码与 BibTeX 引用</strong></summary>
 
 [贡献指南](.github/CONTRIBUTING.md)
@@ -254,6 +254,6 @@ ManiMux 将模型服务与机器人控制完全解耦：模型框架负责推理
 }
 ```
 
-相关上游工作请另引：[XPolicyLab](https://github.com/XPolicyLab/XPolicyLab)、[Ora](https://github.com/amazon-far/Ora)、[RPent](https://github.com/RLinf/RPent)、[Fast-RUA](https://github.com/roboterax/Fast-RUA)、[StarVLA](https://github.com/starVLA/starVLA)。
+感谢 [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab)、[vLLM](https://github.com/vllm-project/vllm) 和 [SGLang](https://github.com/sgl-project/sglang) 团队开源这些框架。
 
 </details>

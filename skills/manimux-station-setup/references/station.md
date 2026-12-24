@@ -38,7 +38,13 @@ A clone does not install private SDKs, create CAN interfaces or download checkpo
 
 ## 2. Create your station file
 
-Choose **one** template. For YAM:
+For a known robot, use one matching template as a field reference. The agent
+prepares a private draft, checks the proposed connections with the operator,
+then saves the confirmed settings. Leave the active file untouched while
+physical assignments are uncertain. The manual examples below assume you
+already know your station and will replace the sample values before use.
+
+For YAM:
 
 ```bash
 cp -n manimux/configs/local/yam_example.yaml manimux/configs/local/station.yaml
@@ -102,9 +108,22 @@ Robot component keys must match the assembly referenced by the experiment's `rob
 Camera recipes select station component keys explicitly through `component`; standalone
 external cameras need not appear in a robot assembly. Stream names are separate from these
 bindings; see [camera naming and options](../../../manimux/configs/embodiment/sensor/cameras/README.md).
-Enumeration order does not establish physical left/right placement. Use the station's
-known mapping, or confirm placement before assigning a device. Binding another installation
-requires configuration changes, not edits to SDK code or `self.channel`.
+
+### Identify camera views
+
+For RGB inputs, match each physical view to the view used in training.
+Only check camera calibration if the selected pipeline uses it for geometry.
+
+Use the strongest evidence available at this station, including teleoperation
+configs, aliases, recorded streams or permitted local previews. Trace each
+image to its device. USB and pane order cannot establish physical placement.
+If a view is uncertain, explain what you think it shows and choose the easiest
+way for this operator to confirm or correct it. Leave unresolved views in the
+draft. Never require a particular physical action or knowledge of serials.
+
+For offline-only work, use saved evidence. When live viewing is allowed,
+keep images local and close only previews you opened. Never start a service,
+interrupt a stream, move the robot or change camera settings for identification.
 
 ### Service addresses
 
@@ -237,9 +256,5 @@ loading. A successful configuration inspection establishes the resolved bindings
 
 ## For coding agents
 
-1. Read this guide, the component README, the chosen experiment and any existing station file.
-2. Identify the actual CAN/USB devices and service hosts; preserve confirmed physical mappings.
-3. Fill the same private station file, preserving unrelated bindings and experiment semantics.
-4. Inspect the resolved device/service configuration without opening hardware.
-5. Provide or run startup commands according to the user's requested scope. Configuration
-   work alone does not instruct you to start services or control the robot.
+Follow [station setup](../SKILL.md) for discovery, private drafts and offline
+checks. Preparing a configuration does not authorize startup or robot control.
