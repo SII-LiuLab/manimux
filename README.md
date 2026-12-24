@@ -8,10 +8,7 @@
 
 <p>
   <a href="https://sii-liulab.github.io/manimux/"><strong>Website</strong></a> ·
-  <a href="https://sii-liulab.github.io/manimux/tutorial.html"><strong>Interactive Tutorial</strong></a> ·
-  <a href="#quick-start"><strong>Quick Start</strong></a> ·
-  <a href="#feature-matrix"><strong>Ecosystem</strong></a> ·
-  <a href="#projects"><strong>Projects</strong></a> ·
+  <a href="https://sii-liulab.github.io/manimux/guideline.html"><strong>Guidebook</strong></a> ·
   <a href="README.zh-CN.md"><strong>简体中文</strong></a>
 </p>
 
@@ -28,7 +25,7 @@
 
 <a id="quick-start"></a>
 
-## Quick Start
+## 🚀 Quick Start
 
 <a id="start-with-prompts"></a>
 
@@ -62,6 +59,16 @@
 > https://github.com/user-attachments/assets/260068ef-170c-4986-9042-08769c8e5cea
 >
 > Want to try it yourself? [Click here](https://sii-liulab.github.io/manimux/tutorial.html)
+
+<a id="news"></a>
+
+## 📰 News
+
+- **2026-12** — [**Ora**](skills/manimux-inference/references/deployment/ora-yam.md) (**SGLang** / **TRT-LLM** host), [**Fast-RUA**](skills/manimux-inference/references/deployment/fast-rua-yam.md) (**vLLM** local planner), [**WALL-OSS API**](skills/manimux-inference/references/deployment/wall-yam.md), [**RealMan RM65-6FB**](manimux/embodiments/arm/realman/README.md), adaptive Async/TrainRTC horizons, and **Flash UMI (`ReClock`)** ([Retimed RTC](https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc) + [Sigmoid handoff](https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff) + [joint position lead](https://sii-liulab.github.io/manimux/guideline.html#position-lead)).
+- **2026-11** — [**MolmoAct2**](skills/manimux-inference/references/deployment/molmoact2-yam.md) (CUDA Graph), [**InternW0-Delta**](skills/manimux-inference/references/deployment/internw0-yam.md), `VLASH`, dual-arm [**Flexiv Rizon 4s + OmniGripper**](skills/manimux-inference/references/deployment/pi05-flexiv.md), [**SmolVLA**](skills/manimux-inference/references/deployment/smolvla-offline.md), and [**LeRobotDataset v3** export](https://sii-liulab.github.io/manimux/guideline.html#lerobot-export).
+- **2026-10** — [**ChunkTrust AHS**](https://sii-liulab.github.io/manimux/guideline.html#chunktrust), [**Poke-Aurora**](https://sii-liulab.github.io/manimux/guideline.html#poke-api) & [**Dream-1**](manimux/configs/experiments/example-yam-dream1/README.md) Cloud APIs, [**Franka FR3 + Robotiq**](https://sii-liulab.github.io/manimux/guideline.html#franka-deployment), and [**RPent**](https://sii-liulab.github.io/manimux/guideline.html#agent-integrations) physical agents (local **vLLM** / **Fast-RUA**, Codex, Claude Code).
+
+---
 
 **No hardware?** Ask your agent to prepare `example-synthetic` and give you the two commands for RoboGUI and Runtime without starting them.
 
@@ -98,22 +105,14 @@ Open [RoboGUI](http://127.0.0.1:8086/). Camera panes stay on **Waiting** because
 
 </details>
 
-<details>
-<summary><strong>News</strong></summary>
-
-- **2026-12** — [**Ora**](skills/manimux-inference/references/deployment/ora-yam.md) (**SGLang** / **TRT-LLM** host), [**Fast-RUA**](skills/manimux-inference/references/deployment/fast-rua-yam.md) (**vLLM** local planner), [**WALL-OSS API**](skills/manimux-inference/references/deployment/wall-yam.md), [**RealMan RM65-6FB**](manimux/embodiments/arm/realman/README.md), adaptive Async/TrainRTC horizons, and **Flash UMI (`ReClock`)** ([Retimed RTC](https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc) + [Sigmoid handoff](https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff) + [joint position lead](https://sii-liulab.github.io/manimux/guideline.html#position-lead)).
-- **2026-11** — [**MolmoAct2**](skills/manimux-inference/references/deployment/molmoact2-yam.md) (CUDA Graph), [**InternW0-Delta**](skills/manimux-inference/references/deployment/internw0-yam.md), `VLASH`, dual-arm [**Flexiv Rizon 4s + OmniGripper**](skills/manimux-inference/references/deployment/pi05-flexiv.md), [**SmolVLA**](skills/manimux-inference/references/deployment/smolvla-offline.md), and [**LeRobotDataset v3** export](https://sii-liulab.github.io/manimux/guideline.html#lerobot-export).
-- **2026-10** — [**ChunkTrust AHS**](https://sii-liulab.github.io/manimux/guideline.html#chunktrust), [**Poke-Aurora**](https://sii-liulab.github.io/manimux/guideline.html#poke-api) & [**Dream-1**](manimux/configs/experiments/example-yam-dream1/README.md) Cloud APIs, [**Franka FR3 + Robotiq**](https://sii-liulab.github.io/manimux/guideline.html#franka-deployment), and [**RPent**](https://sii-liulab.github.io/manimux/guideline.html#agent-integrations) physical agents (local **vLLM** / **Fast-RUA**, Codex, Claude Code).
-
-</details>
-
 <a id="what-you-can-do"></a>
 <a id="integrate"></a>
 <a id="included-integrations"></a>
 <a id="integrations"></a>
 <a id="feature-matrix"></a>
+<a id="ecosystem"></a>
 
-## Ecosystem
+## 🧩 Ecosystem
 
 <sub>Hover over any item for details · Full catalog &amp; compatibility: <a href="https://sii-liulab.github.io/manimux/guideline.html#support">Support &amp; Sampling Matrix</a> · <a href="skills/manimux-inference/references/deployment/xpolicylab.md">XPolicyLab Recipes</a> (<a href="https://github.com/Cuzyoung/XPolicyLab/blob/cb32f9f66a70acfe322e8477c8c345d11a354377/README.md">Upstream Zoo</a>) · <code>*</code> experimental hardware.</sub>
 
@@ -227,8 +226,9 @@ ManiMux decouples model/agent serving from hardware control: frameworks own infe
 </details>
 
 <a id="projects"></a>
+<a id="projects-powered-by-manimux"></a>
 
-## Projects Powered by ManiMux
+## 🤖 Projects Powered by ManiMux
 
 <sub>Research projects conducting real-robot experiments with ManiMux · Using ManiMux in your real-robot study? Open a <a href="https://github.com/SII-LiuLab/manimux/pulls">PR</a> or <a href="https://github.com/SII-LiuLab/manimux/issues">Issue</a> to list your work!</sub>
 

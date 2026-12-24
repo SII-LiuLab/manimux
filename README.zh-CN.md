@@ -7,11 +7,8 @@
 </p>
 
 <p>
-  <a href="https://sii-liulab.github.io/manimux/"><strong>网站</strong></a> ·
-  <a href="https://sii-liulab.github.io/manimux/tutorial.html"><strong>交互式教程</strong></a> ·
-  <a href="#快速开始"><strong>快速开始</strong></a> ·
-  <a href="#feature-matrix"><strong>全栈生态</strong></a> ·
-  <a href="#projects"><strong>真机项目</strong></a> ·
+  <a href="https://sii-liulab.github.io/manimux/"><strong>项目主页</strong></a> ·
+  <a href="https://sii-liulab.github.io/manimux/guideline.html"><strong>部署指南</strong></a> ·
   <a href="README.md"><strong>English</strong></a>
 </p>
 
@@ -28,7 +25,7 @@
 
 <a id="快速开始"></a>
 
-## 快速开始
+## 🚀 快速开始
 
 <a id="从-prompt-开始"></a>
 
@@ -61,6 +58,16 @@
 > https://github.com/user-attachments/assets/260068ef-170c-4986-9042-08769c8e5cea
 >
 > 想自己试试？[点击这里](https://sii-liulab.github.io/manimux/tutorial.html)
+
+<a id="动态"></a>
+
+## 📰 动态
+
+- **2026-12** — 新增 [**Ora**](skills/manimux-inference/references/deployment/ora-yam.md)（**SGLang** / **TRT-LLM** 服务）、[**Fast-RUA**](skills/manimux-inference/references/deployment/fast-rua-yam.md)（本地 **vLLM** 规划智能体）、[**WALL-OSS API**](skills/manimux-inference/references/deployment/wall-yam.md)、[**RealMan RM65-6FB**](manimux/embodiments/arm/realman/README.md)、自适应 Async/TrainRTC 执行步长，以及 **Flash UMI (`ReClock`)**（[Retimed RTC](https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc) + [Sigmoid 衔接](https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff) + [关节速度前馈补偿](https://sii-liulab.github.io/manimux/guideline.html#position-lead)）。
+- **2026-11** — 集成 [**MolmoAct2**](skills/manimux-inference/references/deployment/molmoact2-yam.md)（CUDA Graph）、[**InternW0-Delta**](skills/manimux-inference/references/deployment/internw0-yam.md)、`VLASH`、双臂 [**Flexiv Rizon 4s + OmniGripper**](skills/manimux-inference/references/deployment/pi05-flexiv.md)、[**SmolVLA**](skills/manimux-inference/references/deployment/smolvla-offline.md) 与 [**LeRobotDataset v3** 导出](https://sii-liulab.github.io/manimux/guideline.html#lerobot-export)。
+- **2026-10** — 新增 [**ChunkTrust AHS**](https://sii-liulab.github.io/manimux/guideline.html#chunktrust)、[**Poke-Aurora**](https://sii-liulab.github.io/manimux/guideline.html#poke-api) 与 [**Dream-1**](manimux/configs/experiments/example-yam-dream1/README.md) 云端 API、[**Franka FR3 + Robotiq**](https://sii-liulab.github.io/manimux/guideline.html#franka-deployment)，以及 [**RPent**](https://sii-liulab.github.io/manimux/guideline.html#agent-integrations) 智能体（支持本地 **vLLM** / **Fast-RUA**、Codex、Claude Code）。
+
+---
 
 **没有真机？** 告诉 Agent「帮我准备 `example-synthetic`，给我 RoboGUI 和 Runtime 两条命令，由我自己启动。」
 
@@ -96,18 +103,10 @@ uv run --locked --no-dev manimux run --config-list manimux/configs/lists/example
 
 </details>
 
-<details>
-<summary><strong>动态</strong></summary>
-
-- **2026-12** — 新增 [**Ora**](skills/manimux-inference/references/deployment/ora-yam.md)（**SGLang** / **TRT-LLM** 服务）、[**Fast-RUA**](skills/manimux-inference/references/deployment/fast-rua-yam.md)（本地 **vLLM** 规划智能体）、[**WALL-OSS API**](skills/manimux-inference/references/deployment/wall-yam.md)、[**RealMan RM65-6FB**](manimux/embodiments/arm/realman/README.md)、自适应 Async/TrainRTC 执行步长，以及 **Flash UMI (`ReClock`)**（[Retimed RTC](https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc) + [Sigmoid 衔接](https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff) + [关节速度前馈补偿](https://sii-liulab.github.io/manimux/guideline.html#position-lead)）。
-- **2026-11** — 集成 [**MolmoAct2**](skills/manimux-inference/references/deployment/molmoact2-yam.md)（CUDA Graph）、[**InternW0-Delta**](skills/manimux-inference/references/deployment/internw0-yam.md)、`VLASH`、双臂 [**Flexiv Rizon 4s + OmniGripper**](skills/manimux-inference/references/deployment/pi05-flexiv.md)、[**SmolVLA**](skills/manimux-inference/references/deployment/smolvla-offline.md) 与 [**LeRobotDataset v3** 导出](https://sii-liulab.github.io/manimux/guideline.html#lerobot-export)。
-- **2026-10** — 新增 [**ChunkTrust AHS**](https://sii-liulab.github.io/manimux/guideline.html#chunktrust)、[**Poke-Aurora**](https://sii-liulab.github.io/manimux/guideline.html#poke-api) 与 [**Dream-1**](manimux/configs/experiments/example-yam-dream1/README.md) 云端 API、[**Franka FR3 + Robotiq**](https://sii-liulab.github.io/manimux/guideline.html#franka-deployment)，以及 [**RPent**](https://sii-liulab.github.io/manimux/guideline.html#agent-integrations) 智能体（支持本地 **vLLM** / **Fast-RUA**、Codex、Claude Code）。
-
-</details>
-
 <a id="feature-matrix"></a>
+<a id="全栈生态"></a>
 
-## 全栈生态
+## 🧩 全栈生态
 
 <sub>鼠标悬浮任一条目可查看简介 · 完整目录与兼容性：<a href="https://sii-liulab.github.io/manimux/guideline.html#support">支持目录与采样矩阵</a> · <a href="skills/manimux-inference/references/deployment/xpolicylab.md">XPolicyLab 部署配方</a>（<a href="https://github.com/Cuzyoung/XPolicyLab/blob/cb32f9f66a70acfe322e8477c8c345d11a354377/README.md">上游模型库</a>）· <code>*</code> 实验性硬件。</sub>
 
@@ -221,8 +220,9 @@ ManiMux 将模型服务与机器人控制完全解耦：模型框架负责推理
 </details>
 
 <a id="projects"></a>
+<a id="使用-manimux-开展真机实验的项目"></a>
 
-## 使用 ManiMux 开展真机实验的项目
+## 🤖 使用 ManiMux 开展真机实验的项目
 
 <sub>基于 ManiMux 完成物理真机部署与评测的研究工作 · 如果你的论文或项目使用了 ManiMux 进行真机实验，欢迎提交 <a href="https://github.com/SII-LiuLab/manimux/pulls">PR</a> 或 <a href="https://github.com/SII-LiuLab/manimux/issues">Issue</a> 收录展示！</sub>
 
