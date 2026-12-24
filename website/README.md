@@ -39,7 +39,13 @@ are needed to build it.
 
 ## RoboGUI tutorial
 
-Open `/tutorial.html` on the preview server. The tutorial uses local assets, a
+Open `/tutorial.html` to choose a mode. The README links to
+[`?mode=demo`](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo) for **Prepare Run** and
+[`?mode=experiment`](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment) for **Prepare Experiment**.
+Both stop at **Activate Warmup**. **Back to setup** restores the mode picker.
+Missing and unrecognized modes open the picker directly.
+
+The tutorial uses local assets, a
 scripted two-arm reach and simulated request times. It never contacts a runtime,
 a model or a robot. Scores and notes live in the current page until reload.
 

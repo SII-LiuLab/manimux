@@ -1309,7 +1309,10 @@ async function boot() {
     positionHelp();
     requestScene();
   });
-  refresh();
+  // README links select a simulated mode. Warmup and Start stay manual.
+  const entry = new URLSearchParams(location.search).get("mode");
+  if (entry === "demo" || entry === "experiment") prepare(entry === "experiment");
+  else refresh();
 }
 boot().catch((error) => {
   console.error(error);
