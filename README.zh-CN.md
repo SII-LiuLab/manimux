@@ -32,8 +32,7 @@
 
 <a id="从-prompt-开始"></a>
 
-> ### ![从 Prompt 开始](assets/start-with-prompts.zh-CN.svg)
->
+> [!IMPORTANT]
 > 任选一段，复制到 Coding Agents。
 >
 > **[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · 试跑一次，不打分

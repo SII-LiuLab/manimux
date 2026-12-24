@@ -32,8 +32,7 @@
 
 <a id="start-with-prompts"></a>
 
-> ### ![Start with Prompts](assets/start-with-prompts.svg)
->
+> [!IMPORTANT]
 > Copy one of these prompts into Coding Agents.
 >
 > **[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · No scoring
