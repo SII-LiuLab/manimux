@@ -30,9 +30,9 @@
 
 ## 快速开始
 
-### 从 Prompt 开始
+<a id="从-prompt-开始"></a>
 
-任选一段，复制到 Coding Agents。
+![从 Prompt 开始。任选一段，复制到 Coding Agents。](assets/start-with-prompts.zh-CN.svg)
 
 **[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · 试跑一次，不打分
 

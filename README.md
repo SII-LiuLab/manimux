@@ -30,9 +30,9 @@
 
 ## Quick Start
 
-### Start with Prompts
+<a id="start-with-prompts"></a>
 
-Copy one of these prompts into Coding Agents.
+![Start with Prompts — Copy one of these prompts into Coding Agents.](assets/start-with-prompts.svg)
 
 **[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · No scoring
 
