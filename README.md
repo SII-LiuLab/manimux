@@ -8,10 +8,7 @@
 
 <p>
   <a href="https://sii-liulab.github.io/manimux/"><strong>Website</strong></a> ·
-  <a href="https://sii-liulab.github.io/manimux/tutorial.html"><strong>Interactive Tutorial</strong></a> ·
-  <a href="#quick-start"><strong>Quick Start</strong></a> ·
-  <a href="#feature-matrix"><strong>Ecosystem</strong></a> ·
-  <a href="#projects"><strong>Projects</strong></a> ·
+  <a href="https://sii-liulab.github.io/manimux/guideline.html"><strong>Guidebook</strong></a> ·
   <a href="README.zh-CN.md"><strong>简体中文</strong></a>
 </p>
 

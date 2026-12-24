@@ -7,11 +7,8 @@
 </p>
 
 <p>
-  <a href="https://sii-liulab.github.io/manimux/"><strong>网站</strong></a> ·
-  <a href="https://sii-liulab.github.io/manimux/tutorial.html"><strong>交互式教程</strong></a> ·
-  <a href="#快速开始"><strong>快速开始</strong></a> ·
-  <a href="#feature-matrix"><strong>全栈生态</strong></a> ·
-  <a href="#projects"><strong>真机项目</strong></a> ·
+  <a href="https://sii-liulab.github.io/manimux/"><strong>项目主页</strong></a> ·
+  <a href="https://sii-liulab.github.io/manimux/guideline.html"><strong>部署指南</strong></a> ·
   <a href="README.md"><strong>English</strong></a>
 </p>
 
