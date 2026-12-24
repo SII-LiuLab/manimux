@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="202" height="32" viewBox="0 0 202 32" lang="en" role="img" aria-labelledby="title">
+  <title id="title">Start with Prompts</title>
+  <style>
+    text { font: 600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "PingFang SC", "Microsoft YaHei", Arial, sans-serif }
+    .water { stop-color: #006df5 }
+    .teal { stop-color: #007e9d }
+    .wood { stop-color: #008546 }
+    @media (prefers-color-scheme: dark) {
+      .water { stop-color: #46b6ff }
+      .teal { stop-color: #22e0ea }
+      .wood { stop-color: #48ee90 }
+    }
+  </style>
+  <defs>
+    <linearGradient id="heading">
+      <stop class="water"/>
+      <stop offset=".5" class="teal"/>
+      <stop offset="1" class="wood"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(0 8)" fill="none" stroke="url(#heading)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M3.25 1.75h9.5a1.75 1.75 0 0 1 1.75 1.75v7a1.75 1.75 0 0 1-1.75 1.75H7.5l-3.25 2.5v-2.5h-1a1.75 1.75 0 0 1-1.75-1.75v-7a1.75 1.75 0 0 1 1.75-1.75Z"/>
+    <path d="M8 4.5v2.8M8 9.65v.1" stroke="#009dc1"/>
+  </g>
+  <text x="24" y="22" fill="url(#heading)">Start with Prompts</text>
+</svg>
