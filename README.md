@@ -30,34 +30,35 @@
 
 ## Quick Start
 
-> [!IMPORTANT]
-> Copy one of these prompts into Coding Agents.
->
-> **[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · No scoring
->
-> ```text
-> Use my local copy of https://github.com/SII-LiuLab/manimux or clone it.
-> Set up and start RoboGUI and the example-synthetic runtime without hardware.
-> Verify both services are ready, then send me the local RoboGUI URL.
-> Walk me through one unscored demo from Prepare Run to Finish rollout.
-> ```
->
-> **[Experiment](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment)** · Score each trial
->
-> ```text
-> Use my local copy of https://github.com/SII-LiuLab/manimux or clone it.
-> Help me plan a scored experiment. Check my configs first and ask only about
-> missing tasks, methods, layouts, repeats per layout, or scoring rules.
-> Build and validate the experiment list. Show trial counts by task and in total.
-> Show me how to run and score my first trial with Prepare Experiment.
-> I’ll operate the robot.
-> ```
->
-> ### Before you start, take a quick tour of the RoboGUI Console
->
-> https://github.com/user-attachments/assets/260068ef-170c-4986-9042-08769c8e5cea
->
-> Want to try it yourself? [Click here](https://sii-liulab.github.io/manimux/tutorial.html)
+### Start with Prompts
+
+Copy one of these prompts into Coding Agents.
+
+**[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · No scoring
+
+```text
+Use my local copy of https://github.com/SII-LiuLab/manimux or clone it.
+Set up and start RoboGUI and the example-synthetic runtime without hardware.
+Verify both services are ready, then send me the local RoboGUI URL.
+Walk me through one unscored demo from Prepare Run to Finish rollout.
+```
+
+**[Experiment](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment)** · Score each trial
+
+```text
+Use my local copy of https://github.com/SII-LiuLab/manimux or clone it.
+Help me plan a scored experiment. Check my configs first and ask only about
+missing tasks, methods, layouts, repeats per layout, or scoring rules.
+Build and validate the experiment list. Show trial counts by task and in total.
+Show me how to run and score my first trial with Prepare Experiment.
+I’ll operate the robot.
+```
+
+### Before you start, take a quick tour of the RoboGUI Console
+
+https://github.com/user-attachments/assets/260068ef-170c-4986-9042-08769c8e5cea
+
+Want to try it yourself? [Click here](https://sii-liulab.github.io/manimux/tutorial.html)
 
 <a id="start-the-services-by-hand"></a>
 <a id="dream-1-hosted-inference"></a>

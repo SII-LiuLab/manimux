@@ -30,33 +30,34 @@
 
 ## 快速开始
 
-> [!IMPORTANT]
-> 任选一段，复制到 Coding Agents。
->
-> **[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · 试跑一次，不打分
->
-> ```text
-> 优先用本地的 ManiMux 仓库，没有就克隆 https://github.com/SII-LiuLab/manimux
-> 请帮我配好环境，用 example-synthetic 在本地启动 RoboGUI 和运行时，不连接真机。
-> 确认两个服务都已就绪后，发我 RoboGUI 的本地访问地址。
-> 带我从 Prepare Run 跑到 Finish rollout，完成一次不打分的 Demo。
-> ```
->
-> **[Experiment](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment)** · 正式实验，逐次评分
->
-> ```text
-> 优先用本地的 ManiMux 仓库，没有就克隆 https://github.com/SII-LiuLab/manimux
-> 请帮我设计一组正式实验。先看已有配置，只问我还缺的信息，
-> 包括任务、对比方法、布局、每个布局的重复次数和评分标准。
-> 生成并检查实验列表，告诉我每项任务的试验次数和总次数。
-> 带我用 Prepare Experiment 完成第一次试验并保存评分。真机由我操作。
-> ```
->
-> ### 开始之前，建议先熟悉 RoboGUI Console
->
-> https://github.com/user-attachments/assets/260068ef-170c-4986-9042-08769c8e5cea
->
-> 想自己试试？[点击这里](https://sii-liulab.github.io/manimux/tutorial.html)
+### 从 Prompt 开始
+
+任选一段，复制到 Coding Agents。
+
+**[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · 试跑一次，不打分
+
+```text
+优先用本地的 ManiMux 仓库，没有就克隆 https://github.com/SII-LiuLab/manimux
+请帮我配好环境，用 example-synthetic 在本地启动 RoboGUI 和运行时，不连接真机。
+确认两个服务都已就绪后，发我 RoboGUI 的本地访问地址。
+带我从 Prepare Run 跑到 Finish rollout，完成一次不打分的 Demo。
+```
+
+**[Experiment](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment)** · 正式实验，逐次评分
+
+```text
+优先用本地的 ManiMux 仓库，没有就克隆 https://github.com/SII-LiuLab/manimux
+请帮我设计一组正式实验。先看已有配置，只问我还缺的信息，
+包括任务、对比方法、布局、每个布局的重复次数和评分标准。
+生成并检查实验列表，告诉我每项任务的试验次数和总次数。
+带我用 Prepare Experiment 完成第一次试验并保存评分。真机由我操作。
+```
+
+### 开始之前，建议先熟悉 RoboGUI Console
+
+https://github.com/user-attachments/assets/260068ef-170c-4986-9042-08769c8e5cea
+
+想自己试试？[点击这里](https://sii-liulab.github.io/manimux/tutorial.html)
 
 <details>
 <summary><strong>更多 Prompt · 查看试验计划、修改次数、准备真机部署</strong></summary>
