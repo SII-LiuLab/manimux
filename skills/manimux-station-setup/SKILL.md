@@ -8,13 +8,18 @@ description: Bind a supported robot, cameras, device SDKs and model paths to a l
 Never start hardware services, connect controllers or cause motion without explicit permission.
 Driver construction can touch hardware even with `execute: false`.
 
-1. Read `manimux/configs/local/station.yaml` if present, then the relevant assembly,
-   [station template](references/station.md) and calibration. Use read-only OS
-   listings if needed. Route missing drivers to [development](../manimux-development/SKILL.md).
-2. Confirm only unresolved mappings. Bus order cannot establish which arm is left.
-   Trace each camera from physical serial through component, stream and sensor to
-   `policy.adapter.camera_map`. RoboGUI pane order does not set model input order.
-   Never invent calibration values, change networking or kill processes to pass a check.
+1. Discover before asking. Read any private `manimux/configs/local/station.yaml`,
+   assembly, driver, [station template](references/station.md) and calibration.
+   Identify how each arm is controlled (CAN, dedicated or shared controller IP,
+   serial or SDK). Check local interface and USB inventories without opening
+   devices, probing hosts or changing networking. Template values are examples.
+2. Match arm identities and camera serials against saved bindings, device aliases
+   and calibration. Trace each view through its stream to `policy.adapter.camera_map`.
+   Show proposed mappings with their evidence together for confirmation before
+   saving new bindings. If ambiguous, list the candidates and ask only for the
+   missing physical association. Bus order and GUI pane order prove neither side
+   nor view. Never invent calibration or kill a process to pass a check. Route
+   missing drivers to [development](../manimux-development/SKILL.md).
 3. Preserve unrelated bindings in the private station file. Keep robot SDK and
    model environments [separate](references/environments.md). Leave action semantics,
    control timing and execution flags in the experiment.

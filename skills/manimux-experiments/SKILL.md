@@ -20,13 +20,17 @@ a derived inventory and belongs only to explicit index maintenance.
 
 ## Design a comparison
 
-- Agree on the task, methods, scoring milestones, initial pose, layouts, repeats,
-  stopping rule and storage root. Ask only about decisions missing from the request
-  and existing files. A free rollout uses `--config` without a study interview.
+- Start with the study design. Reuse the user's requirements and existing files.
+  Ask together for missing tasks, methods per task, layout IDs and repeats per
+  condition, scoring, initial pose, stopping rule and storage root. A free rollout
+  uses `--config` without a study interview.
 - Keep prompts and versioned rubrics in task YAML, model and inference settings
   in variants, and layout subsets, repeats and `recording.root` in the
   [list](../../manimux/configs/lists/README.md). Keep private variants and lists
   under `manimux/configs/experiments_local/`. Use new variant IDs for changed conditions.
+- Build one list entry per requested task and method. Preserve unequal layout
+  sets and repeat counts. Inspect the list and report trials per task and in total
+  by summing each entry's layout count × repeats.
 - Compare the resolved plan before attributing a difference to one algorithm.
   Check control frequency, nominal running time, action spacing, executor and
   execution mode. Verify checkpoint, prompt, pose, [reference layouts](references/reference-images.md)

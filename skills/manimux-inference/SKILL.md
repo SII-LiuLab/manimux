@@ -17,9 +17,22 @@ Never start hardware services, connect a robot or cause motion without explicit 
 - Separate documented support from a live backend's `HELLO.capabilities.sampling_modes`
   where applicable. If no live evidence is available, say so. Never silently
   substitute a sampler or start a service to answer a question.
-- For a new checkpoint, verify normalization, camera order, action representation,
-  timing and horizon against the training contract. Use [development](../manimux-development/SKILL.md)
-  for a missing adapter or backend.
+- For a new checkpoint, compare available training metadata with the inference
+  code, adapter and resolved recipe. Check preprocessing, camera order, state,
+  normalization, action units/frame, joint and gripper conventions, timing and
+  horizon. Surface missing evidence and resolve mismatches before launch. Use
+  [development](../manimux-development/SKILL.md) for a missing adapter or backend.
+
+## First trial with a checkpoint
+
+For a free demo, resolve a single `--config`. For a study, review its selected
+recipe. When compatible and no strategy is specified,
+propose Serial with the full trained horizon and the direct executor (see
+[YAM π0.5](../../manimux/configs/experiments/example-yam-pi05/put_bottles/serial.yaml)).
+Preserve the verified cadence, motion limits and any required executor or chunk
+cap. Explain deviations. Before the first run or after a contract change, show
+the effective settings and ask the user to confirm the training and inference
+match. This review does not authorize hardware access.
 
 ## Change a strategy
 

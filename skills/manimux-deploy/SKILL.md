@@ -19,6 +19,10 @@ Neither requires a station, weights or a study interview.
 1. Reuse the [station](../manimux-station-setup/SKILL.md) and matching
    [model runbook](../manimux-inference/references/deployment/). For a free rollout,
    use one `--config`. For a [study](../manimux-experiments/SKILL.md), use `--config-list`.
+   A list offers both **Prepare Run** (unscored practice) and **Prepare Experiment**
+   (layout and repeat tracked, valid scores count toward study progress).
+   Apply the [first-trial review](../manimux-inference/SKILL.md#first-trial-with-a-checkpoint)
+   for a new or changed checkpoint, adapter or action contract.
 2. Inspect the effective configuration once. Reuse a current result for unchanged
    inputs. Run the applicable disconnected camera and local model or engine `--check`
    in their own environments. For hosted APIs, check the required environment variable
