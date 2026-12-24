@@ -31,7 +31,7 @@
 ## Quick Start
 
 > [!IMPORTANT]
-> Copy one of these prompts into Codex or Claude Code.
+> Copy one of these prompts into Coding Agents.
 >
 > **[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · No scoring
 >

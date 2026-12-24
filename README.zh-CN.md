@@ -31,7 +31,7 @@
 ## 快速开始
 
 > [!IMPORTANT]
-> 任选一段，复制到 Codex 或 Claude Code。
+> 任选一段，复制到 Coding Agents。
 >
 > **[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · 试跑一次，不打分
 >
