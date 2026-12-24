@@ -30,53 +30,35 @@
 
 ## Quick Start
 
-Choose **[Prepare Run ↗](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** for an unscored demo or **[Prepare Experiment ↗](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment)** to score a trial. Both run in your browser without installation or a robot.
+### Start with Prompts
 
-<details>
-<summary><strong>Practice a scored trial in this README</strong></summary>
+Copy one of these prompts into Coding Agents.
 
-You chose **Prepare Experiment** · near · repeat 1. Click each control to reveal the next step. This example saves nothing.
+**[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · No scoring
 
-<details>
-<summary><strong>Activate Warmup</strong></summary>
+```text
+Use my local copy of https://github.com/SII-LiuLab/manimux or clone it.
+Set up and start RoboGUI and the example-synthetic runtime without hardware.
+Verify both services are ready, then send me the local RoboGUI URL.
+Walk me through one unscored demo from Prepare Run to Finish rollout.
+```
 
-The arms stay still. The first request took 820 ms. The last three took 71, 73 and 72 ms.
+**[Experiment](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment)** · Score each trial
 
-<details>
-<summary><strong>Start rollout</strong></summary>
+```text
+Use my local copy of https://github.com/SII-LiuLab/manimux or clone it.
+Help me plan a scored experiment. Check my configs first and ask only about
+missing tasks, methods, layouts, repeats per layout, or scoring rules.
+Build and validate the experiment list. Show trial counts by task and in total.
+Show me how to run and score my first trial with Prepare Experiment.
+I’ll operate the robot.
+```
 
-Both grippers reach their targets. Both rings turn green.
+### Before you start, take a quick tour of the RoboGUI Console
 
-<details>
-<summary><strong>Finish rollout</strong></summary>
+https://github.com/user-attachments/assets/260068ef-170c-4986-9042-08769c8e5cea
 
-Suppose you selected **Not completed** by mistake.
-
-<details>
-<summary><strong>Save evaluation</strong></summary>
-
-Your score of 0 counts as one trial. Progress is **1/8**. You can correct the score without repeating the trial.
-
-<details>
-<summary><strong>Edit last evaluation</strong></summary>
-
-Choose **Completed** and **Save evaluation**. The score changes from 0 to 1. Progress stays at **1/8** because you corrected the same trial.
-
-</details>
-</details>
-</details>
-</details>
-</details>
-</details>
-
-> [!IMPORTANT]
-> **Paste this into Codex or Claude Code to get started locally.**
->
-> ```text
-> Use my existing checkout of https://github.com/SII-LiuLab/manimux or clone it.
-> Set up RoboGUI and run the example-synthetic study locally without hardware.
-> Send me the local URL. Walk me through scoring one trial and finding the result.
-> ```
+Want to try it yourself? [Click here](https://sii-liulab.github.io/manimux/tutorial.html)
 
 <a id="start-the-services-by-hand"></a>
 <a id="dream-1-hosted-inference"></a>

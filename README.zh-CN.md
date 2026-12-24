@@ -30,53 +30,34 @@
 
 ## 快速开始
 
-点击 **[Prepare Run ↗](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** 试跑一次，不打分。点击 **[Prepare Experiment ↗](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment)** 体验实验评分。两种模式都在浏览器中模拟，无需安装或连接机器人。
+### 从 Prompt 开始
 
-<details>
-<summary><strong>留在 README 里，点一遍实验流程</strong></summary>
+任选一段，复制到 Coding Agents。
 
-已选择 **Prepare Experiment**，布局为 near，这是第 1 次试验。依次点击按钮展开下一步，练习不会保存数据。
+**[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · 试跑一次，不打分
 
-<details>
-<summary><strong>Activate Warmup</strong> · 预热</summary>
+```text
+优先用本地的 ManiMux 仓库，没有就克隆 https://github.com/SII-LiuLab/manimux
+请帮我配好环境，用 example-synthetic 在本地启动 RoboGUI 和运行时，不连接真机。
+确认两个服务都已就绪后，发我 RoboGUI 的本地访问地址。
+带我从 Prepare Run 跑到 Finish rollout，完成一次不打分的 Demo。
+```
 
-双臂保持静止。第一次请求耗时 820 ms，最近三次分别是 71、73、72 ms。
+**[Experiment](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment)** · 正式实验，逐次评分
 
-<details>
-<summary><strong>Start rollout</strong> · 开始执行</summary>
+```text
+优先用本地的 ManiMux 仓库，没有就克隆 https://github.com/SII-LiuLab/manimux
+请帮我设计一组正式实验。先看已有配置，只问我还缺的信息，
+包括任务、对比方法、布局、每个布局的重复次数和评分标准。
+生成并检查实验列表，告诉我每项任务的试验次数和总次数。
+带我用 Prepare Experiment 完成第一次试验并保存评分。真机由我操作。
+```
 
-两个夹爪都到达了目标位置，两个圆环都变绿了。
+### 开始之前，建议先熟悉 RoboGUI Console
 
-<details>
-<summary><strong>Finish rollout</strong> · 结束试验</summary>
+https://github.com/user-attachments/assets/260068ef-170c-4986-9042-08769c8e5cea
 
-假设你把结果误选成了 **Not completed**。
-
-<details>
-<summary><strong>Save evaluation</strong> · 保存评分</summary>
-
-已保存 0 分，进度是 **1/8**。这时发现选错了，可以修改刚才的评分。
-
-<details>
-<summary><strong>Edit last evaluation</strong> · 修改上一次评分</summary>
-
-改选 **Completed**，再点 **Save evaluation**。分数从 0 变成 1。改的是同一次试验，进度仍然是 **1/8**。
-
-</details>
-</details>
-</details>
-</details>
-</details>
-</details>
-
-> [!IMPORTANT]
-> **在 Codex 或 Claude Code 里粘贴这段话，开始本地实验。**
->
-> ```text
-> 请使用已有的 ManiMux 仓库。若没有，请克隆 https://github.com/SII-LiuLab/manimux
-> 帮我配置环境，启动 RoboGUI 和 example-synthetic 合成实验，不连接任何硬件。
-> 把本地访问地址发给我，带我完成第一次评分，再告诉我结果保存在哪里。
-> ```
+想自己试试？[点击这里](https://sii-liulab.github.io/manimux/tutorial.html)
 
 <details>
 <summary><strong>更多 Prompt · 查看试验计划、修改次数、准备真机部署</strong></summary>
