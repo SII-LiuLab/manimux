@@ -97,6 +97,7 @@ i{background:#7c90a1;height:1px;flex:1;position:relative;margin-bottom:24px}
 i:after{content:"";position:absolute;right:0;top:-3.5px;border:solid #7c90a1;border-width:1px 1px 0 0;transform:rotate(45deg);width:7px;height:7px}
 .decision-text{min-height:182px}
 .decision-text p{margin:9px 0 12px}
+.tutorial-links{display:flex;flex-wrap:wrap;gap:8px 24px}
 .link{font-size:15px;color:var(--accent);font-weight:720}
 .lineup{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;margin:30px auto 0}
 .lineup button{padding:12px 4px 18px;font-size:13px;font-weight:720;letter-spacing:-.014em;line-height:1.15;color:#46515d;border-bottom:2px solid transparent}

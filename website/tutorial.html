@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Interactive RoboGUI tutorial · ManiMux</title>
+    <meta
+      name="description"
+      content="Practice a RoboGUI demo and a scored experiment with two simulated YAM arms. Warm up the policy, run a rollout and revise your first score."
+    />
+    <link rel="icon" type="image/svg+xml" href="assets/mark.svg" />
+    <link rel="stylesheet" href="assets/tutorial/tour.css" />
+    <link rel="preload" as="font" type="font/woff" href="assets/tutorial/robo-inter.woff" crossorigin />
+    <link rel="preload" as="fetch" href="assets/tutorial/yam.bin" crossorigin />
+    <link rel="modulepreload" href="assets/tutorial/scene.js" />
+    <link rel="license" href="assets/tutorial/NOTICES.txt" />
+    <script type="module" src="assets/tutorial/tour.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="index.html#robogui"
+        ><img width="24" height="24" src="assets/mark.svg" alt="" />ManiMux</a
+      >
+      <h1>RoboGUI tutorial</h1>
+      <span>Simulation only<span class="wide"> · Scores reset on reload</span></span>
+      <a class="docs" href="guideline.html#2-robogui" target="_blank" rel="noopener">Guide ↗</a>
+    </header>
+    <noscript>Enable JavaScript to practice a rollout or open the RoboGUI guide above.</noscript>
+    <p id="loading" role="status" hidden>Loading the simulated YAM arms…</p>
+    <main id="mm-yam-warmup" hidden>
+      <div class="mm-main" data-mode="setup">
+        <div class="stage">
+          <canvas
+            id="mg-robot"
+            role="img"
+            aria-label="YAM dual-arm URDF. Drag to orbit the synthetic workcell."
+          ></canvas>
+          <aside class="streams" aria-label="Camera and policy overlays">
+            <div class="manimux-camera-panel">
+              <div class="lens overhead"><strong>Top · Waiting</strong></div>
+              <div class="lens"><strong>Left wrist · Waiting</strong></div>
+              <div class="lens"><strong>Right wrist · Waiting</strong></div>
+            </div>
+            <section class="manimux-chunk-panel">
+              <div class="manimux-chunk-title"><strong>Action chunks</strong><span>SERIAL</span></div>
+
+              <div class="manimux-chunk-lane empty">
+                <div class="manimux-chunk-lane-head">
+                  <strong>A · —</strong>
+                  <span>waiting</span>
+                </div>
+                <div class="manimux-chunk-track">
+                  <div class="manimux-gripper-strip upper"></div>
+                  <div class="manimux-chunk-cells">
+                    <span class="manimux-chunk-empty">waiting for inference</span>
+                  </div>
+                  <div class="manimux-gripper-strip lower"></div>
+                </div>
+              </div>
+              <div class="manimux-chunk-spacer"></div>
+              <div class="manimux-chunk-lane emptyreverse">
+                <div class="manimux-chunk-lane-head">
+                  <strong>B · —</strong>
+                  <span>waiting</span>
+                </div>
+                <div class="manimux-chunk-track">
+                  <div class="manimux-gripper-strip upper"></div>
+                  <div class="manimux-chunk-cells">
+                    <span class="manimux-chunk-empty">waiting for inference</span>
+                  </div>
+                  <div class="manimux-gripper-strip lower"></div>
+                </div>
+              </div>
+
+              <div class="manimux-chunk-legend">
+                <span><i style="background: #7c3aed"></i>executed</span>
+                <span
+                  ><i style="background: #a78bfa; box-shadow: 0 0 5px rgba(167, 139, 250, 0.9)"></i>current</span
+                >
+                <span
+                  ><i style="background: repeating-linear-gradient(135deg, #f59e0b 0 3px, #9a5d08 3px 6px)"></i
+                  >trimmed latency</span
+                >
+                <span
+                  ><i style="background: repeating-linear-gradient(135deg, #38bdf8 0 3px, #075985 3px 6px)"></i
+                  >handoff skip</span
+                >
+                <span><i style="background: #f59e0b"></i>handoff wait</span>
+                <span><i style="border: 2px solid #94a3b8; background: transparent"></i>condition</span>
+                <span><i style="border: 1px solid #4b5565"></i>future</span>
+                <span class="manimux-gripper-legend">
+                  <span class="manimux-gripper-legend-icon"><i></i></span>
+                  Left arm gripper state · action · Right arm gripper state
+                </span>
+              </div>
+            </section>
+            <div id="mg-warmnotice" class="manimux-warmup-notice" hidden>Warmup preview · no execution</div>
+            <div id="mg-latency" class="manimux-warmup-timing" hidden>
+              <div class="latency-head"><span id="mg-samples"></span><strong id="mg-lastms"></strong></div>
+              <svg
+                id="mg-spark"
+                role="img"
+                aria-label="Simulated end-to-end latency per warmup request in milliseconds"
+                hidden
+              ></svg>
+            </div>
+          </aside>
+          <button type="button" class="reopen" id="mg-reopen" hidden>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3l-1 1v1m0 3v.1" />
+            </svg>
+            Show guide
+          </button>
+        </div>
+        <div class="panel">
+          <div class="bar">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M6 18a5 5 0 0 1-.4-10A7 7 0 0 1 19 10a4 4 0 0 1-1 8H6M9 12l2 2 4-4" />
+            </svg>
+            <span>MANIMUX · ROBOGUI</span>
+            <button type="button" id="mg-settings" aria-label="Viewer settings" aria-expanded="false">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M5 2v4m0 5v11M3 6h4v5H3zM12 2v12m0 5v3m-2-8h4v5h-4zM19 2v6m0 5v9M17 8h4v5h-4z" />
+              </svg>
+            </button>
+            <div id="mg-menu" hidden>
+              <button type="button" class="action blue" id="mg-reset">Reset View</button>
+              <label><input type="checkbox" id="mg-guideon" checked /> Show guide</label>
+              <label><input type="checkbox" id="mg-grid" checked /> Show grid</label>
+              <label><input type="checkbox" id="mg-motion" checked /> Animate motion</label>
+            </div>
+          </div>
+          <div class="contents">
+            <div id="mg-status" role="status">🟡 Runtime service ready · ready for next Prepare</div>
+            <div class="task-title">📋 Synthetic reach demonstration.</div>
+            <label class="shortcuts"><input type="checkbox" id="mg-keys" checked /> Enable letter shortcuts</label>
+            <div class="group" id="mg-controls">
+              <button type="button" class="legend" aria-expanded="true">
+                Run controls<svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 16l9-9 9 9" />
+                </svg>
+              </button>
+              <div class="group-body">
+                <button class="action blue" id="mg-warmup" type="button" disabled hidden data-hot="U">
+                  Activate Warmup
+                </button>
+                <b id="mg-warmstate" hidden></b>
+                <button class="action blue" id="mg-start" type="button" disabled data-hot="Enter">
+                  Start rollout
+                </button>
+                <button class="action gray" id="mg-pause" type="button" disabled data-hot="P">Pause / Hold</button>
+                <button class="action red" id="mg-finish" type="button" disabled data-hot="F">
+                  Finish &amp; Home
+                </button>
+                <button class="action indigo" id="mg-back" type="button" hidden>Back to setup</button>
+              </div>
+            </div>
+            <div id="mg-receipt" hidden>
+              <div id="mg-receiptline"></div>
+              <button type="button" id="mg-edit" class="action indigo">Edit last evaluation</button>
+            </div>
+            <div class="group" id="mg-setup">
+              <button type="button" class="legend" aria-expanded="true">
+                Trial setup<svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 16l9-9 9 9" />
+                </svg>
+              </button>
+              <div class="group-body">
+                <div class="setup-explain" id="mg-description">
+                  <b>Prepare Run</b> starts a free rollout without scoring.<br />Choose a <b>Layout</b>, then click
+                  <b>Prepare Experiment</b> to record a scored trial.
+                </div>
+                <div class="setup-explain" id="mg-ready" hidden></div>
+                <div id="mg-config">Synthetic - Serial · direct</div>
+                <div class="setup-fields">
+                  <div class="field">
+                    <label for="mg-task">Task</label>
+                    <div class="selectwrap">
+                      <select id="mg-task">
+                        <option>Synthetic reach demonstration.</option></select
+                      ><svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M6 9l6-6 6 6M6 15l6 6 6-6" />
+                      </svg>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="mg-method">Method /<br />Config</label>
+                    <div class="selectwrap">
+                      <select id="mg-method">
+                        <option value="serial">Synthetic - Serial</option>
+                        <option value="async">Synthetic - Async</option></select
+                      ><svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M6 9l6-6 6 6M6 15l6 6 6-6" />
+                      </svg>
+                    </div>
+                  </div>
+                  <div class="field" id="mg-layoutrow">
+                    <label for="mg-layout">Layout</label>
+                    <div class="selectwrap">
+                      <select id="mg-layout">
+                        <option>near</option>
+                        <option>far</option></select
+                      ><svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M6 9l6-6 6 6M6 15l6 6 6-6" />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <b id="mg-repeat">Layout near · Repeat 1/2</b>
+                <section id="mg-plan" aria-label="Study progress">
+                  <div class="plan-head">
+                    <b id="mg-remaining"></b><span id="mg-count" aria-live="polite"></span>
+                  </div>
+                  <div class="meter"><i id="mg-meter"></i></div>
+                  <div id="mg-plans"></div>
+                </section>
+                <div class="pair" id="mg-choice">
+                  <button type="button" class="action blue" data-hot="Z" id="mg-free">Prepare Run</button>
+                  <button type="button" class="action green" data-hot="X" id="mg-prepare">
+                    Prepare Experiment
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div id="mg-evaluation" class="group" hidden>
+              <button type="button" class="legend" aria-expanded="true">
+                Evaluation<svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 16l9-9 9 9" />
+                </svg>
+              </button>
+              <div class="group-body">
+                <div id="mg-evalstatus">🟡 Save a task result, or click Skip evaluation.</div>
+                <label class="field">Scoring<input type="text" value="Task · Synthetic reach" disabled /></label>
+                <div>Task result</div>
+                <div class="pair" id="mg-results">
+                  <button class="action gray result" type="button" id="mg-zero" aria-pressed="false">
+                    0.00 · Not completed
+                  </button>
+                  <button class="action gray result" type="button" id="mg-one" aria-pressed="false">
+                    1.00 · Completed
+                  </button>
+                </div>
+                <div id="mg-selection" role="status">Select a result.</div>
+                <div class="pair" id="mg-edit-actions">
+                  <button type="button" class="action blue" id="mg-save">Save evaluation</button>
+                  <button type="button" class="action indigo" id="mg-skip-score">Skip evaluation</button>
+                </div>
+                <label class="field"
+                  >Completion seconds from Start (optional)<input type="number" min="0" step="any" id="mg-seconds"
+                /></label>
+                <label class="field"
+                  >Invalid trial (exclude from results)<input type="checkbox" id="mg-invalid"
+                /></label>
+                <label class="field">Operator note<textarea id="mg-note" rows="2"></textarea></label>
+                <div class="group compact" id="mg-failure">
+                  <button type="button" class="legend" aria-expanded="false">
+                    Failure details (optional)<svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M3 16l9-9 9 9" />
+                    </svg>
+                  </button>
+                  <div class="group-body" id="mg-causes" hidden>
+                    <label class="field">Reviewer<input type="text" id="mg-reviewer" /></label>
+                    <label class="field">Replay / backtrack<input type="checkbox" /></label>
+                    <label class="field">Hold / stall<input type="checkbox" /></label>
+                    <label class="field">Collision<input type="checkbox" /></label>
+                    <label class="field">Drop / spill<input type="checkbox" /></label>
+                    <label class="field">Perception error<input type="checkbox" /></label>
+                    <label class="field">Policy / task error<input type="checkbox" /></label>
+                    <label class="field">Safety stop<input type="checkbox" /></label>
+                    <label class="field">Other<input type="checkbox" /></label>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="group secondary" id="mg-details">
+              <button type="button" class="legend" aria-expanded="false">
+                Run details<svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 16l9-9 9 9" />
+                </svg>
+              </button>
+              <div class="group-body" hidden>
+                <div class="field"><span>Robot</span><span>YAM · synthetic dual arm</span></div>
+                <div class="field"><span>Policy</span><span id="mg-policy">Synthetic - Serial</span></div>
+                <div class="field"><span>Action space</span><span>Joint positions · 2 × 7</span></div>
+                <div class="field"><span>Chunk</span><span>10 steps · 50 ms per step</span></div>
+                <div class="field"><span>Executor</span><span>direct</span></div>
+                <div class="field"><span>Inference</span><span id="mg-inference"></span></div>
+                <div class="field"><span>Step</span><span id="mg-step">0</span></div>
+                <div class="field"><span>Runtime</span><span id="mg-time">0.00 s</span></div>
+                <div class="field"><span>Episode</span><span id="mg-episode">—</span></div>
+              </div>
+            </div>
+            <div class="group secondary" id="mg-overlays" hidden>
+              <button type="button" class="legend" aria-expanded="false">
+                Overlay controls<svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 16l9-9 9 9" />
+                </svg>
+              </button>
+              <div class="group-body" hidden>
+                <label class="field">Predicted EE trajectory<input type="checkbox" id="mg-pred" /></label>
+                <label class="field">Achieved EE trail<input type="checkbox" id="mg-trail" /></label>
+                <label class="field">EE coordinate frames<input type="checkbox" id="mg-frames" /></label>
+                <button class="action gray" type="button" id="mg-clear">Clear trails</button>
+              </div>
+            </div>
+            <div class="group secondary" id="mg-records">
+              <button type="button" class="legend" aria-expanded="true">
+                Experiment records<svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 16l9-9 9 9" />
+                </svg>
+              </button>
+              <div class="group-body">
+                <div id="mg-recordtext" aria-live="polite">
+                  No recordings for this Task / Method / Initial pose.
+                </div>
+                <div class="selectwrap" id="mg-recordrow" hidden>
+                  <select id="mg-record" aria-label="Recorded experiment"></select
+                  ><svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M6 9l6-6 6 6M6 15l6 6 6-6" />
+                  </svg>
+                </div>
+                <button type="button" class="action gray" id="mg-refresh">Refresh records</button>
+                <button type="button" class="action blue" id="mg-rescore" hidden>Score selected experiment</button>
+                <button type="button" class="action indigo" id="mg-replay" hidden>
+                  Replay selected experiment
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tour" id="mg-coach" role="region" aria-label="RoboGUI guide">
+          <div class="topline">
+            <span class="tour-mark"
+              ><svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M6 18h12a3 3 0 1 0 0-6H6a3 3 0 1 1 0-6h13m-3-3 3 3-3 3M6 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0"
+                /></svg
+            ></span>
+            <span id="mg-badge">FIRST ROLLOUT</span>
+            <span id="mg-progress"></span>
+            <button type="button" id="mg-hide" aria-label="Hide guide">Hide</button>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            <div id="mg-title"></div>
+            <div id="mg-copy"></div>
+          </div>
+          <div id="mg-more" hidden></div>
+          <button type="button" id="mg-keep" hidden>Keep this score and continue</button>
+          <button type="button" id="mg-framework" aria-pressed="false">How this setup works</button>
+          <div class="tour-foot"><span id="mg-steps"></span><span id="mg-foot">Simulation only</span></div>
+        </div>
+        <div class="tip" id="mg-tip" hidden></div>
+      </div>
+    </main>
+  </body>
+</html>

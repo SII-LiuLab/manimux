@@ -7,11 +7,8 @@
 </p>
 
 <p>
-  Deploy <strong>20+ VLA / WAM / Omni-Action policies</strong>, <strong>Robot-Use Agents</strong> (<code>Fast-RUA</code>, <code>RPent</code>, <code>Ora</code>), <strong>high-throughput serving</strong> (<code>XPolicyLab</code>, <code>vLLM</code>, <code>SGLang</code>, <code>TRT-LLM</code>, <code>StarVLA</code>), and <strong>Cloud APIs</strong> (<code>Dream-1</code>, <code>WALL-OSS</code>, <code>Poke-Aurora</code>) across <strong>10+ robot embodiments</strong> with <strong>12+ real-time inference strategies</strong>.
-</p>
-
-<p>
   <a href="https://sii-liulab.github.io/manimux/"><strong>Website</strong></a> ·
+  <a href="https://sii-liulab.github.io/manimux/tutorial.html"><strong>Interactive Tutorial</strong></a> ·
   <a href="https://sii-liulab.github.io/manimux/guideline.html"><strong>Guide</strong></a> ·
   <a href="#quick-start"><strong>Quick Start</strong></a> ·
   <a href="#try-robogui-offline"><strong>Offline GUI</strong></a> ·
@@ -183,7 +180,9 @@ ManiMux decouples model/agent serving from hardware control: frameworks own infe
 
 ## Quick Start
 
-Requires **Python 3.11 or 3.12** and [**uv**](https://docs.astral.sh/uv/).
+[**Try RoboGUI in your browser**](https://sii-liulab.github.io/manimux/tutorial.html) to practice warmup, run a demo, and score or revise a trial. No installation or robot required.
+
+For local use, install **Python 3.11 or 3.12** and [**uv**](https://docs.astral.sh/uv/).
 
 <a id="try-robogui-offline"></a>
 
