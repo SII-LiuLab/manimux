@@ -62,6 +62,14 @@
 >
 > 想自己试试？[点击这里](https://sii-liulab.github.io/manimux/tutorial.html)
 
+## 动态
+
+- **2026-12** — 新增 [**Ora**](skills/manimux-inference/references/deployment/ora-yam.md)（**SGLang** / **TRT-LLM** 服务）、[**Fast-RUA**](skills/manimux-inference/references/deployment/fast-rua-yam.md)（本地 **vLLM** 规划智能体）、[**WALL-OSS API**](skills/manimux-inference/references/deployment/wall-yam.md)、[**RealMan RM65-6FB**](manimux/embodiments/arm/realman/README.md)、自适应 Async/TrainRTC 执行步长，以及 **Flash UMI (`ReClock`)**（[Retimed RTC](https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc) + [Sigmoid 衔接](https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff) + [关节速度前馈补偿](https://sii-liulab.github.io/manimux/guideline.html#position-lead)）。
+- **2026-11** — 集成 [**MolmoAct2**](skills/manimux-inference/references/deployment/molmoact2-yam.md)（CUDA Graph）、[**InternW0-Delta**](skills/manimux-inference/references/deployment/internw0-yam.md)、`VLASH`、双臂 [**Flexiv Rizon 4s + OmniGripper**](skills/manimux-inference/references/deployment/pi05-flexiv.md)、[**SmolVLA**](skills/manimux-inference/references/deployment/smolvla-offline.md) 与 [**LeRobotDataset v3** 导出](https://sii-liulab.github.io/manimux/guideline.html#lerobot-export)。
+- **2026-10** — 新增 [**ChunkTrust AHS**](https://sii-liulab.github.io/manimux/guideline.html#chunktrust)、[**Poke-Aurora**](https://sii-liulab.github.io/manimux/guideline.html#poke-api) 与 [**Dream-1**](manimux/configs/experiments/example-yam-dream1/README.md) 云端 API、[**Franka FR3 + Robotiq**](https://sii-liulab.github.io/manimux/guideline.html#franka-deployment)，以及 [**RPent**](https://sii-liulab.github.io/manimux/guideline.html#agent-integrations) 智能体（支持本地 **vLLM** / **Fast-RUA**、Codex、Claude Code）。
+
+---
+
 **没有真机？** 告诉 Agent「帮我准备 `example-synthetic`，给我 RoboGUI 和 Runtime 两条命令，由我自己启动。」
 
 <details>
@@ -93,15 +101,6 @@ uv run --locked --no-dev manimux run --config-list manimux/configs/lists/example
 ```
 
 打开 [RoboGUI](http://127.0.0.1:8086/)。合成示例没有相机，画面显示 **Waiting** 属于正常现象。在 **Trial setup** 里选 **Prepare Run**，再点 **Start rollout**，约 6 秒后会自动结束。想打分就先选布局，改用 **Prepare Experiment**。退出时先停 Runtime。
-
-</details>
-
-<details>
-<summary><strong>动态</strong></summary>
-
-- **2026-12** — 新增 [**Ora**](skills/manimux-inference/references/deployment/ora-yam.md)（**SGLang** / **TRT-LLM** 服务）、[**Fast-RUA**](skills/manimux-inference/references/deployment/fast-rua-yam.md)（本地 **vLLM** 规划智能体）、[**WALL-OSS API**](skills/manimux-inference/references/deployment/wall-yam.md)、[**RealMan RM65-6FB**](manimux/embodiments/arm/realman/README.md)、自适应 Async/TrainRTC 执行步长，以及 **Flash UMI (`ReClock`)**（[Retimed RTC](https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc) + [Sigmoid 衔接](https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff) + [关节速度前馈补偿](https://sii-liulab.github.io/manimux/guideline.html#position-lead)）。
-- **2026-11** — 集成 [**MolmoAct2**](skills/manimux-inference/references/deployment/molmoact2-yam.md)（CUDA Graph）、[**InternW0-Delta**](skills/manimux-inference/references/deployment/internw0-yam.md)、`VLASH`、双臂 [**Flexiv Rizon 4s + OmniGripper**](skills/manimux-inference/references/deployment/pi05-flexiv.md)、[**SmolVLA**](skills/manimux-inference/references/deployment/smolvla-offline.md) 与 [**LeRobotDataset v3** 导出](https://sii-liulab.github.io/manimux/guideline.html#lerobot-export)。
-- **2026-10** — 新增 [**ChunkTrust AHS**](https://sii-liulab.github.io/manimux/guideline.html#chunktrust)、[**Poke-Aurora**](https://sii-liulab.github.io/manimux/guideline.html#poke-api) 与 [**Dream-1**](manimux/configs/experiments/example-yam-dream1/README.md) 云端 API、[**Franka FR3 + Robotiq**](https://sii-liulab.github.io/manimux/guideline.html#franka-deployment)，以及 [**RPent**](https://sii-liulab.github.io/manimux/guideline.html#agent-integrations) 智能体（支持本地 **vLLM** / **Fast-RUA**、Codex、Claude Code）。
 
 </details>
 
