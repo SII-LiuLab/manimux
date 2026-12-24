@@ -89,7 +89,7 @@ repository root. They describe existing code and workflows, not permission to ru
 | Deploy an installed station, open RoboGUI, or inspect/stop managed services | [Deployment](../../manimux-deploy/SKILL.md) |
 | Integrate or review a component, policy client/adapter, runtime or RoboGUI feature | [Development](../SKILL.md) |
 | Bind an installation to local robots, cameras and SDKs | [Station setup](../../manimux-station-setup/SKILL.md) |
-| Track experiment progress, evaluate recorded rollouts, run PRM, or update experiment result tables | [Experiments](../../manimux-experiments/SKILL.md) |
+| Track experiment progress, evaluate recorded rollouts, or update experiment result tables | [Experiments](../../manimux-experiments/SKILL.md) |
 
 For a new integration, the Development skill maps each extension to its existing
 interface, owning directory, configuration and focused validation. Read its relevant

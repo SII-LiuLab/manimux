@@ -3,10 +3,10 @@
 The report entry point reads recorded attempts, saved human labels and existing
 trajectory metrics. It produces one self-contained HTML report per task, with
 SVG plots, comparison tables, attempt details and downloadable data. It does not
-run robots, policy inference or PRM inference.
+run robots or policy inference.
 
 The report opens with one wide Method comparison table per task containing
-Human, completion time, NLDLJ, NSPARC, left/right seam and all 11 PRM columns. An optional study register
+Human, completion time, NLDLJ, NSPARC, and left/right seam. An optional study register
 can supply the planned comparison rows.
 Handoff and 10/20/30-step similarity plots follow the table. Metric definitions,
 provenance, attempt details and downloads are collapsed below.
@@ -241,7 +241,7 @@ with the experiment for reproducibility. No timing labels are inferred for old e
   pairs. The common-window candidate summary remains separately under `candidate_overlap`.
 - Without execution evidence, imported artifacts remain candidate diagnostics with
   their original common-window cohort. These metrics describe references, not actual
-  physical motion. PRM results remain separately pending.
+  physical motion.
 
 
 Each study selects its own task indexes and cohorts. Example task names do not

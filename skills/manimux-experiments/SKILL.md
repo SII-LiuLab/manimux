@@ -1,6 +1,6 @@
 ---
 name: manimux-experiments
-description: Build, validate, launch, and evaluate a scaled ManiMux real-robot study (Mode 2: --config-list with tasks, scoring rubrics, layouts, repeats, and trajectory/PRM reports), and format the 4 standalone manual launch commands.
+description: Build, validate, launch, and evaluate a scaled ManiMux real-robot study (Mode 2: --config-list with tasks, scoring rubrics, layouts, repeats, and trajectory reports), and format the 4 standalone manual launch commands.
 ---
 
 # ManiMux Experiments (Mode 2: Scaled Real-Robot Study)
@@ -52,5 +52,5 @@ Always return **four labelled code blocks: `1. Camera`, `2. Model`, `3. RoboGUI`
 
 Experiment recordings are first-class research evidence — never delete raw episodes, rejected responses, or timing traces during cleanup.
 
-- **Evaluating saved trials:** Follow [Evidence & reporting](references/evidence-and-reporting.md), [HTML trajectory/smoothness reports](references/evaluation-reports.md) (`python -m manimux.evaluation --task-dir ...` for NLDLJ/NSPARC), [Human & seam metrics](references/human-and-seam.md), [PRM-as-a-Judge](references/prm.md), and [Record schemas](references/records.md). Identify cohorts from recorded config/rubric snapshots rather than current disk filenames, and report finalized, invalid, and missing trials transparently.
+- **Evaluating saved trials:** Follow [Evidence & reporting](references/evidence-and-reporting.md), [HTML trajectory/smoothness reports](references/evaluation-reports.md) (`python -m manimux.evaluation --task-dir ...` for NLDLJ/NSPARC), [Human & seam metrics](references/human-and-seam.md), and [Record schemas](references/records.md). Identify cohorts from recorded config/rubric snapshots rather than current disk filenames, and report finalized, invalid, and missing trials transparently.
 - **Explicit rollout deletion/retest:** Only when requested by the operator, inspect saved metadata and guide archival through RoboGUI's **Experiment records** panel (`_archive/deleted` with audit receipt and `.deleted` ID reservation, preserving undo and excluding archived rollouts from analysis).

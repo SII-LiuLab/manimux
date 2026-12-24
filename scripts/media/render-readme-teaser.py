@@ -927,7 +927,6 @@ def render_models_catalog() -> Image.Image:
                 ("Dream-1 API", "wood"),
                 ("WALL-OSS API", "wood"),
                 ("Poke-Aurora API", "wood"),
-                ("PRM-as-a-Judge (vLLM)", "water"),
             ],
         ),
         (

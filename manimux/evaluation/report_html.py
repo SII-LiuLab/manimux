@@ -105,17 +105,6 @@ METRIC_COLUMNS = [
     "R-Mean",
     "R-P95",
     "R-Max",
-    "M25",
-    "M50",
-    "M75",
-    "P-SR",
-    "MP",
-    "PPL",
-    "CRA",
-    "STR",
-    "DRR",
-    "FNS",
-    "SQS",
 ]
 
 
@@ -194,7 +183,7 @@ def experiment_rows(report):
 
 
 def experiment_table(rows):
-    lower = {"CRA", "STR", "Time(s)", "NLDLJ", "NSPARC"}
+    lower = {"Time(s)", "NLDLJ", "NSPARC"}
     headers = "".join(
         f"<th>{k} {'↓' if k.startswith(('L-', 'R-')) or k in lower else '↑'}</th>"
         for k in METRIC_COLUMNS

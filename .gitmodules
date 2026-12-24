@@ -2,9 +2,6 @@
 	path = third_party/XPolicyLab
 	url = https://github.com/Cuzyoung/XPolicyLab.git
 	branch = ziyang
-[submodule "PRM-as-a-Judge"]
-	path = third_party/PRM-as-a-Judge
-	url = https://github.com/YuyangLiu2003/PRM-as-a-Judge.git
 [submodule "StarVLA"]
 	path = third_party/StarVLA
 	url = https://github.com/GuHaomingcs/starVLA.git
