@@ -38,32 +38,15 @@
 - **2026-10** — 新增 [**ChunkTrust AHS**](https://sii-liulab.github.io/manimux/guideline.html#chunktrust)、[**Poke-Aurora**](https://sii-liulab.github.io/manimux/guideline.html#poke-api) 与 [**Dream-1**](manimux/configs/experiments/example-yam-dream1/README.md) 云端 API、[**Franka FR3 + Robotiq**](https://sii-liulab.github.io/manimux/guideline.html#franka-deployment)，以及 [**RPent**](https://sii-liulab.github.io/manimux/guideline.html#agent-integrations) 智能体（支持本地 **vLLM** / **Fast-RUA**、Codex、Claude Code）。
 
 > [!IMPORTANT]
-> **First Usage Instructions（首次使用指南）**
+> **用 Codex 或 Claude Code 配置实验**
 >
-> ManiMux 采用**半交互式（Human-in-the-Loop）工作流**：在仓库根目录打开 **Claude Code** 或 **Codex**，直接复制下方两条 Prompt 之一发送。Agent 会自动读取 [`AGENTS.md`](AGENTS.md) 与 `skills/`，严格按 **1. 机器人绑定 → 2. 模型配置 → 3. 推荐默认推理算法 → 4. 离线只读校验** 逐步推进，不确定的信息先与你确认（确保每一步你都清楚发生了什么），且**绝不会主动连接或移动真机**。
+> 在仓库根目录打开 Agent，直接描述需求。[操作指南](AGENTS.md)按任务选择检查项目。可以先试下面任意一句。
 >
-> **场景 1 · 跑 Demo / 自由试跑** *（无需配置评分与多布局进度；若暂无真机可直接填“无硬件离线预览”）*
-> ```text
-> 帮我在 [<你的机械臂型号，或“无硬件离线预览”>] 上用 [<模型或云端 API 名>] 跑一个 ManiMux Demo。请按顺序带我确认机器人绑定、模型配置和默认推荐的推理算法，不确定的地方先问我，完成离线校验后给我手动启动命令。
-> ```
+> - “离线查看 `example-synthetic`，每种方法计划做几次试验？”
+> - “把我的实验列表中 Serial 的每个布局改成 5 次，保留已有记录，告诉我计划总数。”
+> - “用现有 YAM 工位和 π₀.₅ 准备一次试跑。离线验证配置，给我手动启动命令。”
 >
-> **场景 2 · 做规模化对比实验** *（Agent 会进一步向你确认任务指令、对比算法、布局数、重复次数与评分标准）*
-> ```text
-> 帮我在 [<你的机械臂型号>] 上用 [<模型或云端 API 名>] 搭建一套 ManiMux 规模化对比实验。请按顺序带我确认机器人绑定、模型配置、推理算法以及实验方案（任务、布局数、重复次数与评分标准），不确定的地方先问我，完成离线校验后给我手动启动命令。
-> ```
->
-> **启动与操作：** 复制 Agent 回复中的 **4 条独立命令**（Agent 会自动展开为你本机已校验的绝对路径），分别在四个终端粘贴启动*（无硬件 `--demo` 仅需 1 条命令）*：
-> ```bash
-> # 1. Camera
-> /abs/runtime/bin/python -m manimux.servers.camera.server --config /abs/exp.yaml --local /abs/station.yaml
-> # 2. Model（托管云端 API 无需此终端）
-> PYTHONPATH=/abs/manimux /abs/model/bin/python -m manimux.servers.policy --config /abs/exp.yaml --local /abs/station.yaml
-> # 3. RoboGUI
-> /abs/runtime/bin/python -m manimux.robogui.dashboard --robot yam --host 127.0.0.1 --port 8086
-> # 4. Runtime（结束停机时务必先在此终端按 Ctrl-C）
-> /abs/runtime/bin/python -m manimux run --config /abs/exp.yaml --local /abs/station.yaml
-> ```
-> 手边备好物理急停，打开 **http://127.0.0.1:8086** 在 **RoboGUI** 中手动点击 **Prepare → Warmup → Start → Finish**。
+> 查看和编辑配置无需启动服务。连接真机或执行动作需要明确授权。上机时由操作员在 RoboGUI 中控制，确保物理急停触手可及。
 
 <a id="feature-matrix"></a>
 
@@ -221,14 +204,12 @@ uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml
 
 ### 3 · 真机部署（推荐：分四个终端手动启动后端）
 
-首次上机在 Git 忽略的私有 `station.yaml` 中绑定硬件与路径（[工位指南](skills/manimux-station-setup/references/station.md)），跑完只读体检（`inspect` / `--check` / `doctor`）后，分四个终端独立启动各后端服务（**停机时请先停终端 4 `Runtime`**）：
+首次使用时，按[工位指南](skills/manimux-station-setup/references/station.md)填写私有的 `station.yaml`。用 `inspect --summary` 查看生效配置，去掉 `--summary` 可查看完整输出。准备手动启动时，在对应环境中给下方相机和本地模型命令加上 `--check` 做离线检查。停机时先停终端 4 的 Runtime。
 
 ```bash
-# 首次创建私有工位配置并完成离线只读体检（不连接硬件）
-cp manimux/configs/local/yam_example.yaml manimux/configs/local/station.yaml
-uv run manimux inspect --config <experiment.yaml>
-uv run manimux doctor --config <experiment.yaml> \
-  --runtime-python <abs-runtime-env>/bin/python --policy-python <abs-model-env>/bin/python
+# 仅在尚无工位文件时复制模板。检查前先填好本机绑定。
+cp -n manimux/configs/local/yam_example.yaml manimux/configs/local/station.yaml
+uv run manimux inspect --summary --config <experiment.yaml>
 
 # 终端 1 — 相机服务 (Camera)
 <abs-runtime-env>/bin/python -m manimux.servers.camera.server --config <abs-exp.yaml> --local <abs-station.yaml>
@@ -247,7 +228,7 @@ uv run manimux doctor --config <experiment.yaml> \
 
 <br>
 
-对于已验证通过的单一 XPolicyLab 或云端 API 配置，也可使用 `manimux up` 在 `tmux` 中托管拉起（按 `Ctrl-C` 会先停 Runtime）：
+对于已验证的单份 XPolicyLab 或云端 API 配置，`up` 可通过 `tmux` 托管服务。启动前会自动检查环境，按 `Ctrl-C` 时先停 Runtime。仅需检查托管环境时可用 `doctor`。使用云端 API 时省略 `--policy-python`。
 
 ```bash
 uv run manimux up --config <experiment.yaml> \

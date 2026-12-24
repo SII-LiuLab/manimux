@@ -12,7 +12,9 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from json import dumps, loads
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+import yaml
 
 from manimux.configuration import _merge as _merge
 from manimux.configuration import _merge_executor as _merge_executor
@@ -234,6 +236,82 @@ def _add_runtime_arguments(parser: argparse.ArgumentParser, *, allow_list: bool 
     )
 
 
+def _inspection_summary(config: dict[str, Any]) -> dict[str, Any]:
+    """Describe effective settings without copying station bindings or provider options."""
+    from manimux.policies.base import action_interval
+
+    robot, run, policy = config["robot"], config["run"], config["policy"]
+    steps, hz = run["max_control_steps"], robot["control_hz"]
+    row = {
+        "task": (config.get("experiment") or {}).get("task"),
+        "robot": robot.get("type"),
+        "execute": robot["options"].get("execute"),
+        "move_to_start_on_connect": robot["options"].get("move_to_start_on_connect"),
+        "execution_mode": run["execution_mode"],
+        "worker": policy.get("worker"),
+        "policy_name": (config.get("policy_server") or {}).get("policy_name"),
+        "algorithm": config["inference"]["algorithm"],
+        "request_trigger": config["inference"]["request_trigger"],
+        "chunk_policy_steps": config["inference"]["chunk_policy_steps"],
+        "executor": config["executor"]["type"],
+        "action_interval_s": action_interval(policy),
+        "horizon_policy_steps": policy["horizon_policy_steps"],
+        "control_hz": hz,
+        "max_control_steps": steps,
+        "nominal_budget_s": steps / hz if steps else None,
+    }
+    if "collection" in config:
+        template = run.get("experiment_template") or {}
+        layouts, repeats = len(template.get("layout_ids", [])), template.get("repeats")
+        row.update(
+            id=config["collection"]["experiment_id"],
+            layout_count=layouts,
+            repeats=repeats,
+            planned_trials=layouts * repeats if layouts and repeats else None,
+            rejected_history_count=len(config["collection"]["history_rejected"]),
+        )
+    return row
+
+
+def _inspect(args: argparse.Namespace) -> None:
+    if args.config is not None:
+        if args.index or args.experiment_id:
+            raise ValueError("--index and --experiment-id require --config-list")
+        config = _trial_config(
+            _load_config(args.config, local=args.local), args.config, args.output_dir
+        )
+        trial = (
+            _inspection_summary(config) if args.summary else {"workflow": "trial", "config": config}
+        )
+        print(json.dumps(trial, indent=2, default=str, ensure_ascii=False))
+        return
+
+    if args.output_dir is not None:
+        raise ValueError("--output-dir is for --config trials; config lists own recording.root")
+    from manimux.collections import load_collection, write_inventory
+
+    catalog = load_collection(args.config_list, local=args.local, experiment=args.experiment_id)
+    rows = []
+    for choice in catalog.choices.values():
+        c = choice.config
+        if args.summary:
+            rows.append({**_inspection_summary(c), "selected": choice.id == catalog.default_id})
+            continue
+        rows.append(
+            {
+                **choice.metadata(),
+                "output_dir": str(c["run"]["output_dir"]),
+                "inference": c["inference"],
+                "history_sessions": len(c["run"]["history_sessions"]),
+                "history_rejected": c["collection"]["history_rejected"],
+            }
+        )
+    print(json.dumps(rows, indent=2, default=str, ensure_ascii=False))
+    if args.index:
+        first = catalog.choices[catalog.default_id].config["collection"]
+        print(write_inventory(Path(first["root"]) / first["id"]))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="manimux")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -255,7 +333,11 @@ def build_parser() -> argparse.ArgumentParser:
     inspect_parser.add_argument("--output-dir", type=Path, help="Trial recording root for --config")
     inspect_parser.add_argument("--local", type=Path)
     inspect_parser.add_argument("--experiment-id")
-    inspect_parser.add_argument("--index", action="store_true", help="Refresh derived record index")
+    output = inspect_parser.add_mutually_exclusive_group()
+    output.add_argument("--index", action="store_true", help="Refresh derived record index")
+    output.add_argument(
+        "--summary", action="store_true", help="Print compact, read-only JSON for comparison"
+    )
     engine = subparsers.add_parser("engine", help="Check or serve a local model engine")
     engine.add_argument("--config", type=Path, required=True, help="Engine recipe")
     engine.add_argument("--local", type=Path, required=True, help="Station paths")
@@ -291,29 +373,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.experiment_id is not None and args.config_list is None:
             parser.error("--experiment-id requires --config-list")
     if args.command == "inspect":
-        if args.config is not None:
-            if args.index or args.experiment_id:
-                parser.error("--index and --experiment-id require --config-list")
-            config = _trial_config(_load_config(args.config, local=args.local),
-                                   args.config, args.output_dir)
-            print(json.dumps({"workflow": "trial", "config": config},
-                             indent=2, default=str, ensure_ascii=False))
-            return 0
-        if args.output_dir is not None:
-            parser.error("--output-dir is for --config trials; config lists own recording.root")
-        from manimux.collections import load_collection, write_inventory
-        catalog = load_collection(args.config_list, local=args.local, experiment=args.experiment_id)
-        rows = []
-        for choice in catalog.choices.values():
-            c = choice.config
-            rows.append({**choice.metadata(), "output_dir": str(c['run']['output_dir']),
-                         "inference": c['inference'],
-                         "history_sessions": len(c['run']['history_sessions']),
-                         "history_rejected": c['collection']['history_rejected']})
-        print(json.dumps(rows, indent=2, default=str, ensure_ascii=False))
-        if args.index:
-            first = catalog.choices[catalog.default_id].config['collection']
-            print(write_inventory(Path(first['root']) / first['id']))
+        try:
+            _inspect(args)
+        except (OSError, ValueError, yaml.YAMLError) as exc:
+            parser.error(str(exc))
         return 0
     logging.basicConfig(
         level=getattr(logging, args.log_level),
