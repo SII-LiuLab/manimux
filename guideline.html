@@ -248,8 +248,8 @@ uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml</c
   <table>
     <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
     <tbody>
-      <tr><td><code>manimux inspect --config X</code> / <code>--config-list L</code></td><td>Resolve and print effective YAML configuration (read-only; opens no devices).</td></tr>
-      <tr><td><code>manimux doctor --config X</code></td><td>Preflight check of Python environments, ports, credentials, and artifact paths.</td></tr>
+      <tr><td><code>manimux inspect --config X</code> / <code>--config-list L</code></td><td>Resolve settings offline. Add <code>--summary</code> for a <a href="#inspect-summary">compact comparison</a>. Only <code>--index</code> writes a recording index.</td></tr>
+      <tr><td><code>manimux doctor --config X</code></td><td>Preview the managed launch checks for a supported single recipe. Manual launches and experiment lists do not require this check.</td></tr>
       <tr><td><code>manimux up --config X</code></td><td>Start camera, model, RoboGUI, and runtime in <code>tmux</code>; <code>Ctrl-C</code> stops runtime first.</td></tr>
       <tr><td><code>manimux up --demo --robot yam</code></td><td>Managed synthetic RoboGUI preview without hardware.</td></tr>
       <tr><td><code>manimux status</code> / <code>manimux attach --service runtime</code></td><td>Inspect managed service health or attach to a service terminal (detach: <kbd>Ctrl-B</kbd> <kbd>D</kbd>).</td></tr>
@@ -293,9 +293,16 @@ uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml</c
     </tbody>
   </table>
 
-  <p>Validate any resolved configuration offline without touching hardware:</p>
-  <pre><code class="language-bash">uv run manimux inspect --config-list manimux/configs/lists/example-yam-pi05.yaml \
-  --local manimux/configs/local/station.yaml</code></pre>
+  <h3 id="inspect-summary">Compare resolved settings offline</h3>
+  <pre><code class="language-bash">uv run manimux inspect --summary --config-list manimux/configs/lists/example-yam-pi05.yaml \
+  --local manimux/configs/local/yam_example.yaml</code></pre>
+  <p>The example uses placeholder bindings. Inspection validates the configuration without opening devices or loading weights. It checks the scheduling constraints for RPent and Fast-RUA. It cannot verify live backend capabilities, calibration or motion.</p>
+  <ul>
+    <li><code>--config</code> returns one JSON object. <code>--config-list</code> returns one row per entry in a JSON array. <code>selected</code> marks the initial choice, which <code>--experiment-id</code> can change.</li>
+    <li><code>nominal_budget_s</code> divides the step limit by the control rate. In this example 6,000 ticks give Serial 200 s at 30 Hz and RTC 60 s at 100 Hz. Actual elapsed time can differ. Zero steps disable the limit and yield <code>null</code>.</li>
+    <li><code>planned_trials</code> counts declared layouts times repeats per entry, including completed trials. It is <code>null</code> for an open plan. Use recorded scores for remaining work.</li>
+    <li>Omit <code>--summary</code> for the usual detailed output. Use <code>--index</code> separately only to rebuild a list's recording inventory.</li>
+  </ul>
   <p>YAML edits are read at startup; finish active trials and restart affected services after editing files. See <a href="skills/manimux-station-setup/references/station.md">Station Setup Reference</a> for full binding rules.</p>
 
   <h3 id="command-limits">Command Limits &amp; Receive-Only Validation</h3>
@@ -311,18 +318,18 @@ uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml</c
 <!-- ====================================================================== -->
 <section aria-labelledby="launch" class="guide-page" data-page-id="launch" data-title="Launch &amp; Lifecycle" hidden="">
   <h2 id="launch">Launch &amp; Lifecycle</h2>
-  <p class="page-lead">Start all four station services with <code>manimux up</code> for single-config runs, or launch each service in its own terminal for multi-entry <code>--config-list</code> studies.</p>
+  <p class="page-lead">Launch the required services manually for a single recipe or a study. Managed startup is optional for supported single XPolicyLab and hosted API configurations.</p>
 
   <h3 id="managed-deployment">One-Command Managed Launch (<code>manimux up</code>)</h3>
   <p><code>manimux up</code> orchestrates <strong>camera server</strong>, <strong>model server</strong>, <strong>RoboGUI</strong>, and <strong>runtime</strong> on Linux + <code>tmux</code> for a single <code>--config</code>:</p>
-  <pre><code class="language-bash"># 1. Read-only preflight check
+  <pre><code class="language-bash"># Optional preview. A fresh up runs these checks automatically.
 uv run manimux doctor \
   --config manimux/configs/experiments/example-yam-pi05/put_bottles/serial.yaml \
   --local manimux/configs/local/station.yaml \
   --runtime-python envs/yam/.venv/bin/python \
   --policy-python third_party/XPolicyLab/policy/Pi_05/openpi/.venv/bin/python
 
-# 2. Launch services &amp; open RoboGUI (holds terminal; Ctrl-C stops runtime first)
+# Launch services and open RoboGUI. Ctrl-C stops runtime first.
 uv run manimux up \
   --config manimux/configs/experiments/example-yam-pi05/put_bottles/serial.yaml \
   --local manimux/configs/local/station.yaml \
@@ -345,6 +352,7 @@ uv run manimux up \
   </table>
 
   <h3>Manual 4-Terminal Launch (Studies &amp; Custom Servers)</h3>
+  <p>For a disconnected check, add <code>--check</code> to the applicable camera and local policy commands below in their respective environments. Hosted APIs need no local policy terminal. Follow the model runbook for custom engines.</p>
   <p>Pass the same <code>--config-list</code> (or <code>--config</code>) and <code>--local</code> station file across camera, policy, and runtime terminals. Stop <strong>Runtime first</strong> when shutting down.</p>
 
   <h4 id="1-camera-service">1 · Camera Service</h4>
@@ -984,7 +992,7 @@ groups:
 <!-- ====================================================================== -->
 <section aria-labelledby="agent-references" class="guide-page" data-page-id="agent-references" data-title="Coding-Agent Skills" hidden="">
   <h2 id="agent-references">Work With Coding Agents</h2>
-  <p class="page-lead">ManiMux includes domain skills under <code>skills/</code> (auto-loaded by Claude Code and Codex) that enforce hardware-safety boundaries and configuration contracts.</p>
+  <p class="page-lead">Open the repository in Codex or Claude Code and describe the task. For a repeat-count change, the agent edits the list and inspects the resolved plan. Preparing a launch also needs the relevant service checks. Connecting hardware or causing motion requires explicit permission.</p>
   <table>
     <thead><tr><th>Task</th><th>Skill Entry Point</th></tr></thead>
     <tbody>

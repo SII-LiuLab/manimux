@@ -4,33 +4,11 @@ ManiMux is an extensible real-world manipulation harness. Keep model inference, 
 scheduling, embodiment control and experiment interfaces separate.
 Teleoperation and demonstration collection are outside this repository; retain runtime
 rollout recording and offline replay.
-These conventions apply throughout this checkout. Repository skills load this guide
-explicitly; read instructions in any submodule or nested directory before editing it.
-
-Public entry points: [User guide](../../../guideline.html) · [Integration map](README.md).
-Skills route agents to these same maintained protocol guides.
-
-## Engineering discussion rule
-
-- Apply the repository's [model deployment boundary](../../../AGENTS.md#model-deployment-and-experiment-switching)
-  before changing model-service lifecycle or GUI preparation. Technical availability
-  of a catalog/router does not authorize enabling it for an experiment-list request.
-- Explain specialized terms on first use with their concrete inputs, outputs, owning
-  layer and an example when useful. Do not use terse labels such as “native passthrough”
-  as a substitute for explaining what is preserved, converted and validated. Give
-  enough detail for the user to assess the design and its implementation status.
-- Do not begin a response to a challenge with an automatic apology or concession.
-  A question or counterexample is a request to examine the design, not an instruction
-  to abandon it. Inspect evidence and state your own project-level judgment first.
-- Separate observed behavior, requirements, proposals and unresolved assumptions.
-  Explain the relevant code/config context, tradeoffs and concrete user workflow.
-- Keep a recommendation consistent unless new evidence or a changed requirement
-  warrants revision. When revising, identify the exact premise that changed and
-  which parts of the earlier recommendation still hold. Correct confirmed mistakes
-  plainly; this rule does not justify defensiveness or concealing an error.
-- During architecture discussions, inspect existing ownership and representative
-  upstream designs before inventing new layers. Discussion alone does not authorize
-  configuration migration, service restarts or hardware motion.
+Before editing a component, check its local instructions and the
+[integration map](README.md). Use the [task table](../../../AGENTS.md) to
+locate a workflow. Discussion alone does not authorize migrations, restarts
+or motion. For service changes, follow the
+[model deployment boundary](../../../AGENTS.md#model-deployment-and-experiment-switching).
 
 ## Documentation ownership
 
@@ -69,7 +47,7 @@ Detailed component contracts and model runbooks live under the owning skill's
 reference needed for the current task and verify runnable settings against current YAML.
 `docs/` is an ignored local archive, not an active source or a fallback on a fresh clone.
 The local root `experiments.md` holds this team's study decisions/results and stays private.
-GitHub Pages copies `guideline.html` to `site/index.html`; no Markdown build is required.
+Run `python3 website/build.py` to package the [user guide](../../../guideline.html) for Pages.
 
 ## Product naming
 
@@ -79,40 +57,9 @@ launch messages. Public interfaces use `manimux-robogui`, `manimux.robogui`,
 new integrations. Refer to `viser` only when discussing the underlying library
 or its API, not as the ManiMux product name.
 
-## Task skills
-
-Read only the skill relevant to the task; paths inside skills are relative to this
-repository root. They describe existing code and workflows, not permission to run hardware.
-
-| Task | Skill |
-|---|---|
-| Deploy an installed station, open RoboGUI, or inspect/stop managed services | [Deployment](../../manimux-deploy/SKILL.md) |
-| Integrate or review a component, policy client/adapter, runtime or RoboGUI feature | [Development](../SKILL.md) |
-| Bind an installation to local robots, cameras and SDKs | [Station setup](../../manimux-station-setup/SKILL.md) |
-| Track experiment progress, evaluate recorded rollouts, run PRM, or update experiment result tables | [Experiments](../../manimux-experiments/SKILL.md) |
-
-For a new integration, the Development skill maps each extension to its existing
-interface, owning directory, configuration and focused validation. Read its relevant
-reference before copying an older integration; compatibility paths are not templates.
-
-## First connection to a local robot
-
-For another installation of a supported robot, start with
-[local station setup](../../manimux-station-setup/references/station.md) and its matching template.
-Keep machine-specific CAN interfaces, controller IPs, device serials and service addresses
-in one private station file. Read an existing file before editing it, preserve component
-names, and establish physical device mappings instead of assuming enumeration order means left/right.
-
-The default private file is `manimux/configs/local/station.yaml`. Runtime startup and the
-common camera/policy `--config` and `--config-list` entry points read it automatically; `--local` selects
-another station. Follow the guide's scope table for entry points that still have separate
-configuration. Configuration inspection does not authorize starting services or connecting
-or moving hardware. Keep action semantics, FK/IK, timing and execution settings unchanged
-when binding another installation of the same robot model.
-
-Maintain code comments, user-facing text, configuration labels and documentation in English.
-Preserve literal device paths and upstream legal notices; `README.zh-CN.md` redirects readers
-to the English documentation.
+For local bindings, see [station setup](../../manimux-station-setup/SKILL.md).
+Keep code, configuration labels and technical references in English. Update both
+README languages together. Preserve device paths and upstream legal notices.
 
 ## Learned models and backend frameworks
 

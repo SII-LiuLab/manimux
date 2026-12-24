@@ -1,50 +1,49 @@
 ---
 name: manimux-development
-description: Implement or review new ManiMux robot/sensor drivers, model adapters, agent bridges, inference strategies, execution and RoboGUI features when configuration alone cannot supply the requested behavior.
+description: Implement or review ManiMux drivers, policy adapters, agent bridges, scheduling, execution or RoboGUI.
 ---
 
-# ManiMux Development (Extending Hardware, Models & Runtime)
+# Extend ManiMux
 
-## Safety & semi-interactive rules
-
-- **Never touch hardware without explicit permission:** Do not connect controllers, start hardware services, enable actuators, or trigger `Prepare`, `Warmup`, `Start`, `Home`, or release to test code changes. Use fake devices and disconnected command sinks offline, keep the human informed of your edit scope and test evidence, and leave physical motion to the operator in RoboGUI.
-- Read the [repository guide](references/agent-guide.md) before editing. If existing drivers and adapters already support the user's request, do not write new code — route to [manimux-station-setup](../manimux-station-setup/SKILL.md), [manimux-inference](../manimux-inference/SKILL.md), [manimux-deploy](../manimux-deploy/SKILL.md), or [manimux-experiments](../manimux-experiments/SKILL.md).
-
-## Leave context in independent work directories
-
-When creating a separate scratch directory, checkout, or Git worktree, immediately write a local git-excluded `WORKSPACE.md` at its root recording why it was created, branch/base commit/merge target, owned entry points, completed offline vs. hardware checks, next step, and cleanup condition (never store credentials). Read and update `WORKSPACE.md` when resuming or finishing work.
+Never start hardware services, connect a robot or cause motion without explicit permission.
+Use fake devices and disconnected command sinks. Check existing configuration support
+before introducing code. Read the relevant [engineering guidance](references/agent-guide.md)
+and follow local instructions in the component you edit.
 
 ## Choose the owning layer
 
-Trace the YAML → loader → protocol → implementation before editing, and read the specific reference:
+| Change | Reference |
+| --- | --- |
+| Arm, gripper, camera, SDK or kinematics | [Components](references/components.md) |
+| Model client, sampler or action adapter | [Shared contract](references/policies.md#mandatory-shared-contract-for-every-model-and-backend) |
+| Agent integration | [Harnesses](references/agent-guide.md#harness-frameworks) · [RPent](references/rpent.md) |
+| Scheduling, IK, executor or RoboGUI | [Runtime](references/runtime-config.md) · [Execution](references/execution.md) |
+| Timing or hardware diagnostics | [Timing](references/control-timing.md) · [Sent commands](references/sent-command-recording.md) · [Tianji](references/tianji-control.md) |
 
-| Extension target | Owning layer & reference |
-|---|---|
-| New robot arm, gripper, camera, SDK, or kinematics | `manimux/embodiments/` — [Components](references/components.md) |
-| New model client, framework bridge, or `PolicyAdapter` | `manimux/policies/` & `manimux/policy_adapter/` — [Policies](references/policies.md) |
-| Robot-use agent / Harness bridge (`RPent`, `Fast-RUA`, etc.) | `manimux/agents/<framework>/` — [Agent boundaries](references/agent-guide.md#harness-frameworks) & [RPent](references/rpent.md) |
-| Scheduling, `ActionTimeline`, executors, IK, or RoboGUI | `manimux/runtime/` & `manimux/robogui/` — [Runtime](references/runtime-config.md) & [Execution](references/execution.md) |
-| Sampler hooks or model-strategy compatibility | `third_party/<framework>/` + capability handshake — [Inference](../manimux-inference/SKILL.md) |
-| Timing jitter, CAN sent-command traces, or Tianji control | [Control timing](references/control-timing.md) · [Sent commands](references/sent-command-recording.md) · [Tianji](references/tianji-control.md) |
+Trace the YAML through its loader to the implementation. Keep SDK quirks in the
+component and model implementations upstream. Share adapters, command validation
+and one device lifecycle across policy and agent execution. Preserve IK failure
+handling, warmup parity, pause and finish semantics. Before changing cleanup or
+Home, review [hardware exit safety](references/components.md#hardware-exit-safety).
+Test faults offline. Failed Home must never trigger automatic torque release.
 
-## Core implementation contracts
+## Deployment handoff requires a complete run without hardware commands
 
-- **Shared representation & capability checks:** Every model/API/framework must follow the [shared model contract](references/policies.md#mandatory-shared-contract-for-every-model-and-backend), converting outputs into canonical grouped joint/pose actions (never add a backend-specific `native` bypass without explicit user approval). Keep upstream model weights/networks in pinned `third_party/<project>/` submodules. Resolve known embodiment geometry and station calibration from code/files rather than asking users to re-measure.
-- **Embodiment & agent isolation:** Device SDK quirks stay inside their component ([component layout](references/components.md#new-embodiment-layout)), never in robot-name `if` branches in runtime callers. Agent motion and VLA skill calls must share the single runtime lifecycle and safety bounds.
-- **Unified IK failure handling & Warmup parity:** All chunk/step and inline/process IK paths must honor `execution.ik.failure_policy` (`hold_last_valid` holds arm *and* gripper together; `reject` aborts before dispatch — [IK contract](references/runtime-config.md#chunk-ik-and-execution-time-ik)). Warmup must run the exact resolved rollout pipeline with only hardware dispatch suppressed ([Warmup contract](../manimux-inference/SKILL.md#warmup-must-use-the-selected-configuration)).
+For a new or changed model or adapter, send representative observations through
+the real provider, response validation, adapter, configured scheduler, timeline
+and executor into a disconnected sink. Verify zero hardware connections and sends
+through setup, execution and cleanup. Exercise consecutive requests, retain
+redacted accepted and rejected responses, and fix shape, range and timeout errors.
+Report unavailable checks and distinguish software evidence from physical validation.
 
 ## Keep experiments and development debugging separate
 
-Experiment recording (`EpisodeRecorder` archiving observations, raw/rejected provider responses, plans, commands, timings, and rubrics) is core product functionality — preserve it intact. Put temporary probes, fake responses, and ad-hoc benchmarks in `tests/` or `scripts/validation/`, never behind debug flags inside production modules.
+Preserve rollout evidence including rejected responses and timings. Keep temporary
+fixtures and checks outside production code. Follow the [contribution checks](../../.github/CONTRIBUTING.md).
+Commit or push only when requested.
 
-## Physical hardware safety review
+## Leave context in independent work directories
 
-Before modifying robot lifecycle, cleanup, Home, or fault handling, review the [hardware exit contract](references/components.md#hardware-exit-safety) across all affected embodiments and strategies:
-- Distinguish activation, position hold, gravity compensation, Home interpolation vs. **measured arrival**, and torque release.
-- Faults or Home failures must **never** fall through into automatic torque release; retain holding control, block new `Prepare`, and require explicit operator confirmation of physical arm/payload support in RoboGUI before releasing drives. Test lifecycle faults with fake devices first.
-
-### Deployment handoff requires a complete run without hardware commands
-
-Before handing any new or modified model/adapter integration to an operator:
-1. Exercise representative observations through encoding → real provider → response validation (persisting raw accepted *and* rejected provider responses with credentials redacted) → configured `PolicyAdapter` → async scheduler/timeline → executor into a **demonstrably disconnected command sink** (zero hardware connection or actuator sends, including Prepare/Home/cleanup).
-2. Run multiple consecutive requests, diagnose and fix shape/range/timeout errors without silent clipping, and report software check results separately from physical hardware validation. Then hand off via the four [manual launch commands](../manimux-experiments/SKILL.md#manual-launch-commands), updating `guideline.html` and owning references as needed. Commit/push only when requested.
+Keep a Git-excluded `WORKSPACE.md` in each new scratch checkout or worktree.
+Record purpose, branch, base, target, scope, validation, next step and cleanup
+conditions. Update it when resuming or handing off. Exclude credentials.

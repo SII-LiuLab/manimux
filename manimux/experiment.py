@@ -376,6 +376,18 @@ def load_config(path: str | Path, *, local: str | Path | None = None) -> dict:
         for name, value in deepcopy(motion["gripper"]).items():
             _set_shared_value(gripper, name, value, f"executor.smooth.gripper.{name}")
     resolved = prepare_experiment(**raw)
+    hz = resolved["robot"]["control_hz"]
+    if type(hz) not in (int, float) or not math.isfinite(hz) or hz <= 0:
+        raise ValueError("robot.control_hz must be a finite positive number")
+    # Check live recipes here, without applying new dispatch rules to saved manifests.
+    mode = resolved["run"]["execution_mode"]
+    if mode in {"rpent", "fast_rua"}:
+        from manimux.runtime.dispatch import PolicyDispatch
+
+        try:
+            PolicyDispatch.validate_config(resolved)
+        except ValueError as exc:
+            raise ValueError(f"{mode} with {resolved['inference']['algorithm']}: {exc}") from exc
     gripper = (
         resolved["executor"]["smooth"].get("gripper")
         if resolved["executor"]["type"] == "smooth"

@@ -95,7 +95,12 @@ def compose(path: str | Path, stack: tuple[Path, ...] = ()) -> tuple[dict, dict[
     if len(stack) >= 4:
         raise ValueError("Configuration inheritance is limited to four files per chain")
     content = source.read_bytes()
-    raw = yaml.safe_load(content)
+    try:
+        raw = yaml.safe_load(content)
+    except yaml.MarkedYAMLError as exc:
+        mark = exc.problem_mark
+        location = f"{source}:{mark.line + 1}:{mark.column + 1}" if mark else str(source)
+        raise ValueError(f"{location}: {exc.problem or 'invalid YAML'}") from exc
     if not isinstance(raw, dict):
         raise ValueError(f"Configuration must be a mapping: {source}")
     bases = raw.pop("_base_", [])

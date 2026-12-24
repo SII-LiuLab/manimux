@@ -404,7 +404,10 @@ def load_collection(
     for entry in entries:
         choice_id = entry["id"]
         config_path = (source.parent / entry["config"]).resolve()
-        config = _load_config(config_path, local=station)
+        try:
+            config = _load_config(config_path, local=station)
+        except ValueError as exc:
+            raise ValueError(f"Experiment {choice_id} ({config_path.name}): {exc}") from exc
         if raw.get("policy_switching") == "on_demand":
             from manimux.servers.model_catalog import route_config
 

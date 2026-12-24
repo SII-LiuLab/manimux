@@ -37,32 +37,15 @@
 - **2026-10** — [**ChunkTrust AHS**](https://sii-liulab.github.io/manimux/guideline.html#chunktrust), [**Poke-Aurora**](https://sii-liulab.github.io/manimux/guideline.html#poke-api) & [**Dream-1**](manimux/configs/experiments/example-yam-dream1/README.md) Cloud APIs, [**Franka FR3 + Robotiq**](https://sii-liulab.github.io/manimux/guideline.html#franka-deployment), and [**RPent**](https://sii-liulab.github.io/manimux/guideline.html#agent-integrations) physical agents (local **vLLM** / **Fast-RUA**, Codex, Claude Code).
 
 > [!IMPORTANT]
-> **First Usage Instructions**
+> **Working with Codex or Claude Code**
 >
-> ManiMux is **semi-interactive by design**: open **Claude Code** or **Codex** in this repository and paste one of the two prompts below. The agent automatically reads [`AGENTS.md`](AGENTS.md) & `skills/`, guides you step by step (**1. Robot Station → 2. Model → 3. Recommended Default Inference Strategy → 4. Offline Check**), confirms anything uncertain with you so you know what happens at every step, and **never touches or moves real hardware on its own**.
+> Open the repository in your agent and ask for the result you want. The [task guide](AGENTS.md) directs it to the checks relevant to your request.
 >
-> **Option 1 · Run a Demo / Free Rollout** *(no study rubric or layout setup; write `"offline demo"` if you have no hardware yet)*
-> ```text
-> Help me set up a ManiMux demo on [<your robot, or "offline demo">] with [<your model / Cloud API>]. Walk me step by step through robot binding, model setup, and the recommended default inference strategy, confirm anything uncertain with me, run offline checks, and give me the manual launch commands.
-> ```
+> - “Inspect `example-synthetic` offline. How many trials are planned per method?”
+> - “Change only Serial to five repeats per layout in my study. Keep existing records and show the new trial count.”
+> - “Prepare one π₀.₅ rollout on my existing YAM station. Check the configuration offline and give me manual launch commands.”
 >
-> **Option 2 · Run a Scaled Experiment Study** *(the agent will also ask for your tasks, compared methods, layouts, repeats, and scoring rubric)*
-> ```text
-> Help me build a scaled ManiMux experiment study on [<your robot>] with [<your model(s) / Cloud API>]. Walk me step by step through robot binding, model setup, inference strategies, and the study protocol (tasks, layouts, repeats, scoring rubric), confirm uncertain details with me, validate offline, and give me the manual launch commands.
-> ```
->
-> **Launch & operate:** Copy the **4 standalone commands** returned by the agent (expanded to your machine's verified absolute paths) into 4 separate terminals to start *(or 1 command for hardware-free `--demo`)*:
-> ```bash
-> # 1. Camera
-> /abs/runtime/bin/python -m manimux.servers.camera.server --config /abs/exp.yaml --local /abs/station.yaml
-> # 2. Model (omitted for hosted Cloud APIs)
-> PYTHONPATH=/abs/manimux /abs/model/bin/python -m manimux.servers.policy --config /abs/exp.yaml --local /abs/station.yaml
-> # 3. RoboGUI
-> /abs/runtime/bin/python -m manimux.robogui.dashboard --robot yam --host 127.0.0.1 --port 8086
-> # 4. Runtime (always stop this terminal first with Ctrl-C)
-> /abs/runtime/bin/python -m manimux run --config /abs/exp.yaml --local /abs/station.yaml
-> ```
-> Open **http://127.0.0.1:8086** with a physical E-Stop in reach to click **Prepare → Warmup → Start → Finish** manually.
+> Questions and edits need no running services. Connecting to hardware or causing motion requires explicit permission. The operator controls the robot in RoboGUI with a physical E-stop in reach.
 
 <a id="what-you-can-do"></a>
 <a id="integrate"></a>
@@ -216,14 +199,12 @@ uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml
 
 ### 3 · Real-Robot Deployment (Recommended: 4 Standalone Terminals)
 
-Bind private device addresses & paths once in git-ignored `station.yaml` ([Station Guide](skills/manimux-station-setup/references/station.md)), run disconnected preflight checks (`inspect` / `--check` / `doctor`), then start each backend in its own terminal (**stop Terminal 4 `Runtime` first** when shutting down):
+Set up your private `station.yaml` once using the [station guide](skills/manimux-station-setup/references/station.md). Use `inspect --summary` for a compact view or omit `--summary` for full detail. Before a manual launch, append `--check` to the applicable camera and local policy commands below in their own environments for offline checks. Stop Terminal 4 (Runtime) first.
 
 ```bash
-# One-time station template & read-only preflight (no hardware connection)
-cp manimux/configs/local/yam_example.yaml manimux/configs/local/station.yaml
-uv run manimux inspect --config <experiment.yaml>
-uv run manimux doctor --config <experiment.yaml> \
-  --runtime-python <abs-runtime-env>/bin/python --policy-python <abs-model-env>/bin/python
+# Copy only if missing, then fill in this station's bindings before inspection.
+cp -n manimux/configs/local/yam_example.yaml manimux/configs/local/station.yaml
+uv run manimux inspect --summary --config <experiment.yaml>
 
 # Terminal 1 — Camera server
 <abs-runtime-env>/bin/python -m manimux.servers.camera.server --config <abs-exp.yaml> --local <abs-station.yaml>
@@ -242,7 +223,7 @@ uv run manimux doctor --config <experiment.yaml> \
 
 <br>
 
-For a single already-qualified XPolicyLab or Cloud API config, `manimux up` can supervise the four services in `tmux` (`Ctrl-C` stops runtime first):
+For a qualified single XPolicyLab or hosted API config, `up` checks the managed environment and supervises services in `tmux`. Ctrl-C stops Runtime first. Use `doctor` to check that environment without starting services. Omit `--policy-python` for hosted APIs.
 
 ```bash
 uv run manimux up --config <experiment.yaml> \
