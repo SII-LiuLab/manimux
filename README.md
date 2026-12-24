@@ -1,17 +1,15 @@
 <div align="center">
 
 <p>
-  <a href="https://sii-liulab.github.io/manimux/">
-    <img src="assets/manimux-teaser.png" alt="ManiMux — Everyone's Real-Robot Deployment Platform" width="100%">
+  <a href="https://sii-liulab.github.io/manimux/tutorial.html">
+    <img src="assets/manimux-teaser.png" alt="ManiMux — open the interactive RoboGUI tutorial" width="100%">
   </a>
 </p>
 
 <p>
   <a href="https://sii-liulab.github.io/manimux/"><strong>Website</strong></a> ·
   <a href="https://sii-liulab.github.io/manimux/tutorial.html"><strong>Interactive Tutorial</strong></a> ·
-  <a href="https://sii-liulab.github.io/manimux/guideline.html"><strong>Guide</strong></a> ·
   <a href="#quick-start"><strong>Quick Start</strong></a> ·
-  <a href="#try-robogui-offline"><strong>Offline GUI</strong></a> ·
   <a href="#feature-matrix"><strong>Ecosystem</strong></a> ·
   <a href="#projects"><strong>Projects</strong></a> ·
   <a href="README.zh-CN.md"><strong>简体中文</strong></a>
@@ -28,22 +26,100 @@
 
 </div>
 
-## News
+<a id="quick-start"></a>
+
+## Quick Start
+
+Choose **[Prepare Run ↗](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** for an unscored demo or **[Prepare Experiment ↗](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment)** to score a trial. Both run in your browser without installation or a robot.
+
+<details>
+<summary><strong>Practice a scored trial in this README</strong></summary>
+
+You chose **Prepare Experiment** · near · repeat 1. Click each control to reveal the next step. This example saves nothing.
+
+<details>
+<summary><strong>Activate Warmup</strong></summary>
+
+The arms stay still. The first request took 820 ms. The last three took 71, 73 and 72 ms.
+
+<details>
+<summary><strong>Start rollout</strong></summary>
+
+Both grippers reach their targets. Both rings turn green.
+
+<details>
+<summary><strong>Finish rollout</strong></summary>
+
+Suppose you selected **Not completed** by mistake.
+
+<details>
+<summary><strong>Save evaluation</strong></summary>
+
+Your score of 0 counts as one trial. Progress is **1/8**. You can correct the score without repeating the trial.
+
+<details>
+<summary><strong>Edit last evaluation</strong></summary>
+
+Choose **Completed** and **Save evaluation**. The score changes from 0 to 1. Progress stays at **1/8** because you corrected the same trial.
+
+</details>
+</details>
+</details>
+</details>
+</details>
+</details>
+
+> [!IMPORTANT]
+> **Paste this into Codex or Claude Code to get started locally.**
+>
+> ```text
+> Use my existing checkout of https://github.com/SII-LiuLab/manimux or clone it.
+> Set up RoboGUI and run the example-synthetic study locally without hardware.
+> Send me the local URL. Walk me through scoring one trial and finding the result.
+> ```
+
+<a id="start-the-services-by-hand"></a>
+<a id="dream-1-hosted-inference"></a>
+<details>
+<summary><strong>More prompts for planning trials and preparing a robot</strong></summary>
+
+- “Inspect `example-synthetic` offline. How many trials are planned per method?”
+- “Change only Serial to five repeats per layout in my study. Keep existing records and show the new trial count.”
+- “Prepare one π₀.₅ rollout on my existing YAM station. Check the configuration offline and give me manual launch commands.”
+
+</details>
+
+<a id="try-robogui-offline"></a>
+<details>
+<summary><strong>Run the synthetic experiment without an agent</strong></summary>
+
+Install [uv](https://docs.astral.sh/uv/) and Python 3.11 or 3.12. In the first terminal, run
+
+```bash
+git clone https://github.com/SII-LiuLab/manimux.git
+cd manimux
+uv sync --dev
+uv run manimux-robogui --robot yam --host 127.0.0.1 --port 8086
+```
+
+Open a second terminal in the same repository and run
+
+```bash
+uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml
+```
+
+Open [RoboGUI](http://127.0.0.1:8086/), choose **Prepare Experiment**, then **Start rollout**. After **Finish rollout**, save a score and check the trial under **Experiment records**.
+
+</details>
+
+<details>
+<summary><strong>News</strong></summary>
 
 - **2026-12** — [**Ora**](skills/manimux-inference/references/deployment/ora-yam.md) (**SGLang** / **TRT-LLM** host), [**Fast-RUA**](skills/manimux-inference/references/deployment/fast-rua-yam.md) (**vLLM** local planner), [**WALL-OSS API**](skills/manimux-inference/references/deployment/wall-yam.md), [**RealMan RM65-6FB**](manimux/embodiments/arm/realman/README.md), adaptive Async/TrainRTC horizons, and **Flash UMI (`ReClock`)** ([Retimed RTC](https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc) + [Sigmoid handoff](https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff) + [joint position lead](https://sii-liulab.github.io/manimux/guideline.html#position-lead)).
 - **2026-11** — [**MolmoAct2**](skills/manimux-inference/references/deployment/molmoact2-yam.md) (CUDA Graph), [**InternW0-Delta**](skills/manimux-inference/references/deployment/internw0-yam.md), `VLASH`, dual-arm [**Flexiv Rizon 4s + OmniGripper**](skills/manimux-inference/references/deployment/pi05-flexiv.md), [**SmolVLA**](skills/manimux-inference/references/deployment/smolvla-offline.md), and [**LeRobotDataset v3** export](https://sii-liulab.github.io/manimux/guideline.html#lerobot-export).
 - **2026-10** — [**ChunkTrust AHS**](https://sii-liulab.github.io/manimux/guideline.html#chunktrust), [**Poke-Aurora**](https://sii-liulab.github.io/manimux/guideline.html#poke-api) & [**Dream-1**](manimux/configs/experiments/example-yam-dream1/README.md) Cloud APIs, [**Franka FR3 + Robotiq**](https://sii-liulab.github.io/manimux/guideline.html#franka-deployment), and [**RPent**](https://sii-liulab.github.io/manimux/guideline.html#agent-integrations) physical agents (local **vLLM** / **Fast-RUA**, Codex, Claude Code).
 
-> [!IMPORTANT]
-> **Working with Codex or Claude Code**
->
-> Open the repository in your agent and ask for the result you want. The [task guide](AGENTS.md) directs it to the checks relevant to your request.
->
-> - “Inspect `example-synthetic` offline. How many trials are planned per method?”
-> - “Change only Serial to five repeats per layout in my study. Keep existing records and show the new trial count.”
-> - “Prepare one π₀.₅ rollout on my existing YAM station. Check the configuration offline and give me manual launch commands.”
->
-> Questions and edits need no running services. Connecting to hardware or causing motion requires explicit permission. The operator controls the robot in RoboGUI with a physical E-stop in reach.
+</details>
 
 <a id="what-you-can-do"></a>
 <a id="integrate"></a>
@@ -176,93 +252,9 @@ ManiMux decouples model/agent serving from hardware control: frameworks own infe
 | **[SAP](https://github.com/Ericonaldo/SpatialAlignPolicy)**<br><sub>*Action-Free Spatial Supervision Boosts Hand-Eye Generalization*</sub> | arXiv 2026 | Shanghai Innovation Institute | Hand-Eye Spatial Generalization | [Paper](https://arxiv.org/abs/2612.19323)&nbsp;·&nbsp;[Project](https://github.com/Ericonaldo/SpatialAlignPolicy) |
 | **[HACo](https://opendrivelab.github.io/Haco-Page/)**<br><sub>*Learning Haptic Active Compliance for Force-Aware Dexterous Manipulation*</sub> | arXiv 2026 | The University of Hong Kong | Force-Aware Dexterous Manipulation | [Paper](https://arxiv.org/abs/2609.36596)&nbsp;·&nbsp;[Project](https://opendrivelab.github.io/Haco-Page/) |
 
-<a id="quick-start"></a>
-
-## Quick Start
-
-[**Try RoboGUI in your browser**](https://sii-liulab.github.io/manimux/tutorial.html) to practice warmup, run a demo, and score or revise a trial. No installation or robot required.
-
-For local use, install **Python 3.11 or 3.12** and [**uv**](https://docs.astral.sh/uv/).
-
-<a id="try-robogui-offline"></a>
-
-### 1 · Offline RoboGUI Demo (No Hardware, No Weights)
-
-```bash
-git clone https://github.com/SII-LiuLab/manimux.git && cd manimux
-uv sync --dev
-uv run manimux-robogui --robot yam --demo --host 127.0.0.1 --port 8086
-```
-
-Open **http://127.0.0.1:8086** (also try `--robot franka_fr3_robotiq`, `piper`, `aloha`, or `--list-robots`).
-
-### 2 · Offline Closed-Loop Trial Study
-
-Run **Prepare → Start → Pause (`P`) → Finish (`F`) → Scoring & Recording** with a synthetic robot and policy (stop `--demo` first; run in two terminals):
-
-```bash
-uv run manimux-robogui --robot yam --host 127.0.0.1 --port 8086
-uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml
-```
-
-<a id="start-the-services-by-hand"></a>
-
-### 3 · Real-Robot Deployment (Recommended: 4 Standalone Terminals)
-
-Set up your private `station.yaml` once using the [station guide](skills/manimux-station-setup/references/station.md). Use `inspect --summary` for a compact view or omit `--summary` for full detail. Before a manual launch, append `--check` to the applicable camera and local policy commands below in their own environments for offline checks. Stop Terminal 4 (Runtime) first.
-
-```bash
-# Copy only if missing, then fill in this station's bindings before inspection.
-cp -n manimux/configs/local/yam_example.yaml manimux/configs/local/station.yaml
-uv run manimux inspect --summary --config <experiment.yaml>
-
-# Terminal 1 — Camera server
-<abs-runtime-env>/bin/python -m manimux.servers.camera.server --config <abs-exp.yaml> --local <abs-station.yaml>
-# Terminal 2 — Model / Engine server (omit for hosted Cloud APIs; export API key in Terminal 4)
-<abs-model-env>/bin/python -m manimux.servers.policy --config <abs-exp.yaml> --local <abs-station.yaml>
-# Terminal 3 — RoboGUI
-<abs-runtime-env>/bin/python -m manimux.robogui.dashboard --robot yam --host 127.0.0.1 --port 8086
-# Terminal 4 — Runtime (waits for operator Prepare → Warmup → Start in RoboGUI; stop this terminal first)
-<abs-runtime-env>/bin/python -m manimux run --config <abs-exp.yaml> --local <abs-station.yaml>
-```
-
-<sub>For multi-method studies, pass `--config-list <abs-study.yaml>` (and matching `--experiment-id` when switching checkpoints) to Camera, Model, and Runtime.</sub>
-
-<details>
-<summary><strong>🛠️ Optional: Single-config <code>tmux</code> launcher (<code>manimux up</code>)</strong></summary>
-
-<br>
-
-For a qualified single XPolicyLab or hosted API config, `up` checks the managed environment and supervises services in `tmux`. Ctrl-C stops Runtime first. Use `doctor` to check that environment without starting services. Omit `--policy-python` for hosted APIs.
-
-```bash
-uv run manimux up --config <experiment.yaml> \
-  --runtime-python envs/yam/.venv/bin/python --policy-python <model-env>/bin/python --open
-```
-
-</details>
-
-<a id="dream-1-hosted-inference"></a>
-
-## Guides & Agent Skills
-
-| Workflow | Start Here |
-| --- | --- |
-| **Deploy local VLA / WAM / Ora** | [Station Setup](https://sii-liulab.github.io/manimux/guideline.html#configuration) · [Pi05](manimux/configs/experiments/example-yam-pi05/README.md) · [MolmoAct2](skills/manimux-inference/references/deployment/molmoact2-yam.md) · [Ora (SGLang)](skills/manimux-inference/references/deployment/ora-yam.md) · [Flexiv](skills/manimux-inference/references/deployment/pi05-flexiv.md) |
-| **Run Cloud APIs or Agents** | [Dream-1](manimux/configs/experiments/example-yam-dream1/README.md) · [WALL-OSS](skills/manimux-inference/references/deployment/wall-yam.md) · [Poke-Aurora](https://sii-liulab.github.io/manimux/guideline.html#poke-api) · [RPent / Fast-RUA (vLLM)](https://sii-liulab.github.io/manimux/guideline.html#agent-integrations) |
-| **Compare methods & export data** | [Experiment Guide](https://sii-liulab.github.io/manimux/guideline.html#experiments) · [Records & Reports](https://sii-liulab.github.io/manimux/guideline.html#records) · [LeRobotDataset v3 Export](https://sii-liulab.github.io/manimux/guideline.html#lerobot-export) |
-| **AI Coding-Agent Skills** | Built-in under [`skills/`](AGENTS.md) (`station-setup`, `deploy`, `inference`, `experiments`, `development`) for Claude Code & Codex |
-
 <a id="contributing"></a>
 <a id="developer-community"></a>
-
-## Community, Safety & License
-
-- **Contributing:** PRs for robots, models, serving backends, inference algorithms, and RoboGUI are welcome — see [CONTRIBUTING.md](.github/CONTRIBUTING.md).
-- **Safety:** ManiMux drives physical robots *"as is"* without warranty ([LICENSE](LICENSE)). Always start new configs with `execute: false` and read-only checks, keep a physical E-Stop within reach, clear the workspace before Prepare/Warmup/Start, and never leave an executing robot unattended.
-- **License:** [MIT](LICENSE) · [Third-Party Notices](licenses/THIRD_PARTY_NOTICES.md).
-
-<details open>
+<details>
 <summary><strong>💬 Developer WeChat Group &amp; BibTeX Citation</strong></summary>
 
 <br>

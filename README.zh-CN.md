@@ -1,17 +1,15 @@
 <div align="center">
 
 <p>
-  <a href="https://sii-liulab.github.io/manimux/">
-    <img src="assets/manimux-teaser.png" alt="ManiMux — Everyone's Real-Robot Deployment Platform" width="100%">
+  <a href="https://sii-liulab.github.io/manimux/tutorial.html">
+    <img src="assets/manimux-teaser.png" alt="ManiMux · 点击打开 RoboGUI 交互教程" width="100%">
   </a>
 </p>
 
 <p>
   <a href="https://sii-liulab.github.io/manimux/"><strong>网站</strong></a> ·
   <a href="https://sii-liulab.github.io/manimux/tutorial.html"><strong>交互式教程</strong></a> ·
-  <a href="https://sii-liulab.github.io/manimux/guideline.html"><strong>指南</strong></a> ·
   <a href="#快速开始"><strong>快速开始</strong></a> ·
-  <a href="#离线体验-robogui"><strong>离线 GUI</strong></a> ·
   <a href="#feature-matrix"><strong>全栈生态</strong></a> ·
   <a href="#projects"><strong>真机项目</strong></a> ·
   <a href="README.md"><strong>English</strong></a>
@@ -28,22 +26,98 @@
 
 </div>
 
-## 动态
+<a id="快速开始"></a>
+
+## 快速开始
+
+点击 **[Prepare Run ↗](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** 试跑一次，不打分。点击 **[Prepare Experiment ↗](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment)** 体验实验评分。两种模式都在浏览器中模拟，无需安装或连接机器人。
+
+<details>
+<summary><strong>留在 README 里，点一遍实验流程</strong></summary>
+
+已选择 **Prepare Experiment**，布局为 near，这是第 1 次试验。依次点击按钮展开下一步，练习不会保存数据。
+
+<details>
+<summary><strong>Activate Warmup</strong> · 预热</summary>
+
+双臂保持静止。第一次请求耗时 820 ms，最近三次分别是 71、73、72 ms。
+
+<details>
+<summary><strong>Start rollout</strong> · 开始执行</summary>
+
+两个夹爪都到达了目标位置，两个圆环都变绿了。
+
+<details>
+<summary><strong>Finish rollout</strong> · 结束试验</summary>
+
+假设你把结果误选成了 **Not completed**。
+
+<details>
+<summary><strong>Save evaluation</strong> · 保存评分</summary>
+
+已保存 0 分，进度是 **1/8**。这时发现选错了，可以修改刚才的评分。
+
+<details>
+<summary><strong>Edit last evaluation</strong> · 修改上一次评分</summary>
+
+改选 **Completed**，再点 **Save evaluation**。分数从 0 变成 1。改的是同一次试验，进度仍然是 **1/8**。
+
+</details>
+</details>
+</details>
+</details>
+</details>
+</details>
+
+> [!IMPORTANT]
+> **在 Codex 或 Claude Code 里粘贴这段话，开始本地实验。**
+>
+> ```text
+> 请使用已有的 ManiMux 仓库。若没有，请克隆 https://github.com/SII-LiuLab/manimux
+> 帮我配置环境，启动 RoboGUI 和 example-synthetic 合成实验，不连接任何硬件。
+> 把本地访问地址发给我，带我完成第一次评分，再告诉我结果保存在哪里。
+> ```
+
+<details>
+<summary><strong>更多 Prompt · 查看试验计划、修改次数、准备真机部署</strong></summary>
+
+- “离线查看 `example-synthetic`，每种方法计划做几次试验？”
+- “把我的实验列表中 Serial 的每个布局改成 5 次，保留已有记录，告诉我计划总数。”
+- “用现有 YAM 工位和 π₀.₅ 准备一次试跑。离线验证配置，给我手动启动命令。”
+
+</details>
+
+<a id="离线体验-robogui"></a>
+<details>
+<summary><strong>不用 Agent，手动启动合成实验</strong></summary>
+
+安装 [uv](https://docs.astral.sh/uv/) 和 Python 3.11 或 3.12。在第一个终端运行
+
+```bash
+git clone https://github.com/SII-LiuLab/manimux.git
+cd manimux
+uv sync --dev
+uv run manimux-robogui --robot yam --host 127.0.0.1 --port 8086
+```
+
+在同一仓库目录下打开第二个终端，运行
+
+```bash
+uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml
+```
+
+打开 [RoboGUI](http://127.0.0.1:8086/)，选择 **Prepare Experiment**，再点 **Start rollout**。点 **Finish rollout** 结束，保存评分后在 **Experiment records** 中查看记录。
+
+</details>
+
+<details>
+<summary><strong>动态</strong></summary>
 
 - **2026-12** — 新增 [**Ora**](skills/manimux-inference/references/deployment/ora-yam.md)（**SGLang** / **TRT-LLM** 服务）、[**Fast-RUA**](skills/manimux-inference/references/deployment/fast-rua-yam.md)（本地 **vLLM** 规划智能体）、[**WALL-OSS API**](skills/manimux-inference/references/deployment/wall-yam.md)、[**RealMan RM65-6FB**](manimux/embodiments/arm/realman/README.md)、自适应 Async/TrainRTC 执行步长，以及 **Flash UMI (`ReClock`)**（[Retimed RTC](https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc) + [Sigmoid 衔接](https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff) + [关节速度前馈补偿](https://sii-liulab.github.io/manimux/guideline.html#position-lead)）。
 - **2026-11** — 集成 [**MolmoAct2**](skills/manimux-inference/references/deployment/molmoact2-yam.md)（CUDA Graph）、[**InternW0-Delta**](skills/manimux-inference/references/deployment/internw0-yam.md)、`VLASH`、双臂 [**Flexiv Rizon 4s + OmniGripper**](skills/manimux-inference/references/deployment/pi05-flexiv.md)、[**SmolVLA**](skills/manimux-inference/references/deployment/smolvla-offline.md) 与 [**LeRobotDataset v3** 导出](https://sii-liulab.github.io/manimux/guideline.html#lerobot-export)。
 - **2026-10** — 新增 [**ChunkTrust AHS**](https://sii-liulab.github.io/manimux/guideline.html#chunktrust)、[**Poke-Aurora**](https://sii-liulab.github.io/manimux/guideline.html#poke-api) 与 [**Dream-1**](manimux/configs/experiments/example-yam-dream1/README.md) 云端 API、[**Franka FR3 + Robotiq**](https://sii-liulab.github.io/manimux/guideline.html#franka-deployment)，以及 [**RPent**](https://sii-liulab.github.io/manimux/guideline.html#agent-integrations) 智能体（支持本地 **vLLM** / **Fast-RUA**、Codex、Claude Code）。
 
-> [!IMPORTANT]
-> **用 Codex 或 Claude Code 配置实验**
->
-> 在仓库根目录打开 Agent，直接描述需求。[操作指南](AGENTS.md)按任务选择检查项目。可以先试下面任意一句。
->
-> - “离线查看 `example-synthetic`，每种方法计划做几次试验？”
-> - “把我的实验列表中 Serial 的每个布局改成 5 次，保留已有记录，告诉我计划总数。”
-> - “用现有 YAM 工位和 π₀.₅ 准备一次试跑。离线验证配置，给我手动启动命令。”
->
-> 查看和编辑配置无需启动服务。连接真机或执行动作需要明确授权。上机时由操作员在 RoboGUI 中控制，确保物理急停触手可及。
+</details>
 
 <a id="feature-matrix"></a>
 
@@ -172,88 +246,8 @@ ManiMux 将模型服务与机器人控制完全解耦：模型框架负责推理
 | **[SAP](https://github.com/Ericonaldo/SpatialAlignPolicy)**<br><sub>*Action-Free Spatial Supervision Boosts Hand-Eye Generalization*</sub> | arXiv 2026 | 上海创智学院 (SII) | 手眼与跨视角空间泛化策略 | [论文](https://arxiv.org/abs/2612.19323)&nbsp;·&nbsp;[项目](https://github.com/Ericonaldo/SpatialAlignPolicy) |
 | **[HACo](https://opendrivelab.github.io/Haco-Page/)**<br><sub>*Learning Haptic Active Compliance for Force-Aware Dexterous Manipulation*</sub> | arXiv 2026 | 香港大学 (HKU) | 力控主动柔顺灵巧操作 | [论文](https://arxiv.org/abs/2609.36596)&nbsp;·&nbsp;[项目](https://opendrivelab.github.io/Haco-Page/) |
 
-<a id="快速开始"></a>
-
-## 快速开始
-
-[**在浏览器中体验 RoboGUI**](https://sii-liulab.github.io/manimux/tutorial.html)。无需安装或连接机器人，跟着引导完成预热、演示、实验评分和改分。
-
-本地运行需要 **Python 3.11 或 3.12** 以及 [**uv**](https://docs.astral.sh/uv/)。
-
-<a id="离线体验-robogui"></a>
-
-### 1 · 零硬件离线体验 RoboGUI
-
-```bash
-git clone https://github.com/SII-LiuLab/manimux.git && cd manimux
-uv sync --dev
-uv run manimux-robogui --robot yam --demo --host 127.0.0.1 --port 8086
-```
-
-浏览器打开 **http://127.0.0.1:8086**（也可换 `--robot franka_fr3_robotiq`、`piper`、`aloha`，或用 `--list-robots` 查看全部预设）。
-
-### 2 · 离线跑通完整实验闭环
-
-用合成机器人与合成策略跑通 **Prepare → Start → Pause (`P`) → Finish (`F`) → 打分与录制**（先停掉 `--demo`，分两个终端运行）：
-
-```bash
-uv run manimux-robogui --robot yam --host 127.0.0.1 --port 8086
-uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml
-```
-
-### 3 · 真机部署（推荐：分四个终端手动启动后端）
-
-首次使用时，按[工位指南](skills/manimux-station-setup/references/station.md)填写私有的 `station.yaml`。用 `inspect --summary` 查看生效配置，去掉 `--summary` 可查看完整输出。准备手动启动时，在对应环境中给下方相机和本地模型命令加上 `--check` 做离线检查。停机时先停终端 4 的 Runtime。
-
-```bash
-# 仅在尚无工位文件时复制模板。检查前先填好本机绑定。
-cp -n manimux/configs/local/yam_example.yaml manimux/configs/local/station.yaml
-uv run manimux inspect --summary --config <experiment.yaml>
-
-# 终端 1 — 相机服务 (Camera)
-<abs-runtime-env>/bin/python -m manimux.servers.camera.server --config <abs-exp.yaml> --local <abs-station.yaml>
-# 终端 2 — 模型 / 引擎服务 (Model / Engine；托管云端 API 跳过此步，在终端 4 导出 API Key)
-<abs-model-env>/bin/python -m manimux.servers.policy --config <abs-exp.yaml> --local <abs-station.yaml>
-# 终端 3 — 可视化控制台 (RoboGUI)
-<abs-runtime-env>/bin/python -m manimux.robogui.dashboard --robot yam --host 127.0.0.1 --port 8086
-# 终端 4 — 实时运行时 (Runtime；等待操作员在 RoboGUI 点击 Prepare → Warmup → Start；停机先停此终端)
-<abs-runtime-env>/bin/python -m manimux run --config <abs-exp.yaml> --local <abs-station.yaml>
-```
-
-<sub>多方法正式对比实验可将 `--config` 换为 `--config-list <abs-study.yaml>`（换模型权重时在模型与 Runtime 终端传入相同 `--experiment-id`）。</sub>
-
-<details>
-<summary><strong>🛠️ 可选：单配置 <code>tmux</code> 托管启动（<code>manimux up</code>）</strong></summary>
-
-<br>
-
-对于已验证的单份 XPolicyLab 或云端 API 配置，`up` 可通过 `tmux` 托管服务。启动前会自动检查环境，按 `Ctrl-C` 时先停 Runtime。仅需检查托管环境时可用 `doctor`。使用云端 API 时省略 `--policy-python`。
-
-```bash
-uv run manimux up --config <experiment.yaml> \
-  --runtime-python envs/yam/.venv/bin/python --policy-python <model-env>/bin/python --open
-```
-
-</details>
-
-## 常用入口与 Agent Skills
-
-| 目标 | 入口 |
-| --- | --- |
-| **部署本地 VLA / WAM / Ora** | [工位配置](https://sii-liulab.github.io/manimux/guideline.html#configuration) · [Pi05](manimux/configs/experiments/example-yam-pi05/README.md) · [MolmoAct2](skills/manimux-inference/references/deployment/molmoact2-yam.md) · [Ora (SGLang)](skills/manimux-inference/references/deployment/ora-yam.md) · [Flexiv](skills/manimux-inference/references/deployment/pi05-flexiv.md) |
-| **直连云端 API 或具身 Agent** | [Dream-1](manimux/configs/experiments/example-yam-dream1/README.md) · [WALL-OSS](skills/manimux-inference/references/deployment/wall-yam.md) · [Poke-Aurora](https://sii-liulab.github.io/manimux/guideline.html#poke-api) · [RPent / Fast-RUA (vLLM)](https://sii-liulab.github.io/manimux/guideline.html#agent-integrations) |
-| **方法对比与数据集导出** | [实验流程](https://sii-liulab.github.io/manimux/guideline.html#experiments) · [记录与报告](https://sii-liulab.github.io/manimux/guideline.html#records) · [导出 LeRobotDataset v3](https://sii-liulab.github.io/manimux/guideline.html#lerobot-export) |
-| **AI Coding-Agent Skills** | 内置于 [`skills/`](AGENTS.md)（`station-setup`、`deploy`、`inference`、`experiments`、`development`），支持 Claude Code 与 Codex |
-
 <a id="contributing"></a>
-
-## 社区、安全与许可
-
-- **贡献：** 欢迎提交硬件驱动、模型与引擎集成、推理算法与 RoboGUI 贡献，详见 [CONTRIBUTING.md](.github/CONTRIBUTING.md)。
-- **安全须知：** ManiMux 会向真实机器人发送指令，按“现状”提供且无任何担保（见 [LICENSE](LICENSE)）。新配置务必先用 `execute: false` 完成只读检查，手边备好物理急停，Prepare/Warmup/Start 前清空工作区，执行期间严禁离开。
-- **许可证：** [MIT](LICENSE) · [Third-Party Notices](licenses/THIRD_PARTY_NOTICES.md)。
-
-<details open>
+<details>
 <summary><strong>💬 开发者微信群二维码与 BibTeX 引用</strong></summary>
 
 <br>
