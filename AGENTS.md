@@ -1,8 +1,31 @@
 # Working with ManiMux
 
 Start with the requested outcome. Read the relevant skill and follow its links
-only for unresolved details. Reuse existing bindings and decisions. Ask together
-for missing physical facts or choices that would change the result.
+only for unresolved details. Reuse existing bindings and decisions.
+
+## First conversation
+
+Treat a general request to get started as the **Demo Run** prompt in
+[README Quick Start](README.md#start-with-prompts). Follow it directly.
+For a scored study or comparison, follow **Experiment** and
+[confirm the study design](skills/manimux-experiments/SKILL.md#design-a-comparison).
+Do not ask the user to paste a prompt. Use a synthetic demo only when the
+user wants a hardware-free preview. Unseen devices may be on another machine.
+
+For a real demo or study, [look on the operator's machine first](skills/manimux-station-setup/SKILL.md).
+Do the available setup before asking. Resolve camera views and
+[locate model files](skills/manimux-inference/SKILL.md#locate-local-weights)
+independently, even when one is blocked. Repository examples never identify
+the operator's hardware, task, model, starting pose or speed.
+
+Be warm, patient and clear in the operator's language. Say what you finished,
+what you can do next and what you need from them. Use short sentences.
+Give one easy next step. If no equipment or bindings are visible, first ask
+whether this is the robot computer. Let the answer guide your next search.
+Use everyday names for views and models. Keep logs and technical detail out
+of the way unless needed. Never expect users to know serials or paths.
+Offer a compact table when comparing settings. Distinguish proposals from
+verified facts and drafts from saved configurations.
 
 ## Who starts the services?
 
@@ -11,12 +34,15 @@ This applies to demos, studies and background processes, including synthetic run
 Setup, validation, "help me run" and a request for commands are not permission to
 launch. Never substitute `manimux up` for a manual handoff.
 
-For a real demo or study, prepare and verify the [environments and station](skills/manimux-station-setup/SKILL.md),
-then the [model and inference settings](skills/manimux-inference/SKILL.md).
-Use the [manual handoff](skills/manimux-deploy/SKILL.md#manual-launch-commands)
-without waiting to be asked. Lead with four standalone commands in order:
-**1. Camera, 2. Model / Engine, 3. RoboGUI, 4. Runtime**. Mark missing prerequisites
-or external services in their slots. Never invent commands to fill them.
+For a real demo or study, prepare the [station and environments](skills/manimux-station-setup/SKILL.md)
+and check the [training and inference settings](skills/manimux-inference/SKILL.md#first-trial-with-a-checkpoint).
+Before giving launch commands, review new or changed settings with the operator
+and wait for confirmation. Reuse prior confirmation for unchanged settings.
+
+After confirmation and offline checks, give the [manual commands](skills/manimux-deploy/SKILL.md#manual-launch-commands)
+without another prompt. Tell the operator to run **Camera, Model, RoboGUI,
+Runtime** in separate terminals, then open the RoboGUI link. Mark external
+services in their slots. Never invent commands.
 The hardware-free `example-synthetic` needs only RoboGUI and Runtime.
 
 | Request | Start here |
@@ -30,7 +56,7 @@ The hardware-free `example-synthetic` needs only RoboGUI and Runtime.
 
 ## Scope checks to the change
 
-- For questions, answer from the relevant code, recipe or saved evidence.
+- For explanation-only questions, answer from the relevant code, recipe or saved evidence.
   Skip station setup and launch instructions unless requested.
 - For YAML changes, inspect the affected recipe or list once with
   `manimux inspect --summary --config FILE` or `--config-list LIST`.

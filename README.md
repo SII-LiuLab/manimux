@@ -240,7 +240,7 @@ ManiMux decouples model/agent serving from hardware control: frameworks own infe
 
 <a id="contributing"></a>
 <a id="developer-community"></a>
-<details>
+<details open>
 <summary><strong>💬 Developer WeChat Group &amp; BibTeX Citation</strong></summary>
 
 [Contributing](.github/CONTRIBUTING.md)
@@ -261,6 +261,6 @@ ManiMux decouples model/agent serving from hardware control: frameworks own infe
 }
 ```
 
-Please also cite upstream frameworks used in your work: [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab), [Ora](https://github.com/amazon-far/Ora), [RPent](https://github.com/RLinf/RPent), [Fast-RUA](https://github.com/roboterax/Fast-RUA), and [StarVLA](https://github.com/starVLA/starVLA).
+We thank the teams behind [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab), [vLLM](https://github.com/vllm-project/vllm), and [SGLang](https://github.com/sgl-project/sglang) for their open-source frameworks.
 
 </details>
