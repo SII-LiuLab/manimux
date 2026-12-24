@@ -7,11 +7,8 @@
 </p>
 
 <p>
-  统一部署 <strong>20+ VLA / WAM / 全模态动作策略</strong>、<strong>具身操作智能体</strong>（<code>Fast-RUA</code>、<code>RPent</code>、<code>Ora</code>）、<strong>高吞吐推理引擎</strong>（<code>XPolicyLab</code>、<code>vLLM</code>、<code>SGLang</code>、<code>TRT-LLM</code>、<code>StarVLA</code>）与 <strong>云端 API</strong>（<code>Dream-1</code>、<code>WALL-OSS</code>、<code>Poke-Aurora</code>），支持 <strong>10+ 机器人本体</strong>与 <strong>12+ 实时推理策略</strong>。
-</p>
-
-<p>
   <a href="https://sii-liulab.github.io/manimux/"><strong>网站</strong></a> ·
+  <a href="https://sii-liulab.github.io/manimux/tutorial.html"><strong>交互式教程</strong></a> ·
   <a href="https://sii-liulab.github.io/manimux/guideline.html"><strong>指南</strong></a> ·
   <a href="#快速开始"><strong>快速开始</strong></a> ·
   <a href="#离线体验-robogui"><strong>离线 GUI</strong></a> ·
@@ -179,7 +176,9 @@ ManiMux 将模型服务与机器人控制完全解耦：模型框架负责推理
 
 ## 快速开始
 
-需要 **Python 3.11 或 3.12** 以及 [**uv**](https://docs.astral.sh/uv/)。
+[**在浏览器中体验 RoboGUI**](https://sii-liulab.github.io/manimux/tutorial.html)。无需安装或连接机器人，跟着引导完成预热、演示、实验评分和改分。
+
+本地运行需要 **Python 3.11 或 3.12** 以及 [**uv**](https://docs.astral.sh/uv/)。
 
 <a id="离线体验-robogui"></a>
 

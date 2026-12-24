@@ -123,6 +123,17 @@ geometry from `i2rt-robotics/i2rt` at commit
 robogui rendering and forward/inverse kinematics. The upstream project is under the MIT
 License; see `licenses/i2rt-MIT.txt`.
 
+The browser tutorial uses simplified, quantized meshes and joint transforms
+from the same YAM model in `website/assets/tutorial/yam.bin`. The published
+site includes the MIT notice in `website/assets/tutorial/NOTICES.txt`.
+
+## Inter subset for the RoboGUI tutorial
+
+`website/assets/tutorial/robo-inter.woff` is a Latin subset of the Inter font
+used by RoboGUI (Copyright 2020 The Inter Project Authors,
+https://github.com/rsms/inter). The SIL Open Font License 1.1 is included
+in `website/assets/tutorial/NOTICES.txt`.
+
 ## RoboTwin ALOHA-AgileX follower-arm assets
 
 `manimux/embodiments/arm/aloha_agilex/assets/robotwin/` contains two extracted

@@ -1,4 +1,4 @@
-"""Build the landing page and canonical root guideline.html for GitHub Pages."""
+"""Build the landing page, RoboGUI tutorial and canonical guide for GitHub Pages."""
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -51,7 +51,7 @@ if __name__ == '__main__':
     if DEST.exists():
         shutil.rmtree(DEST)
     DEST.mkdir()
-    for name in ('index.html', 'styles.css', 'app.js', 'ManiMux.pdf'):
+    for name in ('index.html', 'tutorial.html', 'styles.css', 'app.js', 'ManiMux.pdf'):
         shutil.copy2(ROOT / name, DEST / name)
     shutil.copytree(ROOT / 'assets', DEST / 'assets')
 
@@ -98,7 +98,11 @@ if __name__ == '__main__':
     (DEST / 'guide-redirect.js').write_text(redirect)
     (DEST / '.nojekyll').touch()
 
-    pages = {'index.html': home, 'guideline.html': guide_page}
+    pages = {
+        'index.html': home,
+        'guideline.html': guide_page,
+        'tutorial.html': parse((DEST / 'tutorial.html').read_text()),
+    }
     for name, page in pages.items():
         for link in page.links:
             url = urlsplit(link)
