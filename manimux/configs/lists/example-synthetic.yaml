@@ -1,4 +1,4 @@
-# Hardware-free example list: two methods, two counted trials each.
+# Hardware-free example list: two methods, two layouts, two repeats per layout (eight trials total).
 id: example-synthetic
 # Empty station: no hardware bindings are needed.
 local: ../local/synthetic.yaml

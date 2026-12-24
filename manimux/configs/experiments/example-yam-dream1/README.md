@@ -22,38 +22,37 @@ starting example, not a claim of validated task performance.
 
 First complete the [station setup](../../../../skills/manimux-station-setup/SKILL.md),
 including the YAM SDK, camera bindings and your private
-`manimux/configs/local/station.yaml`. From the repository root, use the Python
-environment with the station SDKs installed:
+`manimux/configs/local/station.yaml`. Install the hosted client and MP4 support into the YAM
+runtime from the repository root. Omit `video` if the SDK already supplies working OpenCV.
 
 ```bash
-python -m pip install -e '.[dream,realsense]'
-# Bash: enter your key without echoing it or saving it in shell history.
-read -rsp "Dream API key: " DREAM_API_KEY; echo
-export DREAM_API_KEY
-python -m manimux inspect \
-  --config manimux/configs/experiments/example-yam-dream1/put_bottles/serial.yaml \
-  --local manimux/configs/local/station.yaml
+uv pip install --python envs/yam/.venv/bin/python -e '.[dream,realsense,video]'
+envs/yam/.venv/bin/python -m manimux inspect --summary --config manimux/configs/experiments/example-yam-dream1/put_bottles/serial.yaml --local manimux/configs/local/station.yaml
 ```
 
-Start the camera service and RoboGUI in separate terminals using that environment:
+The serial example enables execution and motion on connection. Check your station,
+initial pose and motion settings before starting. Keep the physical E-stop within
+reach. Run each command in its own terminal from the repository root. Stop Runtime first. The
+Runtime command prompts for the API key in Bash without putting its value in history.
+
+**1. Camera**
 
 ```bash
-python -m manimux.servers.camera.server \
-  --config manimux/configs/experiments/example-yam-dream1/put_bottles/serial.yaml \
-  --local manimux/configs/local/station.yaml
+envs/yam/.venv/bin/python -m manimux.servers.camera.server --config manimux/configs/experiments/example-yam-dream1/put_bottles/serial.yaml --local manimux/configs/local/station.yaml
 ```
 
+**2. Model** — Dream-1 is hosted. No local model terminal is needed.
+
+**3. RoboGUI**
+
 ```bash
-python -m manimux.robogui.dashboard --robot yam --host 127.0.0.1 --port 8086
+envs/yam/.venv/bin/python -m manimux.robogui.dashboard --robot yam --host 127.0.0.1 --port 8086
 ```
 
-In the terminal where you exported the key, start the runtime:
+**4. Runtime**
 
 ```bash
-python -m manimux run \
-  --config manimux/configs/experiments/example-yam-dream1/put_bottles/serial.yaml \
-  --local manimux/configs/local/station.yaml \
-  --output-dir data/dream1-example
+(read -rsp "Dream API key: " DREAM_API_KEY && echo && export DREAM_API_KEY && envs/yam/.venv/bin/python -m manimux run --config manimux/configs/experiments/example-yam-dream1/put_bottles/serial.yaml --local manimux/configs/local/station.yaml --output-dir data/dream1-example)
 ```
 
 Open **http://127.0.0.1:8086/**, edit the task prompt, then use **Prepare Run →
@@ -66,13 +65,29 @@ environment, never in YAML or commits.
 [`put_bottles/rpent.yaml`](put_bottles/rpent.yaml) runs the same model with the RPent agent
 ([recipe](../../agents/rpent_dream1_yam.yaml)); it ships with `robot.options.execute: false`.
 Enable actuation in a private variant only after the RPent offline and Finish checks. For
-counted, scored trials of both entries, start the list instead:
+counted, scored trials, use these commands instead.
+
+For scored trials, save a [Top reference](../../../../skills/manimux-experiments/references/reference-images.md)
+for each selected layout before **Prepare Experiment**. **Prepare Run** does not require one.
+
+**1. Camera**
 
 ```bash
-LIST=manimux/configs/lists/example-yam-dream1.yaml
-python -m manimux.servers.camera.server --config-list $LIST
-python -m manimux.robogui.dashboard --robot yam --host 127.0.0.1 --port 8086
-python -m manimux run --config-list $LIST   # in the terminal holding DREAM_API_KEY
+envs/yam/.venv/bin/python -m manimux.servers.camera.server --config-list manimux/configs/lists/example-yam-dream1.yaml
+```
+
+**2. Model** — Dream-1 is hosted. No local model terminal is needed.
+
+**3. RoboGUI**
+
+```bash
+envs/yam/.venv/bin/python -m manimux.robogui.dashboard --robot yam --host 127.0.0.1 --port 8086
+```
+
+**4. Runtime**
+
+```bash
+(read -rsp "Dream API key: " DREAM_API_KEY && echo && export DREAM_API_KEY && envs/yam/.venv/bin/python -m manimux run --config-list manimux/configs/lists/example-yam-dream1.yaml)
 ```
 
 `manimux up` manages a single `--config`; a list always runs as these separate services.

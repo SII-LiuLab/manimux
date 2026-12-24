@@ -20,6 +20,11 @@ a derived inventory and belongs only to explicit index maintenance.
 
 ## Design a comparison
 
+- For a study the operator wants to run, resolve the
+  [station and environments](../manimux-station-setup/SKILL.md) and
+  [model](../manimux-inference/SKILL.md) before validating the list. If bindings
+  are missing, distinguish a draft plan from a runnable study. Never substitute
+  a synthetic station for a real one.
 - Start with the study design. Reuse the user's requirements and existing files.
   Ask together for missing tasks, methods per task, layout IDs and repeats per
   condition, scoring, initial pose, stopping rule and storage root. A free rollout
@@ -35,7 +40,11 @@ a derived inventory and belongs only to explicit index maintenance.
   Check control frequency, nominal running time, action spacing, executor and
   execution mode. Verify checkpoint, prompt, pose, [reference layouts](references/reference-images.md)
   and scoring from the underlying recipes. Flag unintended differences before
-  changing them. Use [deployment](../manimux-deploy/SKILL.md) for requested launch commands.
+  changing them. If `require_reference` is true, check the saved Top image for
+  each task and layout. Explain how to capture missing references before
+  **Prepare Experiment**. Do not weaken a study's reference requirement.
+- Finish a runnable study with the [four manual commands](../manimux-deploy/SKILL.md#manual-launch-commands)
+  by default. Never start services without an explicit startup request.
 
 ## Analyze saved trials
 

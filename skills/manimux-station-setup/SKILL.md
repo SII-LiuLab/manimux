@@ -20,11 +20,12 @@ Driver construction can touch hardware even with `execute: false`.
    missing physical association. Bus order and GUI pane order prove neither side
    nor view. Never invent calibration or kill a process to pass a check. Route
    missing drivers to [development](../manimux-development/SKILL.md).
-3. Preserve unrelated bindings in the private station file. Keep robot SDK and
-   model environments [separate](references/environments.md). Leave action semantics,
+3. Preserve unrelated bindings in the private station file. Follow the
+   [environment checks](references/environments.md#before-handoff) for the
+   selected robot, cameras, model and recorder. Leave action semantics,
    control timing and execution flags in the experiment.
 4. Inspect the affected experiment with `--local` if one is available. Report
    changed bindings, unresolved inputs and any limits of offline checks.
-   A station file alone is insufficient to validate an experiment.
+   For a demo or study, continue to the [manual handoff](../manimux-deploy/SKILL.md#prepare-a-manual-launch).
 
 [Robot SDKs](references/robot-sdks.md) · [CAN and grippers](references/can-arms.md) · [Offline replay](references/replay.md)

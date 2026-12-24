@@ -183,19 +183,11 @@ not implicitly require a station, so offline tools can still inspect shared reci
 
 ## 5. Start the selected experiment
 
-Use the same input and station across the common service entry points:
-
-```text
-# Formal study; each service uses its installed Python environment.
-runtime:       python -m manimux run --config-list <list.yaml>
-camera:        python -m manimux.servers.camera.server --config-list <list.yaml>
-XPolicyLab:    python -m manimux.servers.policy --config-list <list.yaml>
-
-# Unscored trial; reuse any concrete variant, without a list or copied YAML.
-runtime:       python -m manimux run --config <runtime.yaml>
-camera:        python -m manimux.servers.camera.server --config <runtime.yaml>
-XPolicyLab:    python -m manimux.servers.policy --config <runtime.yaml>
-```
+Return the [manual commands](../../manimux-deploy/SKILL.md#manual-launch-commands)
+for the operator to run: Camera, Model, RoboGUI, Runtime. Use the same station
+and `--config-list` for a study or `--config` for a free rollout across Camera,
+Model and Runtime. RoboGUI takes its own preset, host and port. See the
+[Pi05 example](../../../manimux/configs/experiments/example-yam-pi05/README.md).
 
 For different camera/model recipes in one list, append the same `--experiment-id ID`
 to matching service/runtime commands. Ambiguous service selection fails rather than

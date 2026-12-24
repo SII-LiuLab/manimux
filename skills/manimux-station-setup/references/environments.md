@@ -20,6 +20,34 @@ model service. An interpreter path alone does not identify the imported ManiMux 
 that depends on its installation and import path. Install the intended checkout into the
 appropriate environment instead of treating an old interpreter path as a source migration.
 
+## Before handoff
+
+1. Locate the checkout and the interpreters on the target host. Check Python
+   3.11/3.12, uv and the root lockfile. In a fresh clone, run
+   `uv sync --locked --no-dev` for the core CLI. A working root CLI says nothing
+   about the robot SDK or model environment.
+2. Use the chosen runbook. Check `git submodule status -- third_party/XPolicyLab`
+   for Pi05, for example. A leading `-` means the checkout is missing. Initialize
+   only the required path with `git submodule update --init -- third_party/XPolicyLab`.
+   Preserve existing work and report mismatched revisions. Hosted APIs and the
+   synthetic example do not need a local policy checkout.
+3. Verify each interpreter, the ManiMux import location, and the selected SDK
+   and transport packages. Check from outside the repo so the working directory
+   cannot mask a missing install. For example, use the absolute runtime Python
+   with `-I -c "import manimux, sys; print(sys.executable, manimux.__file__)"`.
+   Check the actual checkpoint and normalization files, or the presence of the
+   provider key, without exposing secrets. Never import a driver that opens devices.
+4. When `video_fps > 0`, test `import cv2` and a temporary MP4 write/read with
+   synthetic RGB frames in the **runtime** environment. If OpenCV is missing,
+   include the `video` extra below. Use only one OpenCV distribution per environment.
+   A working SDK-provided OpenCV can replace this extra. The standalone desktop
+   preview using `cv2.imshow` needs a GUI-capable build instead of headless OpenCV.
+
+For a fresh setup, create isolated environments and install the required project
+dependencies. For unavailable SDKs or credentials, report the blocker and give
+the next setup step for the affected interpreter. Do not rebuild an existing SDK
+environment or present a template path as verified.
+
 ## Installation entry points
 
 - First connection to your own robot: [local station setup](station.md).
@@ -34,7 +62,7 @@ Hardware/model environments are usually created with `uv venv`, then populated w
 `uv pip install --python`. When adding dependencies, target the interpreter explicitly:
 
 ```bash
-uv pip install --python envs/yam/.venv/bin/python -e '.[replay,realsense,xpolicylab]'
+uv pip install --python envs/yam/.venv/bin/python -e '.[replay,realsense,xpolicylab,video]'
 ```
 
 Do not point root-project `uv sync` or `UV_PROJECT_ENVIRONMENT` at an existing independent

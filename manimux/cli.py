@@ -259,12 +259,14 @@ def _inspection_summary(config: dict[str, Any]) -> dict[str, Any]:
         "control_hz": hz,
         "max_control_steps": steps,
         "nominal_budget_s": steps / hz if steps else None,
+        "video_fps": config["recording"]["video_fps"],
     }
     if "collection" in config:
         template = run.get("experiment_template") or {}
         layouts, repeats = len(template.get("layout_ids", [])), template.get("repeats")
         row.update(
             id=config["collection"]["experiment_id"],
+            require_reference=template.get("require_reference", False),
             layout_count=layouts,
             repeats=repeats,
             planned_trials=layouts * repeats if layouts and repeats else None,

@@ -58,7 +58,7 @@ After cloning the parent repository, fetch XPolicyLab and its Isaac source:
 
 ```bash
 git submodule update --init third_party/XPolicyLab
-git -C XPolicyLab submodule update --init policy/Isaac_05/lerobot
+git -C third_party/XPolicyLab submodule update --init policy/Isaac_05/lerobot
 bash third_party/XPolicyLab/policy/Isaac_05/install.sh
 ```
 

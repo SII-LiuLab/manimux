@@ -61,6 +61,11 @@ def bind_policy_server_paths(config: dict, paths: dict) -> None:
         elif pi05:
             # The experiment selects a checkpoint; the station only supplies
             # its storage root, so switching tasks cannot reuse one fixed model.
+            if "checkpoints" not in paths:
+                raise ValueError(
+                    "Pi05 requires paths.checkpoints in the station file. "
+                    "Set the checkpoint root in your private station.yaml and pass it with --local."
+                )
             for key in ("model_path", "norm_stats_path"):
                 server[key] = str((paths["checkpoints"] / server[key]).resolve())
         elif "checkpoint" in paths:

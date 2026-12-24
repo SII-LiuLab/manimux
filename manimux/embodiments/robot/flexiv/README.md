@@ -115,7 +115,7 @@ python scripts/validation/flexiv_offline.py --config manimux/configs/experiments
 python scripts/validation/flexiv_offline.py --config manimux/configs/experiments/example-flexiv/flexiv_omnigripper_pose.yaml
 ```
 
-For live read-only feedback, omit `--demo` and run `manimux serve` with the
+For live read-only feedback, omit `--demo` and run `manimux run` with the
 read-only example and the private station bindings. Prepare/Start connects real
 hardware but does not issue targets. Its synthetic predictions are not measured
 motion; never enable execution with the fake policy.
