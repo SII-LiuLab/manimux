@@ -26,7 +26,9 @@ appropriate environment instead of treating an old interpreter path as a source 
    3.11/3.12, uv and the root lockfile. In a fresh clone, run
    `uv sync --locked --no-dev` for the core CLI. A working root CLI says nothing
    about the robot SDK or model environment.
-2. Use the chosen runbook. Check `git submodule status -- third_party/XPolicyLab`
+2. Use the chosen runbook. For YAM, use the [complete SDK install](../../../manimux/embodiments/arm/yam/README.md#environment)
+   including its Ruckig build constraint. Verify `uv pip check` against the same
+   interpreter. Check `git submodule status -- third_party/XPolicyLab`
    for Pi05, for example. A leading `-` means the checkout is missing. Initialize
    only the required path with `git submodule update --init -- third_party/XPolicyLab`.
    Preserve existing work and report mismatched revisions. Hosted APIs and the

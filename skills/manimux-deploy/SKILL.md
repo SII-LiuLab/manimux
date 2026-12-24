@@ -65,7 +65,9 @@ Each command must work in a fresh shell. Use quoted absolute paths and include
 any needed `cd` or non-secret settings on that same line. No shared variables.
 Use the same station, config/list and experiment ID where supported. For hosted
 or reused services, mark the slot external and name any required variable in the
-Runtime slot. For a blocked slot, give the missing input and the next setup step.
+Runtime slot. When the command is known but a prerequisite is missing, still
+show the command, label it **blocked** and name the next setup step. If the
+command itself cannot be determined, request only the missing facts.
 Distinguish an expected GUI URL from a verified live service.
 Leave Prepare, Warmup, Start, Finish and Home to the operator with an E-stop
 in reach. Prepare or Home can move hardware. Stop Runtime first.
