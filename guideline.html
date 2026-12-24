@@ -218,7 +218,7 @@ kbd{font:11px/1.4 "SFMono-Regular",Consolas,monospace;padding:1px 5px;border:1px
       <a href="#install"><span>01</span><div><strong>Preview Offline</strong><small>Launch RoboGUI and synthetic trials without hardware.</small></div><span>→</span></a>
       <a href="#configuration"><span>02</span><div><strong>Bind Your Station</strong><small>Map CAN/IP buses, camera serials, and checkpoint roots.</small></div><span>→</span></a>
       <a href="#launch"><span>03</span><div><strong>Deploy &amp; Run</strong><small>Start camera, model, GUI, and runtime via <code>manimux up</code>.</small></div><span>→</span></a>
-      <a href="#experiments"><span>04</span><div><strong>Score &amp; Evaluate</strong><small>Track layouts, human rubrics, LeRobot exports, and PRM reports.</small></div><span>→</span></a>
+      <a href="#experiments"><span>04</span><div><strong>Score &amp; Evaluate</strong><small>Track layouts, human rubrics, LeRobot exports, and trajectory reports.</small></div><span>→</span></a>
     </div>
   </div>
   <h3 id="workflow">Execution Pipeline</h3>
@@ -935,7 +935,6 @@ python -m manimux.recording.export_lerobot &lt;rollout-dir&gt; &lt;new-dataset-d
       <tr><td>Task success &amp; partial score</td><td><code>evaluation/human-label.json</code> verified against <code>meta.json: evaluation</code>.</td></tr>
       <tr><td>Completion time</td><td><code>human-label.json: completion_time.seconds</code> (never <code>result.wall_time_s</code>).</td></tr>
       <tr><td>Trajectory smoothness &amp; seams</td><td><code>data.zarr/ticks/scheduled</code>, <code>plans/*/committed</code>, and <code>events.jsonl</code>.</td></tr>
-      <tr><td>PRM-as-a-Judge</td><td><code>videos/*.mp4</code> + <code>videos/index.json</code> + task prompt via offline vLLM judge.</td></tr>
     </tbody>
   </table>
 
@@ -981,7 +980,6 @@ groups:
       <tr><td><strong>Completion Time</strong></td><td>Annotated Start → success duration over successful trials only.</td></tr>
       <tr><td><strong id="report-handoff-definition">Handoff Jump (mm) &amp; Overlap</strong></td><td>FK Euclidean EE jump <code>1000 &times; ||XYZ_new - XYZ_old||</code> at executed <code>plan_id</code> switches (separating continuous switches from end-hold restarts) + 10/20/30-step future trajectory similarity.</td></tr>
       <tr><td><strong id="report-smoothness-profile">NLDLJ ↓ / NSPARC ↓</strong></td><td>Log dimensionless jerk and spectral arc length over scheduled EE references (configure optional <code>smoothness:</code> FK profile in <code>task.yaml</code>).</td></tr>
-      <tr><td><strong>PRM</strong></td><td>Optional vLLM <a href="skills/manimux-experiments/references/prm.md">PRM-as-a-Judge</a> score (never substitutes missing human labels).</td></tr>
     </tbody>
   </table>
   <p>See <a href="skills/manimux-experiments/references/evaluation-reports.md">Evaluation Report Reference</a> and <a href="skills/manimux-experiments/references/chunk-speed.md">Chunk Speed Diagnostics</a>.</p>
@@ -999,7 +997,7 @@ groups:
       <tr><td>Bind local robot buses, cameras, SDKs &amp; paths</td><td><a href="skills/manimux-station-setup/SKILL.md"><code>manimux-station-setup</code></a></td></tr>
       <tr><td>Validate, launch station services, or run offline demos</td><td><a href="skills/manimux-deploy/SKILL.md"><code>manimux-deploy</code></a></td></tr>
       <tr><td>Select/audit inference algorithms &amp; per-model runbooks</td><td><a href="skills/manimux-inference/SKILL.md"><code>manimux-inference</code></a></td></tr>
-      <tr><td>Design comparison studies, rubrics, trials &amp; PRM reports</td><td><a href="skills/manimux-experiments/SKILL.md"><code>manimux-experiments</code></a></td></tr>
+      <tr><td>Design comparison studies, rubrics, trials &amp; trajectory reports</td><td><a href="skills/manimux-experiments/SKILL.md"><code>manimux-experiments</code></a></td></tr>
       <tr><td>Implement new embodiments, policy clients, adapters &amp; strategies</td><td><a href="skills/manimux-development/SKILL.md"><code>manimux-development</code></a></td></tr>
     </tbody>
   </table>

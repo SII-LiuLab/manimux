@@ -44,5 +44,4 @@ unscored and missing trials. Preserve all raw data. For an explicit retest reque
 use RoboGUI's reversible archive and retain the audit record.
 
 [Evidence](references/evidence-and-reporting.md) · [Records](references/records.md) ·
-[Trajectory reports](references/evaluation-reports.md) · [Human motion and seams](references/human-and-seam.md) ·
-[PRM](references/prm.md)
+[Trajectory reports](references/evaluation-reports.md) · [Human motion and seams](references/human-and-seam.md)

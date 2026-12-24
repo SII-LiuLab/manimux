@@ -60,7 +60,7 @@ data/experiments/<campaign>/<algorithm>/session-*/
 
 Video recording is best-effort and asynchronous. A full video queue drops video bundles rather than
 blocking the robot control loop. Formal analysis must inspect `dropped_bundles` and `error`. Track
-task, seam, and PRM eligibility separately: unusable video does not erase a saved human task outcome.
+task and seam eligibility separately: unusable video does not erase a saved human task outcome.
 
 
 For a concise metric-to-input map, read [What evaluation actually reads](../../../guideline.html#evaluation-inputs) before the exhaustive field dictionary. Rubric options in metadata define possible scores; the selected outcome belongs to the human label. New JSON writers preserve readable UTF-8; do not reformat historical episodes because derived artifacts may bind their byte hashes.
@@ -124,8 +124,7 @@ The framework supports both kinds of study without imposing either one.
 
 Choose task criteria, layouts, repetitions and exclusions before a formal study.
 Preserve unsuccessful attempts, missing labels and invalid-trial reasons. Use the
-[experiment skill](../SKILL.md) for requested
-analysis and [PRM guide](evaluation.md) for optional model-based judging.
+[experiment skill](../SKILL.md) for requested analysis.
 
 New runtime results use `run_completed`; historical records may contain the old
 `success` key with the same runtime-only meaning. Neither supplies a human task

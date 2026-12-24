@@ -1,6 +1,6 @@
 """Task-scoped offline reports from recorded attempts and existing metric artifacts.
 
-No hardware, policy inference, PRM inference, or human-label mutation occurs here.
+No hardware, policy inference, or human-label mutation occurs here.
 A report is an evidence inventory, not automatic certification of a formal cohort.
 """
 
@@ -561,10 +561,6 @@ def collect_task(config_path: Path, config: dict):
                     row["formal_seam"] = seams.analyze(execution, models, profile["max_gap_s"])
                 except (ValueError, KeyError, TypeError) as exc:
                     row["formal_seam"] = {"status": "missing", "reason": str(exc)}
-            row["prm"] = {
-                "status": "missing",
-                "reason": "matched_PRM_profile_and_case_import_not_integrated",
-            }
             if payload is not None:
                 row["overlap_summary"] = payload["summary"]
                 row["overlap_windows"] = payload["windows_policy_steps"]
@@ -697,7 +693,6 @@ def _group_summary(group, episodes, notes):
             Counter(r["overlap"]["reason"] for r in episodes if r["overlap"].get("reason"))
         ),
         "formal_seam": seams.aggregate(episodes),
-        "prm_reason": "matched_PRM_profile_and_case_import_not_integrated",
     }
 
 
@@ -792,7 +787,7 @@ def generate_task_report(task_dir: Path) -> Path:
             "limitations": [
                 "raw reference array hashes are retained from overlap artifacts, not recomputed",
                 "human live/video results are separate attempt-level scores",
-                "PRM case import remains unavailable; reference seams retain boundary classes",
+                "reference seams retain boundary classes",
             ],
         }
         dump("summary.json", {k: v for k, v in report.items() if k != "episodes"})

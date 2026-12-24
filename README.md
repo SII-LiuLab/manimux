@@ -16,16 +16,17 @@
   <a href="#quick-start"><strong>Quick Start</strong></a> ·
   <a href="#try-robogui-offline"><strong>Offline GUI</strong></a> ·
   <a href="#feature-matrix"><strong>Ecosystem</strong></a> ·
+  <a href="#projects"><strong>Projects</strong></a> ·
   <a href="README.zh-CN.md"><strong>简体中文</strong></a>
 </p>
 
 <p>
-  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-27303F?style=flat&labelColor=10141B&logo=python&logoColor=white" alt="Python: 3.11 | 3.12"></a>
-  <a href="#feature-matrix"><img src="https://img.shields.io/badge/Policies%20%26%20Agents-20%2B-27303F?style=flat&labelColor=10141B" alt="Policies & Agents: 20+"></a>
-  <a href="#feature-matrix"><img src="https://img.shields.io/badge/Serving-XPolicyLab%20%7C%20vLLM%20%7C%20SGLang%20%7C%20TRT--LLM-27303F?style=flat&labelColor=10141B" alt="Serving: XPolicyLab | vLLM | SGLang | TRT-LLM"></a>
-  <a href="#feature-matrix"><img src="https://img.shields.io/badge/Embodiments-10%2B-27303F?style=flat&labelColor=10141B" alt="Embodiments: 10+"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4B5565?style=flat&labelColor=10141B" alt="License: MIT"></a>
-  <a href="https://github.com/SII-LiuLab/manimux/stargazers"><img src="https://img.shields.io/github/stars/SII-LiuLab/manimux?style=flat&label=Stars&color=158060&labelColor=10141B&logo=github&logoColor=white" alt="GitHub stars"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3B82F6?style=flat&labelColor=334155&logo=python&logoColor=FFD43B" alt="Python: 3.11 | 3.12"></a>
+  <a href="#feature-matrix"><img src="https://img.shields.io/badge/Policies%20%26%20Agents-20%2B-8B5CF6?style=flat&labelColor=334155" alt="Policies & Agents: 20+"></a>
+  <a href="#feature-matrix"><img src="https://img.shields.io/badge/Serving-XPolicyLab%20%7C%20vLLM%20%7C%20SGLang%20%7C%20TRT--LLM-10B981?style=flat&labelColor=334155" alt="Serving: XPolicyLab | vLLM | SGLang | TRT-LLM"></a>
+  <a href="#feature-matrix"><img src="https://img.shields.io/badge/Embodiments-10%2B-F97316?style=flat&labelColor=334155" alt="Embodiments: 10+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-06B6D4?style=flat&labelColor=334155" alt="License: MIT"></a>
+  <a href="https://github.com/SII-LiuLab/manimux/stargazers"><img src="https://img.shields.io/github/stars/SII-LiuLab/manimux?style=flat&label=Stars&color=F59E0B&labelColor=334155&logo=github&logoColor=white" alt="GitHub stars"></a>
 </p>
 
 </div>
@@ -55,103 +56,101 @@
 
 ## Ecosystem
 
-<sub>Hover over any item for details, or click the drawers below to expand full catalogs.</sub>
+<sub>Hover over any item for details · Full catalog &amp; compatibility: <a href="https://sii-liulab.github.io/manimux/guideline.html#support">Support &amp; Sampling Matrix</a> · <a href="skills/manimux-inference/references/deployment/xpolicylab.md">XPolicyLab Recipes</a> (<a href="https://github.com/Cuzyoung/XPolicyLab/blob/cb32f9f66a70acfe322e8477c8c345d11a354377/README.md">Upstream Zoo</a>) · <code>*</code> experimental hardware.</sub>
 
 <table>
   <thead>
     <tr>
-      <th width="30%">Embodiments</th>
-      <th width="38%">Models, Engines &amp; APIs</th>
-      <th width="32%">Inference &amp; Control</th>
+      <th align="left" width="32%">Embodiments</th>
+      <th align="left" width="36%">Models, Engines &amp; APIs</th>
+      <th align="left" width="32%">Inference &amp; Control</th>
     </tr>
   </thead>
   <tbody>
     <tr valign="top">
       <td>
         <strong>Arms &amp; Stations</strong><br>
-        <a href="manimux/embodiments/arm/yam/README.md" title="Single &amp; bimanual CAN station">YAM</a> ·
-        <a href="manimux/embodiments/robot/tianji_taccap/README.md" title="Dual-arm Tianji + TacCap station">Tianji</a> ·
-        <a href="manimux/embodiments/arm/franka/README.md" title="Franka FR3 via FCI / Franky">Franka FR3</a> ·
-        <a href="manimux/embodiments/robot/flexiv/README.md" title="Dual-arm Flexiv Rizon 4s via RDK">Flexiv Rizon 4s</a> ·
-        <a href="manimux/embodiments/arm/realman/README.md" title="6-DoF point-to-point joint control example">RealMan RM65</a> ·
-        <span title="Experimental RoboGUI &amp; CAN assembly">ALOHA*</span> ·
-        <a href="manimux/embodiments/arm/arx_x5/README.md" title="Experimental CAN arm">ARX X5*</a> ·
+        <a href="manimux/embodiments/arm/yam/README.md" title="Single &amp; bimanual CAN station">YAM</a>&nbsp;·
+        <a href="manimux/embodiments/robot/tianji_taccap/README.md" title="Dual-arm Tianji + TacCap station">Tianji</a>&nbsp;·
+        <a href="manimux/embodiments/arm/franka/README.md" title="Franka FR3 via FCI / Franky">Franka&nbsp;FR3</a>&nbsp;·
+        <a href="manimux/embodiments/robot/flexiv/README.md" title="Dual-arm Flexiv Rizon 4s via RDK">Flexiv&nbsp;Rizon&nbsp;4s</a>&nbsp;·
+        <a href="manimux/embodiments/arm/realman/README.md" title="6-DoF point-to-point joint control example">RealMan&nbsp;RM65</a>&nbsp;·
+        <span title="Experimental RoboGUI &amp; CAN assembly">ALOHA*</span>&nbsp;·
+        <a href="manimux/embodiments/arm/arx_x5/README.md" title="Experimental CAN arm">ARX&nbsp;X5*</a>&nbsp;·
         <a href="manimux/embodiments/arm/piper/README.md" title="Experimental CAN arm">PiPER*</a>
-        <br><br>
-        <strong>Grippers</strong><br>
-        <a href="manimux/embodiments/end_effector/robotiq/README.md" title="Robotiq 2F-85 / Modbus">Robotiq</a> ·
-        <a href="manimux/embodiments/end_effector/taccap/README.md" title="Visuotactile gripper">TacCap</a> ·
-        <a href="manimux/embodiments/end_effector/omnigripper" title="Flexiv USB2CAN OmniGripper">OmniGripper</a> ·
-        <span title="Native YAM parallel gripper">YAM</span>
-        <br><br>
-        <strong>Sensors</strong><br>
-        <a href="manimux/embodiments/sensor/realsense/README.md" title="Intel RealSense D405 / D435">RealSense</a> ·
-        <a href="manimux/embodiments/sensor/orbbec/README.md" title="Orbbec RGB-D">Orbbec</a> ·
-        <a href="manimux/embodiments/sensor/taccap" title="TacCap tactile camera">TacCap Cam</a>
       </td>
       <td>
-        <strong>Omni-Action &amp; Agents</strong><br>
-        <a href="skills/manimux-inference/references/deployment/ora-yam.md" title="9B Realtime Omni Action Model (1M context) served via SGLang / TRT-LLM">Ora</a> ·
-        <a href="skills/manimux-inference/references/deployment/fast-rua-yam.md" title="Real-time Robot-Use Agent served locally via vLLM">Fast-RUA</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#agent-integrations" title="Recursive Physical Agent harness (vLLM / Codex / Claude Code)">RPent</a>
-        <br><br>
-        <strong>Serving Backends</strong><br>
-        <a href="skills/manimux-inference/references/deployment/xpolicylab.md" title="Isolated VLA/WAM policy serving over MessagePack/WebSocket">XPolicyLab</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#agent-integrations" title="Local OpenAI-compatible RUA planners &amp; PRM-as-a-Judge">vLLM</a> ·
-        <a href="skills/manimux-inference/references/deployment/ora-yam.md" title="Ora BF16/FP8/NVFP4 serving with DFlash2 speculative decoding">SGLang</a> ·
-        <a href="skills/manimux-inference/references/deployment/ora-yam.md" title="Low-latency Ora action serving">TRT-LLM</a> ·
-        <a href="skills/manimux-inference/references/deployment/starvla-offline.md" title="QwenFast (FAST) / OFT / GR00T / PI server">StarVLA</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#smolvla-worker" title="Supervised SmolVLA worker &amp; LeRobotDataset v3 export">LeRobot</a>
-        <br><br>
         <strong>Cloud APIs &amp; Featured VLAs</strong><br>
-        <a href="manimux/configs/experiments/example-yam-dream1/README.md" title="Zero-GPU 30 Hz bimanual YAM joint API">Dream-1</a> ·
-        <a href="skills/manimux-inference/references/deployment/wall-yam.md" title="Zero-GPU WALL-OSS-1.0 streaming MessagePack API">WALL-OSS</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#poke-api" title="Zero-GPU OpenAI-compatible flange-pose VLA API">Poke-Aurora</a> ·
-        <a href="skills/manimux-inference/references/deployment/pi05-yam.md" title="Pi0.5 &amp; Pi0-FAST (JAX / PyTorch)">π0.5 / FAST</a> ·
-        <a href="skills/manimux-inference/references/deployment/molmoact2-yam.md" title="MolmoAct2 with native CUDA Graph replay">MolmoAct2</a> ·
-        <a href="skills/manimux-inference/references/deployment/internw0-yam.md" title="InternW0-Delta video+action DiT with episode memory">InternW0</a> ·
-        <a href="skills/manimux-inference/references/deployment/openwam-yam.md" title="OpenWAM &amp; FastWAM world-action models">OpenWAM</a> ·
-        <a href="skills/manimux-inference/references/deployment/xiaomi-xr1-yam.md" title="Xiaomi Robotics 1">XR-1</a> ·
-        <a href="skills/manimux-inference/references/deployment/lingbot-vla2-yam.md" title="LingBot-VLA2">LingBot</a> ·
+        <a href="manimux/configs/experiments/example-yam-dream1/README.md" title="Zero-GPU 30 Hz bimanual YAM joint API">Dream-1</a>&nbsp;·
+        <a href="skills/manimux-inference/references/deployment/wall-yam.md" title="Zero-GPU WALL-OSS-1.0 streaming MessagePack API">WALL-OSS</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#poke-api" title="Zero-GPU OpenAI-compatible flange-pose VLA API">Poke-Aurora</a>&nbsp;·
+        <a href="skills/manimux-inference/references/deployment/pi05-yam.md" title="Pi0.5 &amp; Pi0-FAST (JAX / PyTorch)">π0.5&nbsp;/&nbsp;FAST</a>&nbsp;·
+        <a href="skills/manimux-inference/references/deployment/molmoact2-yam.md" title="MolmoAct2 with native CUDA Graph replay">MolmoAct2</a>&nbsp;·
+        <a href="skills/manimux-inference/references/deployment/internw0-yam.md" title="InternW0-Delta video+action DiT with episode memory">InternW0</a>&nbsp;·
+        <a href="skills/manimux-inference/references/deployment/openwam-yam.md" title="OpenWAM &amp; FastWAM world-action models">OpenWAM</a>&nbsp;·
+        <a href="skills/manimux-inference/references/deployment/xiaomi-xr1-yam.md" title="Xiaomi Robotics 1">XR-1</a>&nbsp;·
+        <a href="skills/manimux-inference/references/deployment/lingbot-vla2-yam.md" title="LingBot-VLA2">LingBot</a>&nbsp;·
         <a href="skills/manimux-inference/references/deployment/gr00t-yam.md" title="NVIDIA GR00T N1.7">GR00T</a>
       </td>
       <td>
         <strong>Scheduling &amp; Continuation</strong><br>
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#serial" title="Execute chunk prefix before next observation">Serial</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#async" title="Overlap inference &amp; execution (refill / progress / multi-inflight)">Async</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#rtc" title="Real-Time Chunking guided continuation">RTC</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc" title="Flash UMI (ReClock): geometry-equalized multi-arm retiming &amp; pose-progress handoff">ReClock (Retimed RTC)</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#train-time-rtc" title="Prefix-trained continuation with optional prefix repair">Train-Time RTC</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#paint" title="Prefix-conditioned flow inversion &amp; regeneration">PAINT</a> ·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#serial" title="Execute chunk prefix before next observation">Serial</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#async" title="Overlap inference &amp; execution (refill / progress / multi-inflight)">Async</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#rtc" title="Real-Time Chunking guided continuation">RTC</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#retimed-rtc" title="Flash UMI (ReClock): geometry-equalized multi-arm retiming &amp; pose-progress handoff">ReClock&nbsp;(Retimed&nbsp;RTC)</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#train-time-rtc" title="Prefix-trained continuation with optional prefix repair">Train-Time&nbsp;RTC</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#paint" title="Prefix-conditioned flow inversion &amp; regeneration">PAINT</a>&nbsp;·
         <a href="https://sii-liulab.github.io/manimux/guideline.html#train-time-rtc" title="Observation-relative action conditioning">VLASH</a>
-        <br><br>
+      </td>
+    </tr>
+    <tr valign="top">
+      <td>
+        <strong>Grippers</strong><br>
+        <a href="manimux/embodiments/end_effector/robotiq/README.md" title="Robotiq 2F-85 / Modbus">Robotiq</a>&nbsp;·
+        <a href="manimux/embodiments/end_effector/taccap/README.md" title="Visuotactile gripper">TacCap</a>&nbsp;·
+        <a href="manimux/embodiments/end_effector/omnigripper" title="Flexiv USB2CAN OmniGripper">OmniGripper</a>&nbsp;·
+        <span title="Native YAM parallel gripper">YAM</span>
+      </td>
+      <td>
+        <strong>Serving Backends</strong><br>
+        <a href="skills/manimux-inference/references/deployment/xpolicylab.md" title="Isolated VLA/WAM policy serving over MessagePack/WebSocket">XPolicyLab</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#agent-integrations" title="Local OpenAI-compatible RUA planners">vLLM</a>&nbsp;·
+        <a href="skills/manimux-inference/references/deployment/ora-yam.md" title="Ora BF16/FP8/NVFP4 serving with DFlash2 speculative decoding">SGLang</a>&nbsp;·
+        <a href="skills/manimux-inference/references/deployment/ora-yam.md" title="Low-latency Ora action serving">TRT-LLM</a>&nbsp;·
+        <a href="skills/manimux-inference/references/deployment/starvla-offline.md" title="QwenFast (FAST) / OFT / GR00T / PI server">StarVLA</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#smolvla-worker" title="Supervised SmolVLA worker &amp; LeRobotDataset v3 export">LeRobot</a>
+      </td>
+      <td>
         <strong>Adaptive Horizon &amp; Selection</strong><br>
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#autohorizon" title="Third-step action self-attention horizon selector">AutoHorizon</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#chunktrust" title="Denoising velocity-trace adaptive horizon">ChunkTrust AHS</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#aac" title="Candidate dispersion adaptive chunking">AAC</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#bid-backward" title="Backward-consistency candidate selection">BID</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#act-temporal-ensemble" title="Composable temporal ensembling across overlapping chunks">ACT Ensemble</a>
-        <br><br>
-        <strong>Handoff, IK &amp; Judge</strong><br>
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff" title="Smooth sigmoid / cosine / waypoint transitions">Sigmoid / Cosine</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#position-lead" title="Filtered joint velocity feedforward">Position Lead</a> ·
-        <a href="https://sii-liulab.github.io/manimux/guideline.html#step-ik" title="Per-tick Step IK &amp; pre-commit Chunk IK">Step / Chunk IK</a> ·
-        <a href="https://github.com/YuyangLiu2003/PRM-as-a-Judge" title="vLLM-powered Robo-Dopamine trajectory judge">PRM Judge</a>
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#autohorizon" title="Third-step action self-attention horizon selector">AutoHorizon</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#chunktrust" title="Denoising velocity-trace adaptive horizon">ChunkTrust&nbsp;AHS</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#aac" title="Candidate dispersion adaptive chunking">AAC</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#bid-backward" title="Backward-consistency candidate selection">BID</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#act-temporal-ensemble" title="Composable temporal ensembling across overlapping chunks">ACT&nbsp;Ensemble</a>
+      </td>
+    </tr>
+    <tr valign="top">
+      <td>
+        <strong>Sensors</strong><br>
+        <a href="manimux/embodiments/sensor/realsense/README.md" title="Intel RealSense D405 / D435">RealSense</a>&nbsp;·
+        <a href="manimux/embodiments/sensor/orbbec/README.md" title="Orbbec RGB-D">Orbbec</a>&nbsp;·
+        <a href="manimux/embodiments/sensor/taccap" title="TacCap tactile camera">TacCap&nbsp;Cam</a>
+      </td>
+      <td>
+        <strong>Omni-Action &amp; Agents</strong><br>
+        <a href="skills/manimux-inference/references/deployment/ora-yam.md" title="9B Realtime Omni Action Model (1M context) served via SGLang / TRT-LLM">Ora</a>&nbsp;·
+        <a href="skills/manimux-inference/references/deployment/fast-rua-yam.md" title="Real-time Robot-Use Agent served locally via vLLM">Fast-RUA</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#agent-integrations" title="Recursive Physical Agent harness (vLLM / Codex / Claude Code)">RPent</a>
+      </td>
+      <td>
+        <strong>Handoff &amp; IK</strong><br>
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#sigmoid-handoff" title="Smooth sigmoid / cosine / waypoint transitions">Sigmoid&nbsp;/&nbsp;Cosine</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#position-lead" title="Filtered joint velocity feedforward">Position&nbsp;Lead</a>&nbsp;·
+        <a href="https://sii-liulab.github.io/manimux/guideline.html#step-ik" title="Per-tick Step IK &amp; pre-commit Chunk IK">Step&nbsp;/&nbsp;Chunk&nbsp;IK</a>
       </td>
     </tr>
   </tbody>
 </table>
-
-<details>
-<summary><strong>📦 View all 20+ integrated models, serving engines &amp; Cloud APIs (Visual Catalog)</strong></summary>
-
-<br>
-
-![ManiMux 20+ Integrated Policies, Agents & Serving Catalog](assets/manimux-models.png)
-
-<sub>Per-model deployment recipes &amp; adapters: <a href="skills/manimux-inference/references/deployment/xpolicylab.md">XPolicyLab Recipes</a> (extensible to the <a href="https://github.com/Cuzyoung/XPolicyLab/blob/cb32f9f66a70acfe322e8477c8c345d11a354377/README.md">upstream XPolicyLab zoo</a>) · <a href="skills/manimux-inference/references/deployment/ora-yam.md">Ora (SGLang)</a> · <a href="skills/manimux-inference/references/deployment/starvla-offline.md">StarVLA</a> · <a href="skills/manimux-inference/references/deployment/smolvla-offline.md">LeRobot SmolVLA</a> · <a href="https://sii-liulab.github.io/manimux/guideline.html#support">Support &amp; Sampling Matrix</a>. <code>*</code> marks experimental hardware awaiting station qualification.</sub>
-
-</details>
 
 <details>
 <summary><strong>📐 Architecture &amp; runtime contracts</strong></summary>
@@ -167,6 +166,18 @@ ManiMux decouples model/agent serving from hardware control: frameworks own infe
 - References: [Extension Protocols](skills/manimux-development/references/README.md) · [Static Diagram](assets/architecture/manimux-architecture.png) · [Algorithm Compositions](https://sii-liulab.github.io/manimux/guideline.html#optional-algorithm-composition).
 
 </details>
+
+<a id="projects"></a>
+
+## Projects Powered by ManiMux
+
+<sub>Research projects conducting real-robot experiments with ManiMux · Using ManiMux in your real-robot study? Open a <a href="https://github.com/SII-LiuLab/manimux/pulls">PR</a> or <a href="https://github.com/SII-LiuLab/manimux/issues">Issue</a> to list your work!</sub>
+
+| Project / Paper | Venue | Affiliation | Highlight | Links |
+| --- | --- | --- | --- | --- |
+| **[Demo2Eval](https://sii-liulab.github.io/Demo2Eval/)**<br><sub>*From a Single Demonstration to Faithful Real-World Robot Policy Evaluation*</sub> | arXiv 2026 | Shanghai Innovation Institute | Real2Sim as Evaluation Proxy | [Paper](https://arxiv.org/abs/2612.33436)&nbsp;·&nbsp;[Project](https://sii-liulab.github.io/Demo2Eval/) |
+| **[SAP](https://github.com/Ericonaldo/SpatialAlignPolicy)**<br><sub>*Action-Free Spatial Supervision Boosts Hand-Eye Generalization*</sub> | arXiv 2026 | Shanghai Innovation Institute | Hand-Eye Spatial Generalization | [Paper](https://arxiv.org/abs/2612.19323)&nbsp;·&nbsp;[Project](https://github.com/Ericonaldo/SpatialAlignPolicy) |
+| **[HACo](https://opendrivelab.github.io/Haco-Page/)**<br><sub>*Learning Haptic Active Compliance for Force-Aware Dexterous Manipulation*</sub> | arXiv 2026 | The University of Hong Kong | Force-Aware Dexterous Manipulation | [Paper](https://arxiv.org/abs/2609.36596)&nbsp;·&nbsp;[Project](https://opendrivelab.github.io/Haco-Page/) |
 
 <a id="quick-start"></a>
 
@@ -271,6 +282,6 @@ uv run manimux up --config <experiment.yaml> \
 }
 ```
 
-Please also cite upstream frameworks used in your work: [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab), [Ora](https://github.com/amazon-far/Ora), [RPent](https://github.com/RLinf/RPent), [Fast-RUA](https://github.com/roboterax/Fast-RUA), [StarVLA](https://github.com/starVLA/starVLA), and [PRM-as-a-Judge](https://github.com/YuyangLiu2003/PRM-as-a-Judge).
+Please also cite upstream frameworks used in your work: [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab), [Ora](https://github.com/amazon-far/Ora), [RPent](https://github.com/RLinf/RPent), [Fast-RUA](https://github.com/roboterax/Fast-RUA), and [StarVLA](https://github.com/starVLA/starVLA).
 
 </details>

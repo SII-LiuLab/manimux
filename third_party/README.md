@@ -10,7 +10,6 @@ dependencies, package names and licenses remain owned by those projects.
 | `Ora/` | [SGLang and TensorRT-LLM model hosts for YAM](../skills/manimux-inference/references/deployment/ora-yam.md) |
 | `Fast-RUA/` | [Native Fast-RUA Harness for dual YAM](../skills/manimux-inference/references/deployment/fast-rua-yam.md) |
 | `RPent/` | Harness tools and lifecycle bridge in `manimux/agents/rpent/` |
-| `PRM-as-a-Judge/` | Offline evaluation launcher in `scripts/evaluation/` |
 
 Initialize only the projects needed for your deployment, using their full path,
 for example `git submodule update --init third_party/RPent`. Install each framework

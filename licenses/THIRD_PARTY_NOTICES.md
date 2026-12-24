@@ -115,12 +115,6 @@ its exact version. Source and sampler licenses remain in that submodule.
 `deployment/model_server/tools/msgpack_numpy.py`. The upstream MIT notice is
 retained in `licenses/starvla-MIT.txt`.
 
-## PRM-as-a-Judge
-
-`third_party/PRM-as-a-Judge/` is a Git submodule tracking
-`YuyangLiu2003/PRM-as-a-Judge`. It remains separately versioned under the
-Apache License 2.0; see `third_party/PRM-as-a-Judge/LICENSE`.
-
 ## i2rt YAM model assets
 
 `manimux/embodiments/arm/yam/assets/i2rt/robot_models/` contains the YAM and linear_4310 model
