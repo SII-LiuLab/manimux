@@ -14,29 +14,40 @@ example-synthetic/
 └── demo/
     ├── serial.yaml    # base, nothing else
     └── async.yaml     # request the next chunk while the current one executes
-../../lists/example-synthetic.yaml   # both methods, two counted trials each
+../../lists/example-synthetic.yaml   # both methods, two repeats per layout (eight trials total)
 ../../local/synthetic.yaml           # empty station: no devices, services or model paths
 ```
 
-Start RoboGUI and the runtime in two terminals:
+With Python 3.11 or 3.12 and uv, run `uv sync --locked --no-dev` in the repo root.
+Open two terminals there. Start RoboGUI first, without `--demo`:
 
 ```bash
-uv run manimux-robogui --robot yam --host 127.0.0.1 --port 8086
-uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml
+uv run --locked --no-dev manimux-robogui --robot yam --host 127.0.0.1 --port 8086
 ```
 
-Open **http://127.0.0.1:8086/**, choose an entry and **Prepare Experiment**, pick a layout,
-then **Start rollout** and **Finish**. RoboGUI asks for the score; the trial counter
+Start Runtime in the second terminal:
+
+```bash
+uv run --locked --no-dev manimux run --config-list manimux/configs/lists/example-synthetic.yaml
+```
+
+Open **http://127.0.0.1:8086/**. Empty camera panes marked **Waiting** are expected
+because this example has no sensors. Under **Trial setup**, choose **Prepare Run**
+for practice without scoring. Use **Start rollout** in **Run controls**. Finish
+manually or let the 600-step budget run out (about six seconds at 100 Hz).
+
+For a scored trial, choose an entry and layout, then **Prepare Experiment**,
+**Start rollout** and **Finish**. RoboGUI asks for the score; the trial counter
 advances. Recordings go to `data/experiments/example-synthetic/synthetic_reach/<variant>/`
 and appear in the recordings panel for replay.
 
 To try one method without counting trials, pass `--config` instead:
 
 ```bash
-uv run manimux run --config manimux/configs/experiments/example-synthetic/demo/serial.yaml
+uv run --locked --no-dev manimux run --config manimux/configs/experiments/example-synthetic/demo/serial.yaml
 ```
 
-`manimux up` manages XPolicyLab and hosted-API deployments; this study has no model
+`manimux up` and `doctor` do not accept this list or its fake policy. This study has no model
 service, so the two commands above are the whole deployment. The RoboGUI and runtime
 ports are the defaults (8086, 5568, 5569); stop any other RoboGUI on this machine first.
 

@@ -33,34 +33,49 @@ including the YAM SDK, camera bindings and your private
 checkpoint and normalization statistics: it expects
 `<paths.checkpoints>/finetuned/pi05-yam-put-bottles-joint/` with openpi's `params/` and
 `assets/<repo_id>/`. Point `model_path` and `norm_stats_path` at your own export, and keep the
-task prompt identical to the training label (`put_bottles_into_the_bin`). Install the Pi05 model environment as described in
-the XPolicyLab Pi05 policy README (`third_party/XPolicyLab/policy/Pi_05/`).
+task prompt identical to the training label (`put_bottles_into_the_bin`).
 
-Start camera, model, RoboGUI and runtime together; Ctrl-C stops them all:
+Initialize the pinned framework with `git submodule update --init -- third_party/XPolicyLab`
+and follow the Pi05 README in `third_party/XPolicyLab/policy/Pi_05/`.
+Verify the runtime's [video dependencies](../../../../skills/manimux-station-setup/references/environments.md#before-handoff).
+
+The serial example enables execution and motion on connection. Check your station,
+initial pose and motion settings before starting. Keep the physical E-stop within
+reach. Run each command in its own terminal from the repository root. Stop Runtime first.
+
+**1. Camera**
 
 ```bash
-manimux up --config manimux/configs/experiments/example-yam-pi05/put_bottles/serial.yaml \
-  --runtime-python envs/yam/.venv/bin/python \
-  --policy-python third_party/XPolicyLab/policy/Pi_05/openpi/.venv/bin/python --open
+envs/yam/.venv/bin/python -m manimux.servers.camera.server --config manimux/configs/experiments/example-yam-pi05/put_bottles/serial.yaml --local manimux/configs/local/station.yaml
 ```
 
-Or start each service in its own terminal:
+**2. Model**
 
 ```bash
-CONFIG=manimux/configs/experiments/example-yam-pi05/put_bottles/serial.yaml
-LOCAL=manimux/configs/local/station.yaml
-envs/yam/.venv/bin/python -m manimux.servers.camera.server --config $CONFIG --local $LOCAL
-third_party/XPolicyLab/policy/Pi_05/openpi/.venv/bin/python -m manimux.servers.policy \
-  --config $CONFIG --local $LOCAL
+third_party/XPolicyLab/policy/Pi_05/openpi/.venv/bin/python -m manimux.servers.policy --config manimux/configs/experiments/example-yam-pi05/put_bottles/serial.yaml --local manimux/configs/local/station.yaml
+```
+
+**3. RoboGUI**
+
+```bash
 envs/yam/.venv/bin/python -m manimux.robogui.dashboard --robot yam --host 127.0.0.1 --port 8086
-envs/yam/.venv/bin/python -m manimux run --config $CONFIG --local $LOCAL
+```
+
+**4. Runtime**
+
+```bash
+envs/yam/.venv/bin/python -m manimux run --config manimux/configs/experiments/example-yam-pi05/put_bottles/serial.yaml --local manimux/configs/local/station.yaml
 ```
 
 Open **http://127.0.0.1:8086/**, then use **Prepare Run → Activate Warmup → Start
 rollout**. Prepare moves the robot to its selected initial pose; warmup previews predictions
 without dispatching them. Finish with **Finish & Home**.
 
-Any other entry runs the same way with its own `--config`. For counted, scored trials of all
-four, use the per-terminal commands with `--config-list manimux/configs/lists/example-yam-pi05.yaml`
-in place of `--config $CONFIG --local $LOCAL` for the camera, model and runtime services
-(RoboGUI is unchanged). `manimux up` manages a single `--config` only.
+For a scored study, replace all arguments starting at `--config` in
+terminals 1, 2 and 4 with `--config-list manimux/configs/lists/example-yam-pi05.yaml`.
+The list uses the default private station file. Keep the same RoboGUI command.
+
+For scored trials, save a [Top reference](../../../../skills/manimux-experiments/references/reference-images.md)
+for each selected layout before **Prepare Experiment**. **Prepare Run** does not require one.
+
+Managed `manimux up` is optional for a single supported config, never for a list.

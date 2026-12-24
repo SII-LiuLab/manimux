@@ -33,25 +33,27 @@
 <a id="从-prompt-开始"></a>
 
 > [!IMPORTANT]
-> 任选一段，复制到 Coding Agents。
+> 任选一段，复制到 Coding Agents。服务由你启动，真机由你操作。
 >
 > **[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · 试跑一次，不打分
 >
 > ```text
 > 优先用本地的 ManiMux 仓库，没有就克隆 https://github.com/SII-LiuLab/manimux
-> 请帮我配好环境，用 example-synthetic 在本地启动 RoboGUI 和运行时，不连接真机。
-> 确认两个服务都已就绪后，发我 RoboGUI 的本地访问地址。
-> 带我从 Prepare Run 跑到 Finish rollout，完成一次不打分的 Demo。
+> 帮我准备一次不打分的真机 Demo。先配置并检查环境、工位和模型。
+> 主动查找机械臂控制方式和相机视角，提出映射方案，和我确认映射及推理配置。
+> 离线检查后，给我 Camera、Model、RoboGUI、Runtime 四条能独立复制的命令。
+> 不要代我启动。告诉我如何用 Prepare Run 试跑。
 > ```
 >
 > **[Experiment](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment)** · 正式实验，逐次评分
 >
 > ```text
 > 优先用本地的 ManiMux 仓库，没有就克隆 https://github.com/SII-LiuLab/manimux
-> 请帮我设计一组正式实验。先看已有配置，只问我还缺的信息，
-> 包括任务、对比方法、布局、每个布局的重复次数和评分标准。
-> 生成并检查实验列表，告诉我每项任务的试验次数和总次数。
-> 带我用 Prepare Experiment 完成第一次试验并保存评分。真机由我操作。
+> 帮我准备正式真机实验。复用已有配置，补齐并检查环境、工位和模型。
+> 和我确认缺失的配置、任务、对比方法、布局、重复次数和评分规则。
+> 生成实验列表并离线检查，列出各任务和总试验次数，提醒我缺哪些参考图。
+> 给我 Camera、Model、RoboGUI、Runtime 四条能独立复制的命令。
+> 不要代我启动。告诉我如何用 Prepare Experiment 完成第一条评分。
 > ```
 >
 > ### 开始之前，建议先熟悉 RoboGUI Console
@@ -60,12 +62,14 @@
 >
 > 想自己试试？[点击这里](https://sii-liulab.github.io/manimux/tutorial.html)
 
+**没有真机？** 告诉 Agent「帮我准备 `example-synthetic`，给我 RoboGUI 和 Runtime 两条命令，由我自己启动。」
+
 <details>
 <summary><strong>更多 Prompt · 查看试验计划、修改次数、准备真机部署</strong></summary>
 
 - “离线查看 `example-synthetic`，每种方法计划做几次试验？”
 - “把我的实验列表中 Serial 的每个布局改成 5 次，保留已有记录，告诉我计划总数。”
-- “用现有 YAM 工位和 π₀.₅ 准备一次试跑。离线验证配置，给我手动启动命令。”
+- “首次配置 YAM 和 π₀.₅，帮我查找 SDK、相机和权重，提出工位绑定方案，确认后离线检查。”
 
 </details>
 
@@ -78,17 +82,17 @@
 ```bash
 git clone https://github.com/SII-LiuLab/manimux.git
 cd manimux
-uv sync --dev
-uv run manimux-robogui --robot yam --host 127.0.0.1 --port 8086
+uv sync --locked --no-dev
+uv run --locked --no-dev manimux-robogui --robot yam --host 127.0.0.1 --port 8086
 ```
 
 在同一仓库目录下打开第二个终端，运行
 
 ```bash
-uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml
+uv run --locked --no-dev manimux run --config-list manimux/configs/lists/example-synthetic.yaml
 ```
 
-打开 [RoboGUI](http://127.0.0.1:8086/)，选择 **Prepare Experiment**，再点 **Start rollout**。点 **Finish rollout** 结束，保存评分后在 **Experiment records** 中查看记录。
+打开 [RoboGUI](http://127.0.0.1:8086/)。合成示例没有相机，画面显示 **Waiting** 属于正常现象。在 **Trial setup** 里选 **Prepare Run**，再点 **Start rollout**，约 6 秒后会自动结束。想打分就先选布局，改用 **Prepare Experiment**。退出时先停 Runtime。
 
 </details>
 
@@ -130,7 +134,7 @@ uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml
       </td>
       <td>
         <strong>云端 API 与代表 VLA</strong><br>
-        <a href="manimux/configs/experiments/example-yam-dream1/README.md" title="免本地显卡 30 Hz 双臂关节云端 API">Dream-1</a>&nbsp;·
+        <a id="dream-1-hosted-inference"></a><a href="manimux/configs/experiments/example-yam-dream1/README.md" title="免本地显卡 30 Hz 双臂关节云端 API">Dream-1</a>&nbsp;·
         <a href="skills/manimux-inference/references/deployment/wall-yam.md" title="WALL-OSS-1.0 鉴权流式 MessagePack API">WALL-OSS</a>&nbsp;·
         <a href="https://sii-liulab.github.io/manimux/guideline.html#poke-api" title="OpenAI 兼容法兰位姿工具调用 API">Poke-Aurora</a>&nbsp;·
         <a href="skills/manimux-inference/references/deployment/pi05-yam.md" title="Pi0.5 与 Pi0-FAST (JAX / PyTorch)">π0.5&nbsp;/&nbsp;FAST</a>&nbsp;·
@@ -211,7 +215,7 @@ ManiMux 将模型服务与机器人控制完全解耦：模型框架负责推理
 ![ManiMux architecture](assets/architecture/manimux-architecture.gif)
 
 - **启动能力握手：** 连接真机前自动校验后端声明的 `sampling_modes`（含 [Train-Time RTC 前缀修复](https://sii-liulab.github.io/manimux/guideline.html#train-time-rtc) 与去噪轨迹支持），不兼容配置直接拦截。
-- **暂停与合成自检：** [AAC](https://sii-liulab.github.io/manimux/guideline.html#aac) 需使用 `inline` 解码；AAC、AutoHorizon、ACT 与 PAINT 暂停时会丢弃旧计划。运行 `python -m scripts.validation.retimed_rtc_probe` 可无硬件验证 Retimed RTC、Sigmoid 衔接与速度前馈。
+- **暂停与合成自检：** [AAC](https://sii-liulab.github.io/manimux/guideline.html#aac) 需使用 `inline` 解码；AAC、AutoHorizon、ACT 与 PAINT 暂停时会丢弃旧计划。运行 `uv run python -m scripts.validation.retimed_rtc_probe` 可无硬件验证 Retimed RTC、Sigmoid 衔接与速度前馈。
 - 参考：[扩展协议](skills/manimux-development/references/README.md) · [静态架构图](assets/architecture/manimux-architecture.png) · [算法组合规则](https://sii-liulab.github.io/manimux/guideline.html#optional-algorithm-composition)。
 
 </details>
@@ -231,6 +235,8 @@ ManiMux 将模型服务与机器人控制完全解耦：模型框架负责推理
 <a id="contributing"></a>
 <details>
 <summary><strong>💬 开发者微信群二维码与 BibTeX 引用</strong></summary>
+
+[贡献指南](.github/CONTRIBUTING.md)
 
 <br>
 

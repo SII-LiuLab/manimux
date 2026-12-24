@@ -1,22 +1,33 @@
 ---
 name: manimux-deploy
-description: Preview RoboGUI, prepare manual launch commands or check a managed ManiMux deployment.
+description: Prepare a demo or study, verify its environments and return four manual launch commands. Also covers offline previews and managed deployment.
 ---
 
 # Deployment
 
 Never start hardware services, connect controllers or cause motion without explicit permission.
-A request for commands or checks leaves startup to the operator.
+Default to manual commands. Never start services (including synthetic, background
+or tmux sessions) unless the user explicitly asks you to start them. Permission
+to launch a service does not authorize robot operation.
 
 ## Offline preview
 
-For a visual preview, give `uv run manimux-robogui --robot yam --demo --host 127.0.0.1 --port 8086`.
-For an interactive synthetic trial, use the [two-terminal example](../../manimux/configs/experiments/example-synthetic/README.md).
-Neither requires a station, weights or a study interview.
+Check Python 3.11/3.12 and uv first. For a fresh checkout, prepare the root
+environment with `uv sync --locked --no-dev` from the repo root. Keep independent
+robot and model environments out of root sync.
+
+- Visual preview only: give `uv run --locked --no-dev manimux-robogui --robot yam --demo --host 127.0.0.1 --port 8086`.
+- Synthetic trial: run
+  `uv run --locked --no-dev manimux inspect --summary --config-list manimux/configs/lists/example-synthetic.yaml`.
+  Give the [two commands](../../manimux/configs/experiments/example-synthetic/README.md)
+  for RoboGUI (without `--demo`) and Runtime. Skip `up`, `doctor`, station setup,
+  camera checks and model installs. Empty camera panes are expected. Use
+  **Prepare Run** for unscored practice. The 600-step budget is about six seconds.
 
 ## Prepare a manual launch
 
-1. Reuse the [station](../manimux-station-setup/SKILL.md) and matching
+1. Check the [station and environments](../manimux-station-setup/SKILL.md) even
+   on a first clone. Resolve missing SDKs, submodules and weights using the matching
    [model runbook](../manimux-inference/references/deployment/). For a free rollout,
    use one `--config`. For a [study](../manimux-experiments/SKILL.md), use `--config-list`.
    A list offers both **Prepare Run** (unscored practice) and **Prepare Experiment**
@@ -25,23 +36,39 @@ Neither requires a station, weights or a study interview.
    for a new or changed checkpoint, adapter or action contract.
 2. Inspect the effective configuration once. Reuse a current result for unchanged
    inputs. Run the applicable disconnected camera and local model or engine `--check`
-   in their own environments. For hosted APIs, check the required environment variable
+   in their own environments. Treat placeholder serials such as `REPLACE_LEFT_CAMERA`
+   as unresolved even when the check succeeds. A policy config check does not
+   verify weights. For hosted APIs, check the required environment variable
    by name without printing its value. Skip local model startup and checks.
 3. For RPent, verify the isolated planner, measured workspace and motion profile.
    Flag missing table calibration. Check offline motion construction and follow
    [RPent acceptance](../manimux-development/references/rpent.md#acceptance-and-migration),
    including the synthetic tool and Finish probes. For a new or modified integration,
    require [disconnected validation](../manimux-development/SKILL.md#deployment-handoff-requires-a-complete-run-without-hardware-commands).
-4. Report blockers before presenting commands as runnable. Follow the model's own
+4. Check `execute`, `move_to_start_on_connect`, required layout references and
+   video support. Some example recipes enable motion. Report blockers before
+   presenting commands as runnable. Follow the model's own
    launcher, including [Ora](../manimux-inference/references/deployment/ora-yam.md)
    and [Fast-RUA](../manimux-inference/references/deployment/fast-rua-yam.md).
 
 ## Manual launch commands
 
-Give one labelled, standalone command per required local terminal in order
-(Camera, Model or Engine, RoboGUI, Runtime). Identify hosted or reused services.
-Use verified absolute paths, inline non-secret environment settings and consistent
-config, station and experiment IDs where supported. No shared shell setup.
+For a real demo or study, return these four slots first, even if the user did
+not ask for commands. Give one copyable, single-line command per local service.
+
+1. **Camera** — the selected camera service in its SDK environment.
+2. **Model / Engine** — the model runbook's launcher in its own environment.
+3. **RoboGUI** — the matching robot preset, host and port.
+4. **Runtime** — the robot interpreter and the selected config or list.
+
+Each command must work in a fresh shell. Use quoted absolute paths and include
+any needed `cd` or non-secret settings on that same line. No shared variables.
+Use the same station, config/list and experiment ID where supported. For hosted
+or reused services, mark the slot external and name any required variable in the
+Runtime slot. When the command is known but a prerequisite is missing, still
+show the command, label it **blocked** and name the next setup step. If the
+command itself cannot be determined, request only the missing facts.
+Distinguish an expected GUI URL from a verified live service.
 Leave Prepare, Warmup, Start, Finish and Home to the operator with an E-stop
 in reach. Prepare or Home can move hardware. Stop Runtime first.
 

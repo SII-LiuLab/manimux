@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import queue
 import re
 import threading
@@ -96,7 +97,7 @@ class AsyncVideoRecorder:
         self._thread.start()
 
     def submit(self, frames: dict[str, SensorFrame]) -> None:
-        if not self._enabled or not frames:
+        if not self._enabled or not frames or self._error is not None:
             return
         self._start()
         capture_ns = min(frame.capture_monotonic_ns for frame in frames.values())
@@ -160,6 +161,14 @@ class AsyncVideoRecorder:
                     self._frames_written += 1
         except Exception as exc:  # noqa: BLE001 - recording failure must not stop robot control
             self._error = f"{type(exc).__name__}: {exc}"
+            hint = (
+                ". Install the 'video' extra in the runtime environment."
+                if isinstance(exc, ModuleNotFoundError) and exc.name == "cv2"
+                else ""
+            )
+            logging.getLogger(__name__).warning(
+                "Camera MP4 recording stopped. Robot control continues. %s%s", self._error, hint
+            )
         finally:
             for writer in writers.values():
                 writer.release()

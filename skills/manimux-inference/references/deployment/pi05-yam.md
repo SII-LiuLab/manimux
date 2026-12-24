@@ -8,7 +8,8 @@ presets; retrieve their historical revision only when investigating those runs.
 ## Environments and station
 
 Prepare the YAM environment using the [component installation](../../../../manimux/embodiments/arm/yam/README.md).
-For model dependencies, initialize XPolicyLab and follow its
+Initialize the pinned model framework with
+`git submodule update --init -- third_party/XPolicyLab` and follow its
 [Pi05 installation](../../../../third_party/XPolicyLab/policy/Pi_05/README.md#installation).
 The model interpreter is normally `third_party/XPolicyLab/policy/Pi_05/openpi/.venv/bin/python`;
 the hardware interpreter is normally `envs/yam/.venv/bin/python`. A fresh clone does
@@ -84,7 +85,7 @@ backend capability handshake, connected robot or task success.
 ## Run and collect
 
 Use the [four-process launch sequence](../../../../guideline.html#launch): camera,
-RoboGUI, Pi05 server and ManiMux runtime. Reuse compatible live services instead of
+Pi05 server, RoboGUI and ManiMux runtime. Reuse compatible live services instead of
 starting a second owner. Camera, model and runtime use the same collection/station.
 `run` does not launch the other services. Prepare can connect and move the robot
 according to the experiment; it is not an offline check.

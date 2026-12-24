@@ -6,15 +6,25 @@ existing MuJoCo FK / i2rt-Mink IK and visual coordinate mapping; model files liv
 
 ## Environment
 
-Run from the repository root. Create a new environment as follows, or install dependencies using an existing environment's interpreter:
+Run from the repository root on Linux with Git, uv and a C++17 toolchain.
+Skip the first command if the YAM environment already exists.
 
 ```bash
 uv venv --python 3.12 envs/yam/.venv
-uv pip install --python envs/yam/.venv/bin/python -e '.[replay,realsense,xpolicylab]'
-uv pip install --python envs/yam/.venv/bin/python \
-  'git+https://github.com/i2rt-robotics/i2rt.git@5d47b358bafb30c65e397f2ece506550a0db4594'
+CC=gcc CXX=g++ CMAKE_BUILD_PARALLEL_LEVEL=2 uv pip install --python envs/yam/.venv/bin/python \
+  --build-constraints scripts/setup/yam-build-constraints.txt \
+  -e '.[replay,realsense,xpolicylab,video]' \
+  'i2rt @ https://github.com/i2rt-robotics/i2rt/archive/5d47b358bafb30c65e397f2ece506550a0db4594.zip'
+uv pip check --python envs/yam/.venv/bin/python
 ```
 
+The SDK pins Ruckig 0.15.3. It builds from source and uses the old `cmake.targets`
+setting. Keep the [build constraint](../../../../scripts/setup/yam-build-constraints.txt)
+when installing i2rt. It applies only to the build environment. Adjust `CC` and
+`CXX` if your compiler names differ.
+
+For an existing environment with working OpenCV, omit `video` and
+[verify MP4 recording](../../../../skills/manimux-station-setup/references/environments.md#before-handoff).
 The SDK baseline is i2rt 1.1.2 at the revision above. The SDK manages CAN, motor loops, gravity compensation and
 gripper normalization. This version has a 50 N linear-gripper force limit and no `gripper_force_limit` constructor argument.
 Hardware processes do not need learned models; model services use their own XPolicyLab environments.

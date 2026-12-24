@@ -1,0 +1,2 @@
+# i2rt 1.1.2 pins ruckig 0.15.3, whose build still uses cmake.targets.
+scikit-build-core<0.10

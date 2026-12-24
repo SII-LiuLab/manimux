@@ -42,6 +42,8 @@ tianji-diff-ik = [
   "osqp>=1,<2",
 ]
 replay = ["av>=12"]
+# Install in the recording process unless its SDK already supplies OpenCV.
+video = ["opencv-python-headless>=4.10,<5"]
 
 # Model frameworks run in separate environments; these extras provide transport only.
 dream = ["dreamlabs-client==1.0.3"]

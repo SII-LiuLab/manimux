@@ -33,26 +33,28 @@
 <a id="start-with-prompts"></a>
 
 > [!IMPORTANT]
-> Copy one of these prompts into Coding Agents.
+> Copy a prompt into Coding Agents. You start the services and operate the robot.
 >
 > **[Demo Run](https://sii-liulab.github.io/manimux/tutorial.html?mode=demo)** · No scoring
 >
 > ```text
 > Use my local copy of https://github.com/SII-LiuLab/manimux or clone it.
-> Set up and start RoboGUI and the example-synthetic runtime without hardware.
-> Verify both services are ready, then send me the local RoboGUI URL.
-> Walk me through one unscored demo from Prepare Run to Finish rollout.
+> Prepare an unscored demo on my robot. Set up and check my environments, station and model.
+> Find the arm and camera mappings. Confirm them and the inference settings with me.
+> Check offline, then give me four standalone commands for Camera, Model, RoboGUI
+> and Runtime. Don't start any services. Walk me through Prepare Run.
 > ```
 >
 > **[Experiment](https://sii-liulab.github.io/manimux/tutorial.html?mode=experiment)** · Score each trial
 >
 > ```text
 > Use my local copy of https://github.com/SII-LiuLab/manimux or clone it.
-> Help me plan a scored experiment. Check my configs first and ask only about
-> missing tasks, methods, layouts, repeats per layout, or scoring rules.
-> Build and validate the experiment list. Show trial counts by task and in total.
-> Show me how to run and score my first trial with Prepare Experiment.
-> I’ll operate the robot.
+> Prepare a scored experiment on my robot. Set up and check my environments, station and model.
+> Reuse my configs. Confirm missing setup, tasks, methods, layouts, repeats and scoring.
+> Build and check the list offline. Show trial counts by task and in total.
+> Flag missing reference images.
+> Give me four standalone commands for Camera, Model, RoboGUI and Runtime.
+> Don't start any services. Guide me through Prepare Experiment and the first score.
 > ```
 >
 > ### Before you start, take a quick tour of the RoboGUI Console
@@ -61,17 +63,18 @@
 >
 > Want to try it yourself? [Click here](https://sii-liulab.github.io/manimux/tutorial.html)
 
-<a id="start-the-services-by-hand"></a>
-<a id="dream-1-hosted-inference"></a>
+**No hardware?** Ask your agent to prepare `example-synthetic` and give you the two commands for RoboGUI and Runtime without starting them.
+
 <details>
 <summary><strong>More prompts for planning trials and preparing a robot</strong></summary>
 
 - “Inspect `example-synthetic` offline. How many trials are planned per method?”
 - “Change only Serial to five repeats per layout in my study. Keep existing records and show the new trial count.”
-- “Prepare one π₀.₅ rollout on my existing YAM station. Check the configuration offline and give me manual launch commands.”
+- “Prepare my first YAM + π₀.₅ station. Find the SDKs, cameras and checkpoint, propose bindings for confirmation and check the setup offline.”
 
 </details>
 
+<a id="start-the-services-by-hand"></a>
 <a id="try-robogui-offline"></a>
 <details>
 <summary><strong>Run the synthetic experiment without an agent</strong></summary>
@@ -81,17 +84,17 @@ Install [uv](https://docs.astral.sh/uv/) and Python 3.11 or 3.12. In the first t
 ```bash
 git clone https://github.com/SII-LiuLab/manimux.git
 cd manimux
-uv sync --dev
-uv run manimux-robogui --robot yam --host 127.0.0.1 --port 8086
+uv sync --locked --no-dev
+uv run --locked --no-dev manimux-robogui --robot yam --host 127.0.0.1 --port 8086
 ```
 
 Open a second terminal in the same repository and run
 
 ```bash
-uv run manimux run --config-list manimux/configs/lists/example-synthetic.yaml
+uv run --locked --no-dev manimux run --config-list manimux/configs/lists/example-synthetic.yaml
 ```
 
-Open [RoboGUI](http://127.0.0.1:8086/), choose **Prepare Experiment**, then **Start rollout**. After **Finish rollout**, save a score and check the trial under **Experiment records**.
+Open [RoboGUI](http://127.0.0.1:8086/). Camera panes stay on **Waiting** because there are no sensors. Select **Prepare Run** under **Trial setup**, then **Start rollout**. The trial ends after about six seconds if you don't finish it first. For scoring, choose a layout and **Prepare Experiment** instead. Stop Runtime first.
 
 </details>
 
@@ -137,7 +140,7 @@ Open [RoboGUI](http://127.0.0.1:8086/), choose **Prepare Experiment**, then **St
       </td>
       <td>
         <strong>Cloud APIs &amp; Featured VLAs</strong><br>
-        <a href="manimux/configs/experiments/example-yam-dream1/README.md" title="Zero-GPU 30 Hz bimanual YAM joint API">Dream-1</a>&nbsp;·
+        <a id="dream-1-hosted-inference"></a><a href="manimux/configs/experiments/example-yam-dream1/README.md" title="Zero-GPU 30 Hz bimanual YAM joint API">Dream-1</a>&nbsp;·
         <a href="skills/manimux-inference/references/deployment/wall-yam.md" title="Zero-GPU WALL-OSS-1.0 streaming MessagePack API">WALL-OSS</a>&nbsp;·
         <a href="https://sii-liulab.github.io/manimux/guideline.html#poke-api" title="Zero-GPU OpenAI-compatible flange-pose VLA API">Poke-Aurora</a>&nbsp;·
         <a href="skills/manimux-inference/references/deployment/pi05-yam.md" title="Pi0.5 &amp; Pi0-FAST (JAX / PyTorch)">π0.5&nbsp;/&nbsp;FAST</a>&nbsp;·
@@ -218,7 +221,7 @@ ManiMux decouples model/agent serving from hardware control: frameworks own infe
 ![ManiMux architecture](assets/architecture/manimux-architecture.gif)
 
 - **Capability checks:** Startup `HELLO` handshakes verify supported `sampling_modes` (including [Train-Time RTC prefix repair](https://sii-liulab.github.io/manimux/guideline.html#train-time-rtc) and denoising traces) before connecting hardware.
-- **Pause & IK timing:** [AAC](https://sii-liulab.github.io/manimux/guideline.html#aac) requires `inline` decoding; AAC, AutoHorizon, ACT, and PAINT discard pending plans on Pause. Run `python -m scripts.validation.retimed_rtc_probe` for an offline synthetic check of Retimed RTC, Sigmoid handoff, and Position Lead.
+- **Pause & IK timing:** [AAC](https://sii-liulab.github.io/manimux/guideline.html#aac) requires `inline` decoding; AAC, AutoHorizon, ACT, and PAINT discard pending plans on Pause. Run `uv run python -m scripts.validation.retimed_rtc_probe` for an offline synthetic check of Retimed RTC, Sigmoid handoff, and Position Lead.
 - References: [Extension Protocols](skills/manimux-development/references/README.md) · [Static Diagram](assets/architecture/manimux-architecture.png) · [Algorithm Compositions](https://sii-liulab.github.io/manimux/guideline.html#optional-algorithm-composition).
 
 </details>
@@ -239,6 +242,8 @@ ManiMux decouples model/agent serving from hardware control: frameworks own infe
 <a id="developer-community"></a>
 <details>
 <summary><strong>💬 Developer WeChat Group &amp; BibTeX Citation</strong></summary>
+
+[Contributing](.github/CONTRIBUTING.md)
 
 <br>
 

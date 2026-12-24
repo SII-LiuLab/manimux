@@ -30,42 +30,58 @@ variant that sets both to `true`, only after the read-only checks below.
    Tianji SDK and robot assets (not redistributed), and a private station file copied from
    [`local/tianji_taccap_example.yaml`](../../local/tianji_taccap_example.yaml) with the
    controller IP, gripper and camera serials, and `paths.checkpoints`.
-2. Place the checkpoint below `paths.checkpoints`. The
+2. Initialize XPolicyLab with `git submodule update --init -- third_party/XPolicyLab`.
+   The station template has `paths: {}`. Add `paths.checkpoints` in your private copy
+   and place the checkpoint below that root. The
    [model recipe](../../policy/pi05/tianji/pack_plate/wrist-only.yaml) pins its
    directory name, step and normalization hash; XPolicyLab refuses any other export.
 3. Validate without opening devices:
 
 ```bash
-CONFIG=manimux/configs/experiments/example-tianji-pi05/pack_plate/serial.yaml
-LOCAL=manimux/configs/local/station.yaml
-envs/tianji/.venv/bin/manimux inspect --config $CONFIG --local $LOCAL
+envs/tianji/.venv/bin/manimux inspect --summary --config manimux/configs/experiments/example-tianji-pi05/pack_plate/serial.yaml --local manimux/configs/local/station.yaml
 ```
 
 4. Stream the real joint and gripper state with nothing enabled, and compare it with the
    digital twin (`--robogui` publishes to a running RoboGUI):
 
 ```bash
-envs/tianji/.venv/bin/python scripts/validation/tianji_dry_run.py --config $CONFIG --local $LOCAL --seconds 10
+envs/tianji/.venv/bin/python scripts/validation/tianji_dry_run.py --config manimux/configs/experiments/example-tianji-pi05/pack_plate/serial.yaml --local manimux/configs/local/station.yaml --seconds 10
 ```
 
 ## Run one method
 
-Start each service in its own terminal:
+Run each command from the repository root in a separate terminal. Stop Runtime first.
+
+**1. Camera**
 
 ```bash
-envs/tianji/.venv/bin/python -m manimux.servers.camera.server --config $CONFIG --local $LOCAL
-third_party/XPolicyLab/policy/Pi_05/openpi/.venv/bin/python -m manimux.servers.policy \
-  --config $CONFIG --local $LOCAL
+envs/tianji/.venv/bin/python -m manimux.servers.camera.server --config manimux/configs/experiments/example-tianji-pi05/pack_plate/serial.yaml --local manimux/configs/local/station.yaml
+```
+
+**2. Model**
+
+```bash
+third_party/XPolicyLab/policy/Pi_05/openpi/.venv/bin/python -m manimux.servers.policy --config manimux/configs/experiments/example-tianji-pi05/pack_plate/serial.yaml --local manimux/configs/local/station.yaml
+```
+
+**3. RoboGUI**
+
+```bash
 envs/tianji/.venv/bin/python -m manimux.robogui.dashboard --robot tianji --host 127.0.0.1 --port 8086
-envs/tianji/.venv/bin/python -m manimux run --config $CONFIG --local $LOCAL
+```
+
+**4. Runtime**
+
+```bash
+envs/tianji/.venv/bin/python -m manimux run --config manimux/configs/experiments/example-tianji-pi05/pack_plate/serial.yaml --local manimux/configs/local/station.yaml
 ```
 
 Open **http://127.0.0.1:8086/**, then use **Prepare Run → Activate Warmup → Start
 rollout** and **Finish & Home**. With actuation off, Prepare and Home do not move the arms.
 
 For counted, scored trials of all three methods, pass
-`--config-list manimux/configs/lists/example-tianji-pi05.yaml --local $LOCAL` instead of
-`--config $CONFIG --local $LOCAL` to the camera, model and runtime services.
+`--config-list manimux/configs/lists/example-tianji-pi05.yaml --local manimux/configs/local/station.yaml` instead of
+`--config manimux/configs/experiments/example-tianji-pi05/pack_plate/serial.yaml --local manimux/configs/local/station.yaml` to the camera, model and runtime services.
 
 ## Make it yours
 

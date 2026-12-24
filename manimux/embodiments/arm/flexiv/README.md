@@ -65,7 +65,7 @@ After supplying the model and cameras, launch the existing runtime:
 
 ```bash
 python -m manimux.robogui.dashboard --robot flexiv
-python -m manimux serve --config manimux/configs/experiments/example-flexiv/flexiv_joint.yaml --local <station.yaml>
+python -m manimux run --config manimux/configs/experiments/example-flexiv/flexiv_joint.yaml --local manimux/configs/local/station.yaml
 # Or select flexiv_pose.yaml with the matching model-side contract.
 ```
 
