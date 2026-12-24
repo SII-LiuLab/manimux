@@ -55,7 +55,7 @@
 >
 > ### Before you start, take a quick tour of the RoboGUI Console
 >
-> <video src="https://github.com/Cuzyoung/manimux/raw/d297742aa769fcd9b99b8a9db87f2ce1efd9bc56/assets/RoboGUI-Walkthrough-v2.mp4" controls width="100%"></video>
+> [RoboGUI walkthrough (MP4 · 54.5 s)](https://github.com/Cuzyoung/manimux/raw/d297742aa769fcd9b99b8a9db87f2ce1efd9bc56/assets/RoboGUI-Walkthrough-v2.mp4)
 >
 > Want to try it yourself? [Click here](https://sii-liulab.github.io/manimux/tutorial.html)
 
